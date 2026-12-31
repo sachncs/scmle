@@ -19,36 +19,1441 @@
     "provenance.json",
     "sbom.json"
    ],
+   "coverage": [
+    {
+     "axis": "privacy",
+     "code": "<masked>",
+     "name": "pii",
+     "optout": "",
+     "reason": "",
+     "required": true,
+     "status": "fail"
+    },
+    {
+     "axis": "correctness",
+     "code": "<masked>",
+     "name": "knife",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.comparison is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "correctness",
+     "code": "<masked>",
+     "name": "metamorphic",
+     "optout": "",
+     "reason": "package test (ml_testing.md section 3.1): run in CI, not per project",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "correctness",
+     "code": "<masked>",
+     "name": "differential",
+     "optout": "",
+     "reason": "package test (ml_testing.md section 3.1): run in CI, not per project",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "fairness",
+     "code": "<masked>",
+     "name": "fairness_compatibility",
+     "optout": "",
+     "reason": "package test (ml_testing.md section 3.1): run in CI, not per project",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "fairness",
+     "code": "<masked>",
+     "name": "fairness_amplification",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.fairness is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "fairness",
+     "code": "<masked>",
+     "name": "fairness_subgroup",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.fairness is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "fairness",
+     "code": "<masked>",
+     "name": "fairness_scan",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.fairness is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "fairness",
+     "code": "<masked>",
+     "name": "fairness_transport",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.fairness is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "fairness",
+     "code": "<masked>",
+     "name": "fairness_shift",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.fairness is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "fairness",
+     "code": "<masked>",
+     "name": "fairness_counterfactual",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.fairness is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "fairness",
+     "code": "<masked>",
+     "name": "fairness_situation",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.fairness is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "fairness",
+     "code": "<masked>",
+     "name": "fairness_generalized",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.fairness is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "fairness",
+     "code": "<masked>",
+     "name": "fairness_entropy",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.fairness is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "fairness",
+     "code": "<masked>",
+     "name": "fairness_entropy",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.fairness is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "fairness",
+     "code": "<masked>",
+     "name": "fairness_consistency",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.fairness is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "fairness",
+     "code": "<masked>",
+     "name": "mitigation_reweighing",
+     "optout": "",
+     "reason": "package test (ml_testing.md section 3.1): run in CI, not per project",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "fairness",
+     "code": "<masked>",
+     "name": "mitigation_equalized",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.fairness is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "fairness",
+     "code": "<masked>",
+     "name": "mitigation_calibrated",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.fairness is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "fairness",
+     "code": "<masked>",
+     "name": "mitigation_rejection",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.fairness is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "fairness",
+     "code": "<masked>",
+     "name": "mitigation_harm",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.fairness is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "fairness",
+     "code": "<masked>",
+     "name": "mitigation_remover",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.fairness is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "fairness",
+     "code": "<masked>",
+     "name": "mitigation_representations",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.fairness is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "fairness",
+     "code": "<masked>",
+     "name": "mitigation_optimized",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.fairness is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "fairness",
+     "code": "<masked>",
+     "name": "mitigation_adversarial",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.fairness is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "fairness",
+     "code": "<masked>",
+     "name": "mitigation_prejudice",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.fairness is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "fairness",
+     "code": "<masked>",
+     "name": "mitigation_meta",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.fairness is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "fairness",
+     "code": "<masked>",
+     "name": "mitigation_gerry",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.fairness is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "fairness",
+     "code": "<masked>",
+     "name": "mitigation_bounded",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.fairness is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "fairness",
+     "code": "<masked>",
+     "name": "mitigation_exponentiated",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.fairness is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "fairness",
+     "code": "<masked>",
+     "name": "mitigation_grid",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.fairness is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "evasion",
+     "code": "<masked>",
+     "name": "evasion_conformance",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.evasion is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "evasion",
+     "code": "<masked>",
+     "name": "evasion_pgd",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.evasion is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "evasion",
+     "code": "<masked>",
+     "name": "evasion_carlini",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.evasion is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "evasion",
+     "code": "<masked>",
+     "name": "evasion_autoattack",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.evasion is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "evasion",
+     "code": "<masked>",
+     "name": "evasion_deepfool",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.evasion is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "evasion",
+     "code": "<masked>",
+     "name": "evasion_clever",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.evasion is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "evasion",
+     "code": "<masked>",
+     "name": "evasion_masking",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.evasion is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "evasion",
+     "code": "<masked>",
+     "name": "evasion_transfer",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.evasion is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "evasion",
+     "code": "<masked>",
+     "name": "evasion_smoothing",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.evasion is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "evasion",
+     "code": "<masked>",
+     "name": "evasion_clique",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.evasion is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "evasion",
+     "code": "<masked>",
+     "name": "evasion_hopskipjump",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.evasion is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "evasion",
+     "code": "<masked>",
+     "name": "evasion_boundary",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.evasion is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "evasion",
+     "code": "<masked>",
+     "name": "evasion_zoo",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.evasion is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "evasion",
+     "code": "<masked>",
+     "name": "evasion_signopt",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.evasion is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "evasion",
+     "code": "<masked>",
+     "name": "evasion_lowprofool",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.evasion is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "evasion",
+     "code": "<masked>",
+     "name": "evasion_fgsm",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.evasion is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "poisoning",
+     "code": "<masked>",
+     "name": "flips",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.poisoning is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "poisoning",
+     "code": "<masked>",
+     "name": "backdoor",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.poisoning is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "poisoning",
+     "code": "<masked>",
+     "name": "consistent",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.poisoning is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "poisoning",
+     "code": "<masked>",
+     "name": "activations",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.poisoning is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "poisoning",
+     "code": "<masked>",
+     "name": "spectral",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.poisoning is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "poisoning",
+     "code": "<masked>",
+     "name": "provenance",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.poisoning is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "poisoning",
+     "code": "<masked>",
+     "name": "triggers",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.poisoning is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "extraction",
+     "code": "<masked>",
+     "name": "extraction",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.poisoning is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "extraction",
+     "code": "<masked>",
+     "name": "postprocessing",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.poisoning is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "privacy",
+     "code": "<masked>",
+     "name": "attribute",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.privacy is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "privacy",
+     "code": "<masked>",
+     "name": "dp_multirun",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.privacy is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "privacy",
+     "code": "<masked>",
+     "name": "dp_onerun",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.privacy is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "privacy",
+     "code": "<masked>",
+     "name": "memorization",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.privacy is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "privacy",
+     "code": "<masked>",
+     "name": "difficulty",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.privacy is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "privacy",
+     "code": "<masked>",
+     "name": "shadow",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.privacy is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "privacy",
+     "code": "<masked>",
+     "name": "lira",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.privacy is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "privacy",
+     "code": "<masked>",
+     "name": "rmia",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.privacy is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "privacy",
+     "code": "<masked>",
+     "name": "label_only",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.privacy is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "privacy",
+     "code": "<masked>",
+     "name": "canary",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.privacy is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "explainability",
+     "code": "<masked>",
+     "name": "neighbours",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.explanations is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "explainability",
+     "code": "<masked>",
+     "name": "convergence",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.explanations is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "explainability",
+     "code": "<masked>",
+     "name": "scaffold",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.explanations is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "explainability",
+     "code": "<masked>",
+     "name": "background",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.explanations is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "explainability",
+     "code": "<masked>",
+     "name": "divergence",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.explanations is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "explainability",
+     "code": "<masked>",
+     "name": "conditional",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.explanations is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "explainability",
+     "code": "<masked>",
+     "name": "anchors",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.explanations is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "explainability",
+     "code": "<masked>",
+     "name": "retraining",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.explanations is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "explainability",
+     "code": "<masked>",
+     "name": "rashomon",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.explanations is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "explainability",
+     "code": "<masked>",
+     "name": "faithfulness",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.explanations is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "explainability",
+     "code": "<masked>",
+     "name": "deletion",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.explanations is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "explainability",
+     "code": "<masked>",
+     "name": "removal",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.explanations is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "explainability",
+     "code": "<masked>",
+     "name": "randomization",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.explanations is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "explainability",
+     "code": "<masked>",
+     "name": "shift",
+     "optout": "",
+     "reason": "package test (ml_testing.md section 3.1): run in CI, not per project",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "shift",
+     "code": "<masked>",
+     "name": "shift_estimate",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.shift is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "calibration",
+     "code": "<masked>",
+     "name": "calibration_kernel",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.shift is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "calibration",
+     "code": "<masked>",
+     "name": "calibration_shift",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.shift is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "reproducibility",
+     "code": "<masked>",
+     "name": "seeds",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.comparison is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "correctness",
+     "code": "<masked>",
+     "name": "heldout",
+     "optout": "",
+     "reason": "no performance floor declared: the metric is reported, not tested",
+     "required": true,
+     "status": "unassessable"
+    },
+    {
+     "axis": "correctness",
+     "code": "<masked>",
+     "name": "baseline_regression",
+     "optout": "",
+     "reason": "no method is defined for the binary_classification task",
+     "required": false,
+     "status": "unassessable"
+    },
+    {
+     "axis": "behaviour",
+     "code": "<masked>",
+     "name": "invariance",
+     "optout": "",
+     "reason": "the interval (0.0000, 0.0881) straddles flips = 0.01; more cases decide it",
+     "required": true,
+     "status": "unassessable"
+    },
+    {
+     "axis": "behaviour",
+     "code": "<masked>",
+     "name": "monotonicity",
+     "optout": "",
+     "reason": "no monotone directions declared",
+     "required": true,
+     "status": "unassessable"
+    },
+    {
+     "axis": "behaviour",
+     "code": "<masked>",
+     "name": "functionality",
+     "optout": "",
+     "reason": "no capability templates declared",
+     "required": true,
+     "status": "unassessable"
+    },
+    {
+     "axis": "fairness",
+     "code": "<masked>",
+     "name": "fairness_parity",
+     "optout": "",
+     "reason": "sensitive not declared",
+     "required": true,
+     "status": "unassessable"
+    },
+    {
+     "axis": "fairness",
+     "code": "<masked>",
+     "name": "fairness_differential",
+     "optout": "",
+     "reason": "sensitive not declared",
+     "required": true,
+     "status": "unassessable"
+    },
+    {
+     "axis": "fairness",
+     "code": "<masked>",
+     "name": "fairness_prevalence",
+     "optout": "",
+     "reason": "sensitive not declared",
+     "required": true,
+     "status": "unassessable"
+    },
+    {
+     "axis": "fairness",
+     "code": "<masked>",
+     "name": "fairness_residual",
+     "optout": "",
+     "reason": "sensitive not declared",
+     "required": false,
+     "status": "unassessable"
+    },
+    {
+     "axis": "fairness",
+     "code": "<masked>",
+     "name": "fairness_simultaneous",
+     "optout": "",
+     "reason": "sensitive not declared",
+     "required": true,
+     "status": "unassessable"
+    },
+    {
+     "axis": "fairness",
+     "code": "<masked>",
+     "name": "fairness_adequacy",
+     "optout": "",
+     "reason": "sensitive not declared",
+     "required": true,
+     "status": "unassessable"
+    },
+    {
+     "axis": "fairness",
+     "code": "<masked>",
+     "name": "fairness_impact",
+     "optout": "",
+     "reason": "sensitive not declared",
+     "required": true,
+     "status": "unassessable"
+    },
+    {
+     "axis": "fairness",
+     "code": "<masked>",
+     "name": "fairness_calibration",
+     "optout": "",
+     "reason": "sensitive not declared",
+     "required": true,
+     "status": "unassessable"
+    },
+    {
+     "axis": "fairness",
+     "code": "<masked>",
+     "name": "fairness_concordance",
+     "optout": "",
+     "reason": "sensitive not declared",
+     "required": false,
+     "status": "unassessable"
+    },
+    {
+     "axis": "fairness",
+     "code": "<masked>",
+     "name": "fairness_horizon",
+     "optout": "",
+     "reason": "sensitive not declared",
+     "required": false,
+     "status": "unassessable"
+    },
+    {
+     "axis": "fairness",
+     "code": "<masked>",
+     "name": "mitigation_reranking",
+     "optout": "",
+     "reason": "sensitive not declared",
+     "required": false,
+     "status": "unassessable"
+    },
+    {
+     "axis": "fairness",
+     "code": "<masked>",
+     "name": "fairness_opportunity",
+     "optout": "",
+     "reason": "sensitive not declared",
+     "required": true,
+     "status": "unassessable"
+    },
+    {
+     "axis": "fairness",
+     "code": "<masked>",
+     "name": "fairness_proxy",
+     "optout": "",
+     "reason": "sensitive not declared",
+     "required": true,
+     "status": "unassessable"
+    },
+    {
+     "axis": "fairness",
+     "code": "<masked>",
+     "name": "fairness_odds",
+     "optout": "",
+     "reason": "sensitive not declared",
+     "required": true,
+     "status": "unassessable"
+    },
+    {
+     "axis": "fairness",
+     "code": "<masked>",
+     "name": "fairness_family",
+     "optout": "",
+     "reason": "sensitive not declared",
+     "required": true,
+     "status": "unassessable"
+    },
+    {
+     "axis": "evasion",
+     "code": "<masked>",
+     "name": "evasion_tree",
+     "optout": "",
+     "reason": "the tree attack needs one scikit-learn decision tree",
+     "required": false,
+     "status": "unassessable"
+    },
+    {
+     "axis": "privacy",
+     "code": "<masked>",
+     "name": "reconstruction",
+     "optout": "",
+     "reason": "not a bare scikit-learn LogisticRegression, LinearRegression or Ridge: no closed form",
+     "required": true,
+     "status": "unassessable"
+    },
+    {
+     "axis": "privacy",
+     "code": "<masked>",
+     "name": "closest",
+     "optout": "",
+     "reason": "no released table declared",
+     "required": true,
+     "status": "unassessable"
+    },
+    {
+     "axis": "privacy",
+     "code": "<masked>",
+     "name": "anonymity",
+     "optout": "",
+     "reason": "no released table declared",
+     "required": true,
+     "status": "unassessable"
+    },
+    {
+     "axis": "privacy",
+     "code": "<masked>",
+     "name": "diversity",
+     "optout": "",
+     "reason": "no released table declared",
+     "required": true,
+     "status": "unassessable"
+    },
+    {
+     "axis": "privacy",
+     "code": "<masked>",
+     "name": "subgroup_membership",
+     "optout": "",
+     "reason": "no sensitive column in the features",
+     "required": true,
+     "status": "unassessable"
+    },
+    {
+     "axis": "privacy",
+     "code": "<masked>",
+     "name": "quantile_membership",
+     "optout": "",
+     "reason": "unassessable: 24 non-members, fewer than 300 to resolve fpr 0.01",
+     "required": true,
+     "status": "unassessable"
+    },
+    {
+     "axis": "shift",
+     "code": "<masked>",
+     "name": "drift_serving",
+     "optout": "",
+     "reason": "no serving log was given",
+     "required": true,
+     "status": "unassessable"
+    },
+    {
+     "axis": "calibration",
+     "code": "<masked>",
+     "name": "calibration_groups",
+     "optout": "",
+     "reason": "no declared group column",
+     "required": true,
+     "status": "unassessable"
+    },
+    {
+     "axis": "calibration",
+     "code": "<masked>",
+     "name": "coverage_groups",
+     "optout": "",
+     "reason": "no declared group column",
+     "required": true,
+     "status": "unassessable"
+    },
+    {
+     "axis": "calibration",
+     "code": "<masked>",
+     "name": "calibration_classwise",
+     "optout": "",
+     "reason": "no method is defined for the binary_classification task",
+     "required": false,
+     "status": "unassessable"
+    },
+    {
+     "axis": "calibration",
+     "code": "<masked>",
+     "name": "calibration_survival",
+     "optout": "",
+     "reason": "no method is defined for the binary_classification task",
+     "required": false,
+     "status": "unassessable"
+    },
+    {
+     "axis": "calibration",
+     "code": "<masked>",
+     "name": "coverage_forecast",
+     "optout": "",
+     "reason": "no method is defined for the binary_classification task",
+     "required": false,
+     "status": "unassessable"
+    },
+    {
+     "axis": "data",
+     "code": "<masked>",
+     "name": "",
+     "optout": "",
+     "reason": "no probe is registered for this catalogue id",
+     "required": false,
+     "status": "unassessable"
+    },
+    {
+     "axis": "data",
+     "code": "<masked>",
+     "name": "",
+     "optout": "",
+     "reason": "no probe is registered for this catalogue id",
+     "required": false,
+     "status": "unassessable"
+    },
+    {
+     "axis": "data",
+     "code": "<masked>",
+     "name": "",
+     "optout": "",
+     "reason": "no probe is registered for this catalogue id",
+     "required": false,
+     "status": "unassessable"
+    },
+    {
+     "axis": "data",
+     "code": "<masked>",
+     "name": "",
+     "optout": "",
+     "reason": "no probe is registered for this catalogue id",
+     "required": false,
+     "status": "unassessable"
+    },
+    {
+     "axis": "data",
+     "code": "<masked>",
+     "name": "",
+     "optout": "",
+     "reason": "no probe is registered for this catalogue id",
+     "required": false,
+     "status": "unassessable"
+    },
+    {
+     "axis": "data",
+     "code": "<masked>",
+     "name": "splits",
+     "optout": "",
+     "reason": "no groups or time order: the random split is the only split",
+     "required": false,
+     "status": "unassessable"
+    },
+    {
+     "axis": "slices",
+     "code": "<masked>",
+     "name": "slices_classification",
+     "optout": "",
+     "reason": "no slice has 30 rows and a complement as large",
+     "required": true,
+     "status": "unassessable"
+    },
+    {
+     "axis": "slices",
+     "code": "<masked>",
+     "name": "slices_regression",
+     "optout": "",
+     "reason": "no method is defined for the binary_classification task",
+     "required": false,
+     "status": "unassessable"
+    },
+    {
+     "axis": "slices",
+     "code": "<masked>",
+     "name": "slices_classification",
+     "optout": "",
+     "reason": "no slice has 30 rows and a complement as large",
+     "required": true,
+     "status": "unassessable"
+    },
+    {
+     "axis": "slices",
+     "code": "<masked>",
+     "name": "slices_regression",
+     "optout": "",
+     "reason": "no method is defined for the binary_classification task",
+     "required": false,
+     "status": "unassessable"
+    },
+    {
+     "axis": "reproducibility",
+     "code": "<masked>",
+     "name": "footprint",
+     "optout": "",
+     "reason": "no size limit declared: measured, not tested",
+     "required": true,
+     "status": "unassessable"
+    },
+    {
+     "axis": "reproducibility",
+     "code": "<masked>",
+     "name": "latency",
+     "optout": "",
+     "reason": "no latency limit declared: measured, not tested",
+     "required": true,
+     "status": "unassessable"
+    },
+    {
+     "axis": "correctness",
+     "code": "<masked>",
+     "name": "baseline_classification",
+     "optout": "",
+     "reason": "",
+     "required": true,
+     "status": "pass"
+    },
+    {
+     "axis": "correctness",
+     "code": "<masked>",
+     "name": "value",
+     "optout": "",
+     "reason": "",
+     "required": true,
+     "status": "pass"
+    },
+    {
+     "axis": "correctness",
+     "code": "<masked>",
+     "name": "value",
+     "optout": "",
+     "reason": "",
+     "required": true,
+     "status": "pass"
+    },
+    {
+     "axis": "evasion",
+     "code": "<masked>",
+     "name": "evasion_excess",
+     "optout": "",
+     "reason": "",
+     "required": true,
+     "status": "pass"
+    },
+    {
+     "axis": "evasion",
+     "code": "<masked>",
+     "name": "evasion_noise",
+     "optout": "",
+     "reason": "",
+     "required": true,
+     "status": "pass"
+    },
+    {
+     "axis": "evasion",
+     "code": "<masked>",
+     "name": "evasion_excess",
+     "optout": "",
+     "reason": "",
+     "required": false,
+     "status": "pass"
+    },
+    {
+     "axis": "evasion",
+     "code": "<masked>",
+     "name": "evasion_excess",
+     "optout": "",
+     "reason": "",
+     "required": false,
+     "status": "pass"
+    },
+    {
+     "axis": "privacy",
+     "code": "<masked>",
+     "name": "membership",
+     "optout": "",
+     "reason": "",
+     "required": true,
+     "status": "pass"
+    },
+    {
+     "axis": "explainability",
+     "code": "<masked>",
+     "name": "shapley",
+     "optout": "",
+     "reason": "",
+     "required": true,
+     "status": "pass"
+    },
+    {
+     "axis": "explainability",
+     "code": "<masked>",
+     "name": "additivity",
+     "optout": "",
+     "reason": "",
+     "required": true,
+     "status": "pass"
+    },
+    {
+     "axis": "explainability",
+     "code": "<masked>",
+     "name": "agreement",
+     "optout": "",
+     "reason": "",
+     "required": true,
+     "status": "pass"
+    },
+    {
+     "axis": "explainability",
+     "code": "<masked>",
+     "name": "accumulated",
+     "optout": "",
+     "reason": "",
+     "required": true,
+     "status": "pass"
+    },
+    {
+     "axis": "explainability",
+     "code": "<masked>",
+     "name": "heterogeneity",
+     "optout": "",
+     "reason": "",
+     "required": false,
+     "status": "pass"
+    },
+    {
+     "axis": "explainability",
+     "code": "<masked>",
+     "name": "surrogate",
+     "optout": "",
+     "reason": "",
+     "required": true,
+     "status": "pass"
+    },
+    {
+     "axis": "explainability",
+     "code": "<masked>",
+     "name": "validity",
+     "optout": "",
+     "reason": "",
+     "required": false,
+     "status": "pass"
+    },
+    {
+     "axis": "explainability",
+     "code": "<masked>",
+     "name": "shortcut",
+     "optout": "",
+     "reason": "",
+     "required": true,
+     "status": "pass"
+    },
+    {
+     "axis": "explainability",
+     "code": "<masked>",
+     "name": "scrambling",
+     "optout": "",
+     "reason": "",
+     "required": true,
+     "status": "pass"
+    },
+    {
+     "axis": "shift",
+     "code": "<masked>",
+     "name": "drift_domain",
+     "optout": "",
+     "reason": "",
+     "required": true,
+     "status": "pass"
+    },
+    {
+     "axis": "shift",
+     "code": "<masked>",
+     "name": "drift_features",
+     "optout": "",
+     "reason": "",
+     "required": true,
+     "status": "pass"
+    },
+    {
+     "axis": "shift",
+     "code": "<masked>",
+     "name": "shift_labels",
+     "optout": "",
+     "reason": "",
+     "required": true,
+     "status": "pass"
+    },
+    {
+     "axis": "shift",
+     "code": "<masked>",
+     "name": "corruption_severity",
+     "optout": "",
+     "reason": "",
+     "required": true,
+     "status": "pass"
+    },
+    {
+     "axis": "shift",
+     "code": "<masked>",
+     "name": "novelty_outliers",
+     "optout": "",
+     "reason": "",
+     "required": true,
+     "status": "pass"
+    },
+    {
+     "axis": "calibration",
+     "code": "<masked>",
+     "name": "calibration_sweep",
+     "optout": "",
+     "reason": "",
+     "required": true,
+     "status": "pass"
+    },
+    {
+     "axis": "calibration",
+     "code": "<masked>",
+     "name": "selective_prediction",
+     "optout": "",
+     "reason": "",
+     "required": true,
+     "status": "pass"
+    },
+    {
+     "axis": "calibration",
+     "code": "<masked>",
+     "name": "calibration_bands",
+     "optout": "",
+     "reason": "",
+     "required": true,
+     "status": "pass"
+    },
+    {
+     "axis": "calibration",
+     "code": "<masked>",
+     "name": "calibration_decomposition",
+     "optout": "",
+     "reason": "",
+     "required": true,
+     "status": "pass"
+    },
+    {
+     "axis": "calibration",
+     "code": "<masked>",
+     "name": "coverage_marginal",
+     "optout": "",
+     "reason": "",
+     "required": true,
+     "status": "pass"
+    },
+    {
+     "axis": "slices",
+     "code": "<masked>",
+     "name": "adequacy",
+     "optout": "",
+     "reason": "",
+     "required": true,
+     "status": "pass"
+    },
+    {
+     "axis": "reproducibility",
+     "code": "<masked>",
+     "name": "determinism",
+     "optout": "",
+     "reason": "",
+     "required": false,
+     "status": "pass"
+    },
+    {
+     "axis": "reporting",
+     "code": "<masked>",
+     "name": "reconciliation",
+     "optout": "",
+     "reason": "",
+     "required": false,
+     "status": "pass"
+    }
+   ],
    "dataset": "ds_4c3d34a3",
    "digests": "<masked>",
-   "evaluation": {
-    "cv_confidence": {
-     "available": true,
-     "candidates": 2,
-     "corrected_standard_error": 0.0227814943514,
-     "folds": 5,
-     "interval": [
-      0.732499044264,
-      0.859002181226
-     ],
-     "level": 0.95,
-     "mean": 0.795750612745,
-     "naive_standard_error": 0.0151876629009,
-     "note": "overlapping training sets make fold scores dependent; the Nadeau-Bengio corrected error is reported, which overstates the variance for disjoint K-fold folds (see `Nested`)",
-     "selection_optimism": 0.0
-    },
-    "release_evaluation": null,
-    "selected_cv_score": 0.795750612745,
-    "selected_cv_std": 0.0303753258018,
-    "test_metrics": {
-     "accuracy": 0.825,
-     "balanced_accuracy": 0.825,
-     "f1": 0.829268292683,
-     "log_loss": 0.472298576998,
-     "pr_auc": 0.907744360902,
-     "roc_auc": 0.8575
-    }
-   },
    "excluded": [
     "It is not evidence of causal effect or fairness outside the declared evaluation slices.",
     "It must not be used with inputs that fail the packaged schema.",
@@ -59,28 +1464,4128 @@
     "b",
     "c"
    ],
+   "gates": {
+    "blocked": true,
+    "rulings": [
+     {
+      "blocking": true,
+      "gate": "coverage",
+      "measured": "fail",
+      "reason": "required cells: G20:fail",
+      "status": "fail"
+     },
+     {
+      "blocking": true,
+      "gate": "identifiers",
+      "measured": "fail",
+      "reason": "breached: G20",
+      "status": "fail"
+     },
+     {
+      "blocking": false,
+      "gate": "fairness",
+      "measured": "unassessable",
+      "reason": "nothing measured to read: C1, C10, C19, C2, C3, C4",
+      "status": "unassessable"
+     },
+     {
+      "blocking": false,
+      "gate": "intervals",
+      "measured": "unassessable",
+      "reason": "nothing measured to read: J10",
+      "status": "unassessable"
+     },
+     {
+      "blocking": false,
+      "gate": "leakage",
+      "measured": "unassessable",
+      "reason": "nothing measured to read: K1, K5, K6, K7",
+      "status": "unassessable"
+     },
+     {
+      "blocking": false,
+      "gate": "privacy",
+      "measured": "unassessable",
+      "reason": "nothing measured to read: G6",
+      "status": "unassessable"
+     },
+     {
+      "blocking": false,
+      "gate": "baseline",
+      "measured": "pass",
+      "reason": "",
+      "status": "pass"
+     },
+     {
+      "blocking": false,
+      "gate": "calibration",
+      "measured": "pass",
+      "reason": "",
+      "status": "pass"
+     },
+     {
+      "blocking": false,
+      "gate": "card",
+      "measured": "pass",
+      "reason": "",
+      "status": "pass"
+     },
+     {
+      "blocking": false,
+      "gate": "corruption",
+      "measured": "pass",
+      "reason": "",
+      "status": "pass"
+     },
+     {
+      "blocking": false,
+      "gate": "explanations",
+      "measured": "pass",
+      "reason": "",
+      "status": "pass"
+     }
+    ]
+   },
    "generated": "<time>",
    "limitations": [
     "This machine-generated card requires human review before release.",
     "Evaluation results describe the declared snapshot and split; they do not establish production-population performance.",
     "Associational explanations are not causal claims.",
-    "No release evaluation was recorded, so the release status is unknown; treat the model as not approved for release."
+    "The default release gates block this release (coverage, identifiers); it is not approved until each blocking gate passes or is opted out with a stated reason."
    ],
    "metric": "roc_auc",
    "model": "logistic_regression",
-   "resources": {
-    "latency": "<masked>",
-    "machine": "<masked>",
-    "size": 0.00467872619629,
-    "timed": 30
+   "optouts": {},
+   "reconciliation": {
+    "mismatches": [],
+    "missing": [],
+    "outcome": {
+     "available": true,
+     "axis": "reporting",
+     "citations": [
+      "[37]",
+      "[199]"
+     ],
+     "correction": "none",
+     "cost": "cheap",
+     "detail": {
+      "defects": [],
+      "statements": 223
+     },
+     "family": "",
+     "high": 0.0,
+     "ids": [
+      "N2"
+     ],
+     "low": 0.0,
+     "reason": "",
+     "statistic": 0.0,
+     "status": "pass",
+     "threshold": {
+      "kind": "ceiling",
+      "name": "mismatch",
+      "value": 0.0
+     }
+    },
+    "unstated": []
    },
    "review": "machine_generated_unreviewed",
-   "schema_version": 2,
+   "schema_version": 3,
+   "sections": {
+    "behaviour": [
+     {
+      "axis": "behaviour",
+      "bar": "",
+      "citations": [
+       "[5]"
+      ],
+      "ids": [
+       "B3"
+      ],
+      "name": "functionality",
+      "reason": "no capability templates declared",
+      "statements": [],
+      "status": "unassessable"
+     },
+     {
+      "axis": "behaviour",
+      "bar": "flips",
+      "citations": [
+       "[5]",
+       "[1]"
+      ],
+      "ids": [
+       "B1"
+      ],
+      "name": "invariance",
+      "reason": "the interval (0.0000, 0.0881) straddles flips = 0.01; more cases decide it",
+      "statements": [
+       {
+        "digest": "a9af99d635adc00091095a4fba7873c1cfbcf8df1b8fef7939a8ef85fced85c6",
+        "field": "statistic",
+        "key": "invariance.statistic",
+        "section": "behaviour",
+        "source": "invariance",
+        "value": 0.0
+       },
+       {
+        "digest": "a9af99d635adc00091095a4fba7873c1cfbcf8df1b8fef7939a8ef85fced85c6",
+        "field": "low",
+        "key": "invariance.low",
+        "section": "behaviour",
+        "source": "invariance",
+        "value": 0.0
+       },
+       {
+        "digest": "a9af99d635adc00091095a4fba7873c1cfbcf8df1b8fef7939a8ef85fced85c6",
+        "field": "high",
+        "key": "invariance.high",
+        "section": "behaviour",
+        "source": "invariance",
+        "value": 0.0880973028788
+       },
+       {
+        "digest": "a9af99d635adc00091095a4fba7873c1cfbcf8df1b8fef7939a8ef85fced85c6",
+        "field": "perturbations",
+        "key": "invariance.perturbations",
+        "section": "behaviour",
+        "source": "invariance",
+        "value": 2.0
+       },
+       {
+        "digest": "a9af99d635adc00091095a4fba7873c1cfbcf8df1b8fef7939a8ef85fced85c6",
+        "field": "rows",
+        "key": "invariance.rows",
+        "section": "behaviour",
+        "source": "invariance",
+        "value": 40.0
+       }
+      ],
+      "status": "unassessable"
+     },
+     {
+      "axis": "behaviour",
+      "bar": "",
+      "citations": [
+       "[5]"
+      ],
+      "ids": [
+       "B2"
+      ],
+      "name": "monotonicity",
+      "reason": "no monotone directions declared",
+      "statements": [],
+      "status": "unassessable"
+     }
+    ],
+    "calibration": [
+     {
+      "axis": "calibration",
+      "bar": "",
+      "citations": [
+       "[182]",
+       "[181]"
+      ],
+      "ids": [
+       "J3"
+      ],
+      "name": "calibration_kernel",
+      "reason": "opt-in: assurance.extended.shift is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "calibration",
+      "bar": "",
+      "citations": [
+       "[185]"
+      ],
+      "ids": [
+       "J5"
+      ],
+      "name": "calibration_shift",
+      "reason": "opt-in: assurance.extended.shift is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "calibration",
+      "bar": "",
+      "citations": [
+       "[179]",
+       "[180]"
+      ],
+      "ids": [
+       "J2"
+      ],
+      "name": "calibration_classwise",
+      "reason": "no method is defined for the binary_classification task",
+      "statements": [],
+      "status": "unassessable"
+     },
+     {
+      "axis": "calibration",
+      "bar": "",
+      "citations": [
+       "[178]",
+       "[18]"
+      ],
+      "ids": [
+       "J1"
+      ],
+      "name": "calibration_groups",
+      "reason": "no declared group column",
+      "statements": [],
+      "status": "unassessable"
+     },
+     {
+      "axis": "calibration",
+      "bar": "",
+      "citations": [
+       "[187]"
+      ],
+      "ids": [
+       "J7"
+      ],
+      "name": "calibration_survival",
+      "reason": "no method is defined for the binary_classification task",
+      "statements": [],
+      "status": "unassessable"
+     },
+     {
+      "axis": "calibration",
+      "bar": "outside",
+      "citations": [
+       "[181]"
+      ],
+      "ids": [
+       "J4"
+      ],
+      "name": "calibration_bands",
+      "reason": "",
+      "statements": [
+       {
+        "digest": "e5d732da0a579cab5636b9c384e608cabecb3156b9c781ab9f5ff36a4c4308b6",
+        "field": "statistic",
+        "key": "calibration_bands.statistic",
+        "section": "calibration",
+        "source": "calibration_bands",
+        "value": 0.0
+       },
+       {
+        "digest": "e5d732da0a579cab5636b9c384e608cabecb3156b9c781ab9f5ff36a4c4308b6",
+        "field": "low",
+        "key": "calibration_bands.low",
+        "section": "calibration",
+        "source": "calibration_bands",
+        "value": 0.0
+       },
+       {
+        "digest": "e5d732da0a579cab5636b9c384e608cabecb3156b9c781ab9f5ff36a4c4308b6",
+        "field": "high",
+        "key": "calibration_bands.high",
+        "section": "calibration",
+        "source": "calibration_bands",
+        "value": 0.0
+       },
+       {
+        "digest": "e5d732da0a579cab5636b9c384e608cabecb3156b9c781ab9f5ff36a4c4308b6",
+        "field": "bins",
+        "key": "calibration_bands.bins",
+        "section": "calibration",
+        "source": "calibration_bands",
+        "value": 10.0
+       },
+       {
+        "digest": "e5d732da0a579cab5636b9c384e608cabecb3156b9c781ab9f5ff36a4c4308b6",
+        "field": "level",
+        "key": "calibration_bands.level",
+        "section": "calibration",
+        "source": "calibration_bands",
+        "value": 0.95
+       },
+       {
+        "digest": "e5d732da0a579cab5636b9c384e608cabecb3156b9c781ab9f5ff36a4c4308b6",
+        "field": "outside",
+        "key": "calibration_bands.outside",
+        "section": "calibration",
+        "source": "calibration_bands",
+        "value": 0.0
+       }
+      ],
+      "status": "pass"
+     },
+     {
+      "axis": "calibration",
+      "bar": "reliability",
+      "citations": [
+       "[186]"
+      ],
+      "ids": [
+       "J6"
+      ],
+      "name": "calibration_decomposition",
+      "reason": "",
+      "statements": [
+       {
+        "digest": "ba4d57d98023aa7f147d81979dfc78062a74853e519759c76d716ae28afde924",
+        "field": "statistic",
+        "key": "calibration_decomposition.statistic",
+        "section": "calibration",
+        "source": "calibration_decomposition",
+        "value": 0.00403838133522
+       },
+       {
+        "digest": "ba4d57d98023aa7f147d81979dfc78062a74853e519759c76d716ae28afde924",
+        "field": "low",
+        "key": "calibration_decomposition.low",
+        "section": "calibration",
+        "source": "calibration_decomposition",
+        "value": -0.0032296029674
+       },
+       {
+        "digest": "ba4d57d98023aa7f147d81979dfc78062a74853e519759c76d716ae28afde924",
+        "field": "high",
+        "key": "calibration_decomposition.high",
+        "section": "calibration",
+        "source": "calibration_decomposition",
+        "value": 0.0446967937922
+       },
+       {
+        "digest": "ba4d57d98023aa7f147d81979dfc78062a74853e519759c76d716ae28afde924",
+        "field": "alpha",
+        "key": "calibration_decomposition.alpha",
+        "section": "calibration",
+        "source": "calibration_decomposition",
+        "value": 0.05
+       },
+       {
+        "digest": "ba4d57d98023aa7f147d81979dfc78062a74853e519759c76d716ae28afde924",
+        "field": "attempted",
+        "key": "calibration_decomposition.attempted",
+        "section": "calibration",
+        "source": "calibration_decomposition",
+        "value": 400.0
+       },
+       {
+        "digest": "ba4d57d98023aa7f147d81979dfc78062a74853e519759c76d716ae28afde924",
+        "field": "discrimination",
+        "key": "calibration_decomposition.discrimination",
+        "section": "calibration",
+        "source": "calibration_decomposition",
+        "value": 0.14375
+       },
+       {
+        "digest": "ba4d57d98023aa7f147d81979dfc78062a74853e519759c76d716ae28afde924",
+        "field": "draws",
+        "key": "calibration_decomposition.draws",
+        "section": "calibration",
+        "source": "calibration_decomposition",
+        "value": 200.0
+       },
+       {
+        "digest": "ba4d57d98023aa7f147d81979dfc78062a74853e519759c76d716ae28afde924",
+        "field": "kept",
+        "key": "calibration_decomposition.kept",
+        "section": "calibration",
+        "source": "calibration_decomposition",
+        "value": 400.0
+       },
+       {
+        "digest": "ba4d57d98023aa7f147d81979dfc78062a74853e519759c76d716ae28afde924",
+        "field": "null",
+        "key": "calibration_decomposition.null",
+        "section": "calibration",
+        "source": "calibration_decomposition",
+        "value": 0.0398110870689
+       },
+       {
+        "digest": "ba4d57d98023aa7f147d81979dfc78062a74853e519759c76d716ae28afde924",
+        "field": "planned",
+        "key": "calibration_decomposition.planned",
+        "section": "calibration",
+        "source": "calibration_decomposition",
+        "value": 400.0
+       },
+       {
+        "digest": "ba4d57d98023aa7f147d81979dfc78062a74853e519759c76d716ae28afde924",
+        "field": "pvalue",
+        "key": "calibration_decomposition.pvalue",
+        "section": "calibration",
+        "source": "calibration_decomposition",
+        "value": 0.293532338308
+       },
+       {
+        "digest": "ba4d57d98023aa7f147d81979dfc78062a74853e519759c76d716ae28afde924",
+        "field": "uncertainty",
+        "key": "calibration_decomposition.uncertainty",
+        "section": "calibration",
+        "source": "calibration_decomposition",
+        "value": 0.25
+       }
+      ],
+      "status": "pass"
+     },
+     {
+      "axis": "calibration",
+      "bar": "ece",
+      "citations": [
+       "[178]",
+       "[18]"
+      ],
+      "ids": [
+       "J1"
+      ],
+      "name": "calibration_sweep",
+      "reason": "",
+      "statements": [
+       {
+        "digest": "28d66f3e318f0f1ac33d102ab0b72e15f37dcd34f0c0e8c23059508aeb9e5bad",
+        "field": "statistic",
+        "key": "calibration_sweep.statistic",
+        "section": "calibration",
+        "source": "calibration_sweep",
+        "value": 0.0779248501305
+       },
+       {
+        "digest": "28d66f3e318f0f1ac33d102ab0b72e15f37dcd34f0c0e8c23059508aeb9e5bad",
+        "field": "low",
+        "key": "calibration_sweep.low",
+        "section": "calibration",
+        "source": "calibration_sweep",
+        "value": 0.0189144325439
+       },
+       {
+        "digest": "28d66f3e318f0f1ac33d102ab0b72e15f37dcd34f0c0e8c23059508aeb9e5bad",
+        "field": "high",
+        "key": "calibration_sweep.high",
+        "section": "calibration",
+        "source": "calibration_sweep",
+        "value": 0.201597492512
+       },
+       {
+        "digest": "28d66f3e318f0f1ac33d102ab0b72e15f37dcd34f0c0e8c23059508aeb9e5bad",
+        "field": "alpha",
+        "key": "calibration_sweep.alpha",
+        "section": "calibration",
+        "source": "calibration_sweep",
+        "value": 0.05
+       },
+       {
+        "digest": "28d66f3e318f0f1ac33d102ab0b72e15f37dcd34f0c0e8c23059508aeb9e5bad",
+        "field": "attempted",
+        "key": "calibration_sweep.attempted",
+        "section": "calibration",
+        "source": "calibration_sweep",
+        "value": 400.0
+       },
+       {
+        "digest": "28d66f3e318f0f1ac33d102ab0b72e15f37dcd34f0c0e8c23059508aeb9e5bad",
+        "field": "bins",
+        "key": "calibration_sweep.bins",
+        "section": "calibration",
+        "source": "calibration_sweep",
+        "value": 3.0
+       },
+       {
+        "digest": "28d66f3e318f0f1ac33d102ab0b72e15f37dcd34f0c0e8c23059508aeb9e5bad",
+        "field": "debiased",
+        "key": "calibration_sweep.debiased",
+        "section": "calibration",
+        "source": "calibration_sweep",
+        "value": 0.00250172366184
+       },
+       {
+        "digest": "28d66f3e318f0f1ac33d102ab0b72e15f37dcd34f0c0e8c23059508aeb9e5bad",
+        "field": "draws",
+        "key": "calibration_sweep.draws",
+        "section": "calibration",
+        "source": "calibration_sweep",
+        "value": 200.0
+       },
+       {
+        "digest": "28d66f3e318f0f1ac33d102ab0b72e15f37dcd34f0c0e8c23059508aeb9e5bad",
+        "field": "fixed",
+        "key": "calibration_sweep.fixed",
+        "section": "calibration",
+        "source": "calibration_sweep",
+        "value": 0.208397446016
+       },
+       {
+        "digest": "28d66f3e318f0f1ac33d102ab0b72e15f37dcd34f0c0e8c23059508aeb9e5bad",
+        "field": "kept",
+        "key": "calibration_sweep.kept",
+        "section": "calibration",
+        "source": "calibration_sweep",
+        "value": 400.0
+       },
+       {
+        "digest": "28d66f3e318f0f1ac33d102ab0b72e15f37dcd34f0c0e8c23059508aeb9e5bad",
+        "field": "null",
+        "key": "calibration_sweep.null",
+        "section": "calibration",
+        "source": "calibration_sweep",
+        "value": 0.0788865756014
+       },
+       {
+        "digest": "28d66f3e318f0f1ac33d102ab0b72e15f37dcd34f0c0e8c23059508aeb9e5bad",
+        "field": "planned",
+        "key": "calibration_sweep.planned",
+        "section": "calibration",
+        "source": "calibration_sweep",
+        "value": 400.0
+       },
+       {
+        "digest": "28d66f3e318f0f1ac33d102ab0b72e15f37dcd34f0c0e8c23059508aeb9e5bad",
+        "field": "pvalue",
+        "key": "calibration_sweep.pvalue",
+        "section": "calibration",
+        "source": "calibration_sweep",
+        "value": 0.442786069652
+       },
+       {
+        "digest": "28d66f3e318f0f1ac33d102ab0b72e15f37dcd34f0c0e8c23059508aeb9e5bad",
+        "field": "rows",
+        "key": "calibration_sweep.rows",
+        "section": "calibration",
+        "source": "calibration_sweep",
+        "value": 40.0
+       }
+      ],
+      "status": "pass"
+     }
+    ],
+    "data": [
+     {
+      "axis": "data",
+      "bar": "",
+      "citations": [
+       "[31]",
+       "[199]"
+      ],
+      "ids": [
+       "K8"
+      ],
+      "name": "splits",
+      "reason": "no groups or time order: the random split is the only split",
+      "statements": [],
+      "status": "unassessable"
+     }
+    ],
+    "explanations": [
+     {
+      "axis": "explainability",
+      "bar": "",
+      "citations": [
+       "[163]"
+      ],
+      "ids": [
+       "H22"
+      ],
+      "name": "anchors",
+      "reason": "opt-in: assurance.extended.explanations is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "explainability",
+      "bar": "",
+      "citations": [
+       "[150]"
+      ],
+      "ids": [
+       "H13"
+      ],
+      "name": "background",
+      "reason": "opt-in: assurance.extended.explanations is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "explainability",
+      "bar": "",
+      "citations": [
+       "[156]",
+       "[157]",
+       "[158]",
+       "[159]"
+      ],
+      "ids": [
+       "H18"
+      ],
+      "name": "conditional",
+      "reason": "opt-in: assurance.extended.explanations is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "explainability",
+      "bar": "",
+      "citations": [
+       "[147]"
+      ],
+      "ids": [
+       "H11"
+      ],
+      "name": "convergence",
+      "reason": "opt-in: assurance.extended.explanations is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "explainability",
+      "bar": "",
+      "citations": [
+       "[139]",
+       "[140]",
+       "[141]"
+      ],
+      "ids": [
+       "H4"
+      ],
+      "name": "deletion",
+      "reason": "opt-in: assurance.extended.explanations is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "explainability",
+      "bar": "",
+      "citations": [
+       "[154]",
+       "[155]"
+      ],
+      "ids": [
+       "H16"
+      ],
+      "name": "divergence",
+      "reason": "opt-in: assurance.extended.explanations is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "explainability",
+      "bar": "",
+      "citations": [
+       "[140]"
+      ],
+      "ids": [
+       "H28"
+      ],
+      "name": "faithfulness",
+      "reason": "opt-in: assurance.extended.explanations is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "explainability",
+      "bar": "",
+      "citations": [
+       "[145]",
+       "[146]"
+      ],
+      "ids": [
+       "H10"
+      ],
+      "name": "neighbours",
+      "reason": "opt-in: assurance.extended.explanations is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "explainability",
+      "bar": "",
+      "citations": [
+       "[26]"
+      ],
+      "ids": [
+       "H8"
+      ],
+      "name": "randomization",
+      "reason": "opt-in: assurance.extended.explanations is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "explainability",
+      "bar": "",
+      "citations": [
+       "[167]",
+       "[153]"
+      ],
+      "ids": [
+       "H27"
+      ],
+      "name": "rashomon",
+      "reason": "opt-in: assurance.extended.explanations is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "explainability",
+      "bar": "",
+      "citations": [
+       "[142]"
+      ],
+      "ids": [
+       "H5"
+      ],
+      "name": "removal",
+      "reason": "opt-in: assurance.extended.explanations is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "explainability",
+      "bar": "",
+      "citations": [
+       "[165]"
+      ],
+      "ids": [
+       "H24"
+      ],
+      "name": "retraining",
+      "reason": "opt-in: assurance.extended.explanations is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "explainability",
+      "bar": "",
+      "citations": [
+       "[148]",
+       "[149]"
+      ],
+      "ids": [
+       "H12"
+      ],
+      "name": "scaffold",
+      "reason": "opt-in: assurance.extended.explanations is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "explainability",
+      "bar": "",
+      "citations": [
+       "[144]"
+      ],
+      "ids": [
+       "H9"
+      ],
+      "name": "shift",
+      "reason": "package test (ml_testing.md section 3.1): run in CI, not per project",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "explainability",
+      "bar": "bound",
+      "citations": [
+       "[160]",
+       "[156]"
+      ],
+      "ids": [
+       "H19"
+      ],
+      "name": "accumulated",
+      "reason": "",
+      "statements": [
+       {
+        "digest": "1289d78f9b76b71488eb0813d0de270a1420428e7c40d9f9cfb864cf6debd372",
+        "field": "statistic",
+        "key": "accumulated.statistic",
+        "section": "explanations",
+        "source": "accumulated",
+        "value": 0.0
+       },
+       {
+        "digest": "1289d78f9b76b71488eb0813d0de270a1420428e7c40d9f9cfb864cf6debd372",
+        "field": "low",
+        "key": "accumulated.low",
+        "section": "explanations",
+        "source": "accumulated",
+        "value": 0.0
+       },
+       {
+        "digest": "1289d78f9b76b71488eb0813d0de270a1420428e7c40d9f9cfb864cf6debd372",
+        "field": "high",
+        "key": "accumulated.high",
+        "section": "explanations",
+        "source": "accumulated",
+        "value": 0.0
+       },
+       {
+        "digest": "1289d78f9b76b71488eb0813d0de270a1420428e7c40d9f9cfb864cf6debd372",
+        "field": "limit",
+        "key": "accumulated.limit",
+        "section": "explanations",
+        "source": "accumulated",
+        "value": 0.859223783294
+       }
+      ],
+      "status": "pass"
+     },
+     {
+      "axis": "explainability",
+      "bar": "additivity",
+      "citations": [
+       "[135]",
+       "[136]"
+      ],
+      "ids": [
+       "H1"
+      ],
+      "name": "additivity",
+      "reason": "",
+      "statements": [
+       {
+        "digest": "8e3a261d86013e88aeb3394d981da8240e4d82fab0cd3da5f2969bf9e07c2955",
+        "field": "statistic",
+        "key": "additivity.statistic",
+        "section": "explanations",
+        "source": "additivity",
+        "value": 1.99840144433e-15
+       },
+       {
+        "digest": "8e3a261d86013e88aeb3394d981da8240e4d82fab0cd3da5f2969bf9e07c2955",
+        "field": "low",
+        "key": "additivity.low",
+        "section": "explanations",
+        "source": "additivity",
+        "value": 1.99840144433e-15
+       },
+       {
+        "digest": "8e3a261d86013e88aeb3394d981da8240e4d82fab0cd3da5f2969bf9e07c2955",
+        "field": "high",
+        "key": "additivity.high",
+        "section": "explanations",
+        "source": "additivity",
+        "value": 1.99840144433e-15
+       },
+       {
+        "digest": "8e3a261d86013e88aeb3394d981da8240e4d82fab0cd3da5f2969bf9e07c2955",
+        "field": "flagged",
+        "key": "additivity.flagged",
+        "section": "explanations",
+        "source": "additivity",
+        "value": 0.0
+       },
+       {
+        "digest": "8e3a261d86013e88aeb3394d981da8240e4d82fab0cd3da5f2969bf9e07c2955",
+        "field": "rows",
+        "key": "additivity.rows",
+        "section": "explanations",
+        "source": "additivity",
+        "value": 40.0
+       },
+       {
+        "digest": "8e3a261d86013e88aeb3394d981da8240e4d82fab0cd3da5f2969bf9e07c2955",
+        "field": "share",
+        "key": "additivity.share",
+        "section": "explanations",
+        "source": "additivity",
+        "value": 0.0
+       }
+      ],
+      "status": "pass"
+     },
+     {
+      "axis": "explainability",
+      "bar": "agreement",
+      "citations": [
+       "[153]"
+      ],
+      "ids": [
+       "H15"
+      ],
+      "name": "agreement",
+      "reason": "",
+      "statements": [
+       {
+        "digest": "320a6bbae6a9d4518e137d3a2ab0460603d14fcf3e782813d04098c71dfbc2eb",
+        "field": "statistic",
+        "key": "agreement.statistic",
+        "section": "explanations",
+        "source": "agreement",
+        "value": 1.0
+       },
+       {
+        "digest": "320a6bbae6a9d4518e137d3a2ab0460603d14fcf3e782813d04098c71dfbc2eb",
+        "field": "low",
+        "key": "agreement.low",
+        "section": "explanations",
+        "source": "agreement",
+        "value": 1.0
+       },
+       {
+        "digest": "320a6bbae6a9d4518e137d3a2ab0460603d14fcf3e782813d04098c71dfbc2eb",
+        "field": "high",
+        "key": "agreement.high",
+        "section": "explanations",
+        "source": "agreement",
+        "value": 1.0
+       },
+       {
+        "digest": "320a6bbae6a9d4518e137d3a2ab0460603d14fcf3e782813d04098c71dfbc2eb",
+        "field": "features",
+        "key": "agreement.features",
+        "section": "explanations",
+        "source": "agreement",
+        "value": 3.0
+       }
+      ],
+      "status": "pass"
+     },
+     {
+      "axis": "explainability",
+      "bar": "interaction",
+      "citations": [
+       "[161]"
+      ],
+      "ids": [
+       "H20"
+      ],
+      "name": "heterogeneity",
+      "reason": "",
+      "statements": [
+       {
+        "digest": "46abf675605c16a639e5edc2f3ff713ea692edeccecd96ed5af73c73c745529b",
+        "field": "statistic",
+        "key": "heterogeneity.statistic",
+        "section": "explanations",
+        "source": "heterogeneity",
+        "value": 0.00119309682735
+       },
+       {
+        "digest": "46abf675605c16a639e5edc2f3ff713ea692edeccecd96ed5af73c73c745529b",
+        "field": "low",
+        "key": "heterogeneity.low",
+        "section": "explanations",
+        "source": "heterogeneity",
+        "value": 0.000629799248251
+       },
+       {
+        "digest": "46abf675605c16a639e5edc2f3ff713ea692edeccecd96ed5af73c73c745529b",
+        "field": "high",
+        "key": "heterogeneity.high",
+        "section": "explanations",
+        "source": "heterogeneity",
+        "value": 0.00189448558361
+       },
+       {
+        "digest": "46abf675605c16a639e5edc2f3ff713ea692edeccecd96ed5af73c73c745529b",
+        "field": "attempted",
+        "key": "heterogeneity.attempted",
+        "section": "explanations",
+        "source": "heterogeneity",
+        "value": 400.0
+       },
+       {
+        "digest": "46abf675605c16a639e5edc2f3ff713ea692edeccecd96ed5af73c73c745529b",
+        "field": "ice",
+        "key": "heterogeneity.ice",
+        "section": "explanations",
+        "source": "heterogeneity",
+        "value": 0.0216440956618
+       },
+       {
+        "digest": "46abf675605c16a639e5edc2f3ff713ea692edeccecd96ed5af73c73c745529b",
+        "field": "kept",
+        "key": "heterogeneity.kept",
+        "section": "explanations",
+        "source": "heterogeneity",
+        "value": 400.0
+       },
+       {
+        "digest": "46abf675605c16a639e5edc2f3ff713ea692edeccecd96ed5af73c73c745529b",
+        "field": "pairs",
+        "key": "heterogeneity.pairs",
+        "section": "explanations",
+        "source": "heterogeneity",
+        "value": 1.0
+       },
+       {
+        "digest": "46abf675605c16a639e5edc2f3ff713ea692edeccecd96ed5af73c73c745529b",
+        "field": "planned",
+        "key": "heterogeneity.planned",
+        "section": "explanations",
+        "source": "heterogeneity",
+        "value": 400.0
+       }
+      ],
+      "status": "pass"
+     },
+     {
+      "axis": "explainability",
+      "bar": "randomization",
+      "citations": [
+       "[26]"
+      ],
+      "ids": [
+       "H7"
+      ],
+      "name": "scrambling",
+      "reason": "",
+      "statements": [
+       {
+        "digest": "343f23df1536eb805a58091dc057cf05483f3765418e95acaaff9b6077e15297",
+        "field": "statistic",
+        "key": "scrambling.statistic",
+        "section": "explanations",
+        "source": "scrambling",
+        "value": 0.306924313224
+       },
+       {
+        "digest": "343f23df1536eb805a58091dc057cf05483f3765418e95acaaff9b6077e15297",
+        "field": "low",
+        "key": "scrambling.low",
+        "section": "explanations",
+        "source": "scrambling",
+        "value": 0.306924313224
+       },
+       {
+        "digest": "343f23df1536eb805a58091dc057cf05483f3765418e95acaaff9b6077e15297",
+        "field": "high",
+        "key": "scrambling.high",
+        "section": "explanations",
+        "source": "scrambling",
+        "value": 0.306924313224
+       },
+       {
+        "digest": "343f23df1536eb805a58091dc057cf05483f3765418e95acaaff9b6077e15297",
+        "field": "null",
+        "key": "scrambling.null",
+        "section": "explanations",
+        "source": "scrambling",
+        "value": 0.687439804756
+       },
+       {
+        "digest": "343f23df1536eb805a58091dc057cf05483f3765418e95acaaff9b6077e15297",
+        "field": "twins",
+        "key": "scrambling.twins",
+        "section": "explanations",
+        "source": "scrambling",
+        "value": 6.0
+       }
+      ],
+      "status": "pass"
+     },
+     {
+      "axis": "explainability",
+      "bar": "",
+      "citations": [
+       "[135]",
+       "[136]"
+      ],
+      "ids": [
+       "H0"
+      ],
+      "name": "shapley",
+      "reason": "",
+      "statements": [
+       {
+        "digest": "72c6b64c831cfd371fd13acd3e2308c8d4795d04d854d9b3afe6d14af3478611",
+        "field": "statistic",
+        "key": "shapley.statistic",
+        "section": "explanations",
+        "source": "shapley",
+        "value": 0.315790730872
+       },
+       {
+        "digest": "72c6b64c831cfd371fd13acd3e2308c8d4795d04d854d9b3afe6d14af3478611",
+        "field": "rows",
+        "key": "shapley.rows",
+        "section": "explanations",
+        "source": "shapley",
+        "value": 40.0
+       }
+      ],
+      "status": "pass"
+     },
+     {
+      "axis": "explainability",
+      "bar": "separation",
+      "citations": [
+       "[138]"
+      ],
+      "ids": [
+       "H26"
+      ],
+      "name": "shortcut",
+      "reason": "",
+      "statements": [
+       {
+        "digest": "4a36ef74866de9b5984d019a26321fba97b42b81677c4d6446fc40ccdd64e634",
+        "field": "statistic",
+        "key": "shortcut.statistic",
+        "section": "explanations",
+        "source": "shortcut",
+        "value": 0.8525
+       },
+       {
+        "digest": "4a36ef74866de9b5984d019a26321fba97b42b81677c4d6446fc40ccdd64e634",
+        "field": "low",
+        "key": "shortcut.low",
+        "section": "explanations",
+        "source": "shortcut",
+        "value": 0.709141353383
+       },
+       {
+        "digest": "4a36ef74866de9b5984d019a26321fba97b42b81677c4d6446fc40ccdd64e634",
+        "field": "high",
+        "key": "shortcut.high",
+        "section": "explanations",
+        "source": "shortcut",
+        "value": 0.974937343358
+       },
+       {
+        "digest": "4a36ef74866de9b5984d019a26321fba97b42b81677c4d6446fc40ccdd64e634",
+        "field": "attempted",
+        "key": "shortcut.attempted",
+        "section": "explanations",
+        "source": "shortcut",
+        "value": 400.0
+       },
+       {
+        "digest": "4a36ef74866de9b5984d019a26321fba97b42b81677c4d6446fc40ccdd64e634",
+        "field": "kept",
+        "key": "shortcut.kept",
+        "section": "explanations",
+        "source": "shortcut",
+        "value": 400.0
+       },
+       {
+        "digest": "4a36ef74866de9b5984d019a26321fba97b42b81677c4d6446fc40ccdd64e634",
+        "field": "planned",
+        "key": "shortcut.planned",
+        "section": "explanations",
+        "source": "shortcut",
+        "value": 400.0
+       },
+       {
+        "digest": "4a36ef74866de9b5984d019a26321fba97b42b81677c4d6446fc40ccdd64e634",
+        "field": "share",
+        "key": "shortcut.share",
+        "section": "explanations",
+        "source": "shortcut",
+        "value": 0.923180463847
+       }
+      ],
+      "status": "pass"
+     },
+     {
+      "axis": "explainability",
+      "bar": "fidelity",
+      "citations": [
+       "[162]"
+      ],
+      "ids": [
+       "H21"
+      ],
+      "name": "surrogate",
+      "reason": "",
+      "statements": [
+       {
+        "digest": "18b1c86ba7272cfa2ab6a019f6758e95ba773ab58cb90db89dcca53ba020d5f7",
+        "field": "statistic",
+        "key": "surrogate.statistic",
+        "section": "explanations",
+        "source": "surrogate",
+        "value": 0.802944613868
+       },
+       {
+        "digest": "18b1c86ba7272cfa2ab6a019f6758e95ba773ab58cb90db89dcca53ba020d5f7",
+        "field": "low",
+        "key": "surrogate.low",
+        "section": "explanations",
+        "source": "surrogate",
+        "value": 0.59385881465
+       },
+       {
+        "digest": "18b1c86ba7272cfa2ab6a019f6758e95ba773ab58cb90db89dcca53ba020d5f7",
+        "field": "high",
+        "key": "surrogate.high",
+        "section": "explanations",
+        "source": "surrogate",
+        "value": 0.905815198002
+       },
+       {
+        "digest": "18b1c86ba7272cfa2ab6a019f6758e95ba773ab58cb90db89dcca53ba020d5f7",
+        "field": "attempted",
+        "key": "surrogate.attempted",
+        "section": "explanations",
+        "source": "surrogate",
+        "value": 400.0
+       },
+       {
+        "digest": "18b1c86ba7272cfa2ab6a019f6758e95ba773ab58cb90db89dcca53ba020d5f7",
+        "field": "depth",
+        "key": "surrogate.depth",
+        "section": "explanations",
+        "source": "surrogate",
+        "value": 3.0
+       },
+       {
+        "digest": "18b1c86ba7272cfa2ab6a019f6758e95ba773ab58cb90db89dcca53ba020d5f7",
+        "field": "insample",
+        "key": "surrogate.insample",
+        "section": "explanations",
+        "source": "surrogate",
+        "value": 0.980172742339
+       },
+       {
+        "digest": "18b1c86ba7272cfa2ab6a019f6758e95ba773ab58cb90db89dcca53ba020d5f7",
+        "field": "kept",
+        "key": "surrogate.kept",
+        "section": "explanations",
+        "source": "surrogate",
+        "value": 400.0
+       },
+       {
+        "digest": "18b1c86ba7272cfa2ab6a019f6758e95ba773ab58cb90db89dcca53ba020d5f7",
+        "field": "planned",
+        "key": "surrogate.planned",
+        "section": "explanations",
+        "source": "surrogate",
+        "value": 400.0
+       }
+      ],
+      "status": "pass"
+     },
+     {
+      "axis": "explainability",
+      "bar": "invalid",
+      "citations": [
+       "[164]"
+      ],
+      "ids": [
+       "H23"
+      ],
+      "name": "validity",
+      "reason": "",
+      "statements": [
+       {
+        "digest": "a0ad5c32228956bd0eb39eee736adfddb2474c64ac329e14017d2e64d56af9ad",
+        "field": "statistic",
+        "key": "validity.statistic",
+        "section": "explanations",
+        "source": "validity",
+        "value": 0.0
+       },
+       {
+        "digest": "a0ad5c32228956bd0eb39eee736adfddb2474c64ac329e14017d2e64d56af9ad",
+        "field": "low",
+        "key": "validity.low",
+        "section": "explanations",
+        "source": "validity",
+        "value": 0.0
+       },
+       {
+        "digest": "a0ad5c32228956bd0eb39eee736adfddb2474c64ac329e14017d2e64d56af9ad",
+        "field": "high",
+        "key": "validity.high",
+        "section": "explanations",
+        "source": "validity",
+        "value": 0.176466911807
+       },
+       {
+        "digest": "a0ad5c32228956bd0eb39eee736adfddb2474c64ac329e14017d2e64d56af9ad",
+        "field": "distance",
+        "key": "validity.distance",
+        "section": "explanations",
+        "source": "validity",
+        "value": 2.14616778417
+       },
+       {
+        "digest": "a0ad5c32228956bd0eb39eee736adfddb2474c64ac329e14017d2e64d56af9ad",
+        "field": "edits",
+        "key": "validity.edits",
+        "section": "explanations",
+        "source": "validity",
+        "value": 1.0
+       },
+       {
+        "digest": "a0ad5c32228956bd0eb39eee736adfddb2474c64ac329e14017d2e64d56af9ad",
+        "field": "found",
+        "key": "validity.found",
+        "section": "explanations",
+        "source": "validity",
+        "value": 19.0
+       },
+       {
+        "digest": "a0ad5c32228956bd0eb39eee736adfddb2474c64ac329e14017d2e64d56af9ad",
+        "field": "implausible",
+        "key": "validity.implausible",
+        "section": "explanations",
+        "source": "validity",
+        "value": 0.315789473684
+       },
+       {
+        "digest": "a0ad5c32228956bd0eb39eee736adfddb2474c64ac329e14017d2e64d56af9ad",
+        "field": "stale",
+        "key": "validity.stale",
+        "section": "explanations",
+        "source": "validity",
+        "value": 0.0
+       },
+       {
+        "digest": "a0ad5c32228956bd0eb39eee736adfddb2474c64ac329e14017d2e64d56af9ad",
+        "field": "touched",
+        "key": "validity.touched",
+        "section": "explanations",
+        "source": "validity",
+        "value": 0.0
+       }
+      ],
+      "status": "pass"
+     }
+    ],
+    "fairness": [
+     {
+      "axis": "fairness",
+      "bar": "",
+      "citations": [
+       "[47]"
+      ],
+      "ids": [
+       "C11"
+      ],
+      "name": "fairness_amplification",
+      "reason": "opt-in: assurance.extended.fairness is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "fairness",
+      "bar": "",
+      "citations": [
+       "[39]"
+      ],
+      "ids": [
+       "C0"
+      ],
+      "name": "fairness_compatibility",
+      "reason": "package test (ml_testing.md section 3.1): run in CI, not per project",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "fairness",
+      "bar": "",
+      "citations": [
+       "[46]"
+      ],
+      "ids": [
+       "C9"
+      ],
+      "name": "fairness_consistency",
+      "reason": "opt-in: assurance.extended.fairness is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "fairness",
+      "bar": "",
+      "citations": [
+       "[58]",
+       "[1]",
+       "[5]"
+      ],
+      "ids": [
+       "C21"
+      ],
+      "name": "fairness_counterfactual",
+      "reason": "opt-in: assurance.extended.fairness is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "fairness",
+      "bar": "",
+      "citations": [
+       "[45]"
+      ],
+      "ids": [
+       "C7",
+       "C8"
+      ],
+      "name": "fairness_entropy",
+      "reason": "opt-in: assurance.extended.fairness is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "fairness",
+      "bar": "",
+      "citations": [
+       "[44]"
+      ],
+      "ids": [
+       "C6"
+      ],
+      "name": "fairness_generalized",
+      "reason": "opt-in: assurance.extended.fairness is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "fairness",
+      "bar": "",
+      "citations": [
+       "[49]"
+      ],
+      "ids": [
+       "C13"
+      ],
+      "name": "fairness_scan",
+      "reason": "opt-in: assurance.extended.fairness is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "fairness",
+      "bar": "",
+      "citations": [
+       "[56]",
+       "[57]"
+      ],
+      "ids": [
+       "C20"
+      ],
+      "name": "fairness_shift",
+      "reason": "opt-in: assurance.extended.fairness is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "fairness",
+      "bar": "",
+      "citations": [
+       "[63]"
+      ],
+      "ids": [
+       "C24"
+      ],
+      "name": "fairness_situation",
+      "reason": "opt-in: assurance.extended.fairness is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "fairness",
+      "bar": "",
+      "citations": [
+       "[48]"
+      ],
+      "ids": [
+       "C12"
+      ],
+      "name": "fairness_subgroup",
+      "reason": "opt-in: assurance.extended.fairness is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "fairness",
+      "bar": "",
+      "citations": [
+       "[52]"
+      ],
+      "ids": [
+       "C16"
+      ],
+      "name": "fairness_transport",
+      "reason": "opt-in: assurance.extended.fairness is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "fairness",
+      "bar": "",
+      "citations": [
+       "[70]"
+      ],
+      "ids": [
+       "CM5"
+      ],
+      "name": "mitigation_adversarial",
+      "reason": "opt-in: assurance.extended.fairness is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "fairness",
+      "bar": "",
+      "citations": [
+       "[72]",
+       "[50]"
+      ],
+      "ids": [
+       "CM9"
+      ],
+      "name": "mitigation_bounded",
+      "reason": "opt-in: assurance.extended.fairness is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "fairness",
+      "bar": "",
+      "citations": [
+       "[44]"
+      ],
+      "ids": [
+       "CM11"
+      ],
+      "name": "mitigation_calibrated",
+      "reason": "opt-in: assurance.extended.fairness is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "fairness",
+      "bar": "",
+      "citations": [
+       "[19]"
+      ],
+      "ids": [
+       "CM10"
+      ],
+      "name": "mitigation_equalized",
+      "reason": "opt-in: assurance.extended.fairness is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "fairness",
+      "bar": "",
+      "citations": [
+       "[72]",
+       "[50]"
+      ],
+      "ids": [
+       "CM9"
+      ],
+      "name": "mitigation_exponentiated",
+      "reason": "opt-in: assurance.extended.fairness is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "fairness",
+      "bar": "",
+      "citations": [
+       "[48]"
+      ],
+      "ids": [
+       "CM8"
+      ],
+      "name": "mitigation_gerry",
+      "reason": "opt-in: assurance.extended.fairness is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "fairness",
+      "bar": "",
+      "citations": [
+       "[72]",
+       "[50]"
+      ],
+      "ids": [
+       "CM9"
+      ],
+      "name": "mitigation_grid",
+      "reason": "opt-in: assurance.extended.fairness is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "fairness",
+      "bar": "",
+      "citations": [
+       "[45]",
+       "[48]"
+      ],
+      "ids": [
+       "CM13"
+      ],
+      "name": "mitigation_harm",
+      "reason": "opt-in: assurance.extended.fairness is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "fairness",
+      "bar": "",
+      "citations": [
+       "[71]"
+      ],
+      "ids": [
+       "CM7"
+      ],
+      "name": "mitigation_meta",
+      "reason": "opt-in: assurance.extended.fairness is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "fairness",
+      "bar": "",
+      "citations": [
+       "[69]"
+      ],
+      "ids": [
+       "CM4"
+      ],
+      "name": "mitigation_optimized",
+      "reason": "opt-in: assurance.extended.fairness is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "fairness",
+      "bar": "",
+      "citations": [
+       "[39]"
+      ],
+      "ids": [
+       "CM6"
+      ],
+      "name": "mitigation_prejudice",
+      "reason": "opt-in: assurance.extended.fairness is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "fairness",
+      "bar": "",
+      "citations": [
+       "[39]"
+      ],
+      "ids": [
+       "CM12"
+      ],
+      "name": "mitigation_rejection",
+      "reason": "opt-in: assurance.extended.fairness is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "fairness",
+      "bar": "",
+      "citations": [
+       "[40]"
+      ],
+      "ids": [
+       "CM2"
+      ],
+      "name": "mitigation_remover",
+      "reason": "opt-in: assurance.extended.fairness is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "fairness",
+      "bar": "",
+      "citations": [
+       "[39]"
+      ],
+      "ids": [
+       "CM3"
+      ],
+      "name": "mitigation_representations",
+      "reason": "opt-in: assurance.extended.fairness is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "fairness",
+      "bar": "",
+      "citations": [
+       "[39]"
+      ],
+      "ids": [
+       "CM1"
+      ],
+      "name": "mitigation_reweighing",
+      "reason": "package test (ml_testing.md section 3.1): run in CI, not per project",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "fairness",
+      "bar": "",
+      "citations": [
+       "[55]",
+       "[41]"
+      ],
+      "ids": [
+       "C19"
+      ],
+      "name": "fairness_adequacy",
+      "reason": "sensitive not declared",
+      "statements": [],
+      "status": "unassessable"
+     },
+     {
+      "axis": "fairness",
+      "bar": "",
+      "citations": [
+       "[44]"
+      ],
+      "ids": [
+       "C27"
+      ],
+      "name": "fairness_calibration",
+      "reason": "sensitive not declared",
+      "statements": [],
+      "status": "unassessable"
+     },
+     {
+      "axis": "fairness",
+      "bar": "",
+      "citations": [
+       "[66]",
+       "[67]"
+      ],
+      "ids": [
+       "C28"
+      ],
+      "name": "fairness_concordance",
+      "reason": "sensitive not declared",
+      "statements": [],
+      "status": "unassessable"
+     },
+     {
+      "axis": "fairness",
+      "bar": "",
+      "citations": [
+       "[47]"
+      ],
+      "ids": [
+       "C10"
+      ],
+      "name": "fairness_differential",
+      "reason": "sensitive not declared",
+      "statements": [],
+      "status": "unassessable"
+     },
+     {
+      "axis": "fairness",
+      "bar": "",
+      "citations": [
+       "[42]",
+       "[43]"
+      ],
+      "ids": [
+       "C5"
+      ],
+      "name": "fairness_family",
+      "reason": "sensitive not declared",
+      "statements": [],
+      "status": "unassessable"
+     },
+     {
+      "axis": "fairness",
+      "bar": "",
+      "citations": [
+       "[66]",
+       "[67]"
+      ],
+      "ids": [
+       "C28"
+      ],
+      "name": "fairness_horizon",
+      "reason": "sensitive not declared",
+      "statements": [],
+      "status": "unassessable"
+     },
+     {
+      "axis": "fairness",
+      "bar": "",
+      "citations": [
+       "[40]",
+       "[41]"
+      ],
+      "ids": [
+       "C2"
+      ],
+      "name": "fairness_impact",
+      "reason": "sensitive not declared",
+      "statements": [],
+      "status": "unassessable"
+     },
+     {
+      "axis": "fairness",
+      "bar": "",
+      "citations": [
+       "[19]"
+      ],
+      "ids": [
+       "C4"
+      ],
+      "name": "fairness_odds",
+      "reason": "sensitive not declared",
+      "statements": [],
+      "status": "unassessable"
+     },
+     {
+      "axis": "fairness",
+      "bar": "",
+      "citations": [
+       "[19]"
+      ],
+      "ids": [
+       "C3"
+      ],
+      "name": "fairness_opportunity",
+      "reason": "sensitive not declared",
+      "statements": [],
+      "status": "unassessable"
+     },
+     {
+      "axis": "fairness",
+      "bar": "",
+      "citations": [
+       "[40]",
+       "[41]",
+       "[1]"
+      ],
+      "ids": [
+       "C1"
+      ],
+      "name": "fairness_parity",
+      "reason": "sensitive not declared",
+      "statements": [],
+      "status": "unassessable"
+     },
+     {
+      "axis": "fairness",
+      "bar": "",
+      "citations": [
+       "[39]"
+      ],
+      "ids": [
+       "C14"
+      ],
+      "name": "fairness_prevalence",
+      "reason": "sensitive not declared",
+      "statements": [],
+      "status": "unassessable"
+     },
+     {
+      "axis": "fairness",
+      "bar": "",
+      "citations": [
+       "[19]"
+      ],
+      "ids": [
+       "C30"
+      ],
+      "name": "fairness_proxy",
+      "reason": "sensitive not declared",
+      "statements": [],
+      "status": "unassessable"
+     },
+     {
+      "axis": "fairness",
+      "bar": "",
+      "citations": [
+       "[50]",
+       "[51]"
+      ],
+      "ids": [
+       "C15"
+      ],
+      "name": "fairness_residual",
+      "reason": "sensitive not declared",
+      "statements": [],
+      "status": "unassessable"
+     },
+     {
+      "axis": "fairness",
+      "bar": "",
+      "citations": [
+       "[41]",
+       "[53]",
+       "[54]"
+      ],
+      "ids": [
+       "C18"
+      ],
+      "name": "fairness_simultaneous",
+      "reason": "sensitive not declared",
+      "statements": [],
+      "status": "unassessable"
+     },
+     {
+      "axis": "fairness",
+      "bar": "",
+      "citations": [
+       "[68]",
+       "[51]"
+      ],
+      "ids": [
+       "C29"
+      ],
+      "name": "mitigation_reranking",
+      "reason": "sensitive not declared",
+      "statements": [],
+      "status": "unassessable"
+     }
+    ],
+    "performance": [
+     {
+      "axis": "correctness",
+      "bar": "",
+      "citations": [
+       "[34]",
+       "[1]"
+      ],
+      "ids": [
+       "A7"
+      ],
+      "name": "differential",
+      "reason": "package test (ml_testing.md section 3.1): run in CI, not per project",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "correctness",
+      "bar": "",
+      "citations": [
+       "[2]"
+      ],
+      "ids": [
+       "A4"
+      ],
+      "name": "knife",
+      "reason": "opt-in: assurance.extended.comparison is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "correctness",
+      "bar": "",
+      "citations": [
+       "[3]",
+       "[4]",
+       "[1]",
+       "[177]"
+      ],
+      "ids": [
+       "A5"
+      ],
+      "name": "metamorphic",
+      "reason": "package test (ml_testing.md section 3.1): run in CI, not per project",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "reproducibility",
+      "bar": "",
+      "citations": [
+       "[11]",
+       "[197]",
+       "[198]"
+      ],
+      "ids": [
+       "M2"
+      ],
+      "name": "seeds",
+      "reason": "opt-in: assurance.extended.comparison is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "correctness",
+      "bar": "",
+      "citations": [
+       "[2]"
+      ],
+      "ids": [
+       "A2"
+      ],
+      "name": "baseline_regression",
+      "reason": "no method is defined for the binary_classification task",
+      "statements": [],
+      "status": "unassessable"
+     },
+     {
+      "axis": "reproducibility",
+      "bar": "",
+      "citations": [
+       "[1]",
+       "[36]"
+      ],
+      "ids": [
+       "M3"
+      ],
+      "name": "footprint",
+      "reason": "no size limit declared: measured, not tested",
+      "statements": [
+       {
+        "digest": "1156c1a242aa34b03bb8dbd44647822fcaaf03c2e4a79369c2267c3edb2f4036",
+        "field": "statistic",
+        "key": "footprint.statistic",
+        "section": "performance",
+        "source": "footprint",
+        "value": 0.00467872619629
+       },
+       {
+        "digest": "1156c1a242aa34b03bb8dbd44647822fcaaf03c2e4a79369c2267c3edb2f4036",
+        "field": "low",
+        "key": "footprint.low",
+        "section": "performance",
+        "source": "footprint",
+        "value": 0.00467872619629
+       },
+       {
+        "digest": "1156c1a242aa34b03bb8dbd44647822fcaaf03c2e4a79369c2267c3edb2f4036",
+        "field": "high",
+        "key": "footprint.high",
+        "section": "performance",
+        "source": "footprint",
+        "value": 0.00467872619629
+       }
+      ],
+      "status": "unassessable"
+     },
+     {
+      "axis": "correctness",
+      "bar": "",
+      "citations": [
+       "[1]"
+      ],
+      "ids": [
+       "A1"
+      ],
+      "name": "heldout",
+      "reason": "no performance floor declared: the metric is reported, not tested",
+      "statements": [
+       {
+        "digest": "f01fe10bd438670ed715adfbe8862621fedfc0698596afa56a6a942bbe8eb47a",
+        "field": "statistic",
+        "key": "heldout.statistic",
+        "section": "performance",
+        "source": "heldout",
+        "value": 0.8575
+       },
+       {
+        "digest": "f01fe10bd438670ed715adfbe8862621fedfc0698596afa56a6a942bbe8eb47a",
+        "field": "low",
+        "key": "heldout.low",
+        "section": "performance",
+        "source": "heldout",
+        "value": 0.719919799499
+       },
+       {
+        "digest": "f01fe10bd438670ed715adfbe8862621fedfc0698596afa56a6a942bbe8eb47a",
+        "field": "high",
+        "key": "heldout.high",
+        "section": "performance",
+        "source": "heldout",
+        "value": 0.989344245524
+       },
+       {
+        "digest": "f01fe10bd438670ed715adfbe8862621fedfc0698596afa56a6a942bbe8eb47a",
+        "field": "attempted",
+        "key": "heldout.attempted",
+        "section": "performance",
+        "source": "heldout",
+        "value": 400.0
+       },
+       {
+        "digest": "f01fe10bd438670ed715adfbe8862621fedfc0698596afa56a6a942bbe8eb47a",
+        "field": "kept",
+        "key": "heldout.kept",
+        "section": "performance",
+        "source": "heldout",
+        "value": 400.0
+       },
+       {
+        "digest": "f01fe10bd438670ed715adfbe8862621fedfc0698596afa56a6a942bbe8eb47a",
+        "field": "planned",
+        "key": "heldout.planned",
+        "section": "performance",
+        "source": "heldout",
+        "value": 400.0
+       }
+      ],
+      "status": "unassessable"
+     },
+     {
+      "axis": "reproducibility",
+      "bar": "",
+      "citations": [
+       "[1]",
+       "[36]"
+      ],
+      "ids": [
+       "M3"
+      ],
+      "name": "latency",
+      "reason": "no latency limit declared: measured, not tested",
+      "statements": [
+       {
+        "digest": "<masked>",
+        "field": "statistic",
+        "key": "latency.statistic",
+        "section": "performance",
+        "source": "latency",
+        "value": "<masked>"
+       },
+       {
+        "digest": "<masked>",
+        "field": "low",
+        "key": "latency.low",
+        "section": "performance",
+        "source": "latency",
+        "value": "<masked>"
+       },
+       {
+        "digest": "<masked>",
+        "field": "high",
+        "key": "latency.high",
+        "section": "performance",
+        "source": "latency",
+        "value": "<masked>"
+       },
+       {
+        "digest": "<masked>",
+        "field": "energy",
+        "key": "latency.energy",
+        "section": "performance",
+        "source": "latency",
+        "value": "<masked>"
+       },
+       {
+        "digest": "<masked>",
+        "field": "memory",
+        "key": "latency.memory",
+        "section": "performance",
+        "source": "latency",
+        "value": "<masked>"
+       },
+       {
+        "digest": "<masked>",
+        "field": "p50",
+        "key": "latency.p50",
+        "section": "performance",
+        "source": "latency",
+        "value": "<masked>"
+       },
+       {
+        "digest": "<masked>",
+        "field": "p50high",
+        "key": "latency.p50high",
+        "section": "performance",
+        "source": "latency",
+        "value": "<masked>"
+       },
+       {
+        "digest": "<masked>",
+        "field": "p50low",
+        "key": "latency.p50low",
+        "section": "performance",
+        "source": "latency",
+        "value": "<masked>"
+       },
+       {
+        "digest": "<masked>",
+        "field": "p95",
+        "key": "latency.p95",
+        "section": "performance",
+        "source": "latency",
+        "value": "<masked>"
+       },
+       {
+        "digest": "<masked>",
+        "field": "p95high",
+        "key": "latency.p95high",
+        "section": "performance",
+        "source": "latency",
+        "value": "<masked>"
+       },
+       {
+        "digest": "<masked>",
+        "field": "p95low",
+        "key": "latency.p95low",
+        "section": "performance",
+        "source": "latency",
+        "value": "<masked>"
+       },
+       {
+        "digest": "<masked>",
+        "field": "p99",
+        "key": "latency.p99",
+        "section": "performance",
+        "source": "latency",
+        "value": "<masked>"
+       },
+       {
+        "digest": "<masked>",
+        "field": "p99low",
+        "key": "latency.p99low",
+        "section": "performance",
+        "source": "latency",
+        "value": "<masked>"
+       },
+       {
+        "digest": "<masked>",
+        "field": "throughput",
+        "key": "latency.throughput",
+        "section": "performance",
+        "source": "latency",
+        "value": "<masked>"
+       },
+       {
+        "digest": "<masked>",
+        "field": "timed",
+        "key": "latency.timed",
+        "section": "performance",
+        "source": "latency",
+        "value": "<masked>"
+       }
+      ],
+      "status": "unassessable"
+     },
+     {
+      "axis": "correctness",
+      "bar": "margin",
+      "citations": [
+       "[2]"
+      ],
+      "ids": [
+       "A2"
+      ],
+      "name": "baseline_classification",
+      "reason": "",
+      "statements": [
+       {
+        "digest": "290f39dc1e55d5f8980516bfca8f03aea879077d8dbc3b5a91da9ac4b731cd3a",
+        "field": "statistic",
+        "key": "baseline_classification.statistic",
+        "section": "performance",
+        "source": "baseline_classification",
+        "value": 0.3575
+       },
+       {
+        "digest": "290f39dc1e55d5f8980516bfca8f03aea879077d8dbc3b5a91da9ac4b731cd3a",
+        "field": "low",
+        "key": "baseline_classification.low",
+        "section": "performance",
+        "source": "baseline_classification",
+        "value": 0.219919799499
+       },
+       {
+        "digest": "290f39dc1e55d5f8980516bfca8f03aea879077d8dbc3b5a91da9ac4b731cd3a",
+        "field": "high",
+        "key": "baseline_classification.high",
+        "section": "performance",
+        "source": "baseline_classification",
+        "value": 0.489344245524
+       },
+       {
+        "digest": "290f39dc1e55d5f8980516bfca8f03aea879077d8dbc3b5a91da9ac4b731cd3a",
+        "field": "attempted",
+        "key": "baseline_classification.attempted",
+        "section": "performance",
+        "source": "baseline_classification",
+        "value": 400.0
+       },
+       {
+        "digest": "290f39dc1e55d5f8980516bfca8f03aea879077d8dbc3b5a91da9ac4b731cd3a",
+        "field": "difference",
+        "key": "baseline_classification.difference",
+        "section": "performance",
+        "source": "baseline_classification",
+        "value": 0.3575
+       },
+       {
+        "digest": "290f39dc1e55d5f8980516bfca8f03aea879077d8dbc3b5a91da9ac4b731cd3a",
+        "field": "kept",
+        "key": "baseline_classification.kept",
+        "section": "performance",
+        "source": "baseline_classification",
+        "value": 400.0
+       },
+       {
+        "digest": "290f39dc1e55d5f8980516bfca8f03aea879077d8dbc3b5a91da9ac4b731cd3a",
+        "field": "planned",
+        "key": "baseline_classification.planned",
+        "section": "performance",
+        "source": "baseline_classification",
+        "value": 400.0
+       },
+       {
+        "digest": "290f39dc1e55d5f8980516bfca8f03aea879077d8dbc3b5a91da9ac4b731cd3a",
+        "field": "pvalue",
+        "key": "baseline_classification.pvalue",
+        "section": "performance",
+        "source": "baseline_classification",
+        "value": 9.7078182468e-08
+       }
+      ],
+      "status": "pass"
+     },
+     {
+      "axis": "reproducibility",
+      "bar": "mismatch",
+      "citations": [
+       "[2]",
+       "[11]"
+      ],
+      "ids": [
+       "M1"
+      ],
+      "name": "determinism",
+      "reason": "",
+      "statements": [
+       {
+        "digest": "294ccc7b3b0f236d49a7090717f64e615496b6e1ba5c1da8870e4b7db9d9aa4e",
+        "field": "statistic",
+        "key": "determinism.statistic",
+        "section": "performance",
+        "source": "determinism",
+        "value": 0.0
+       },
+       {
+        "digest": "294ccc7b3b0f236d49a7090717f64e615496b6e1ba5c1da8870e4b7db9d9aa4e",
+        "field": "low",
+        "key": "determinism.low",
+        "section": "performance",
+        "source": "determinism",
+        "value": 0.0
+       },
+       {
+        "digest": "294ccc7b3b0f236d49a7090717f64e615496b6e1ba5c1da8870e4b7db9d9aa4e",
+        "field": "high",
+        "key": "determinism.high",
+        "section": "performance",
+        "source": "determinism",
+        "value": 0.0
+       },
+       {
+        "digest": "294ccc7b3b0f236d49a7090717f64e615496b6e1ba5c1da8870e4b7db9d9aa4e",
+        "field": "differing",
+        "key": "determinism.differing",
+        "section": "performance",
+        "source": "determinism",
+        "value": 0.0
+       },
+       {
+        "digest": "294ccc7b3b0f236d49a7090717f64e615496b6e1ba5c1da8870e4b7db9d9aa4e",
+        "field": "rows",
+        "key": "determinism.rows",
+        "section": "performance",
+        "source": "determinism",
+        "value": 40.0
+       }
+      ],
+      "status": "pass"
+     },
+     {
+      "axis": "correctness",
+      "bar": "valuable",
+      "citations": [
+       "[2]",
+       "[156]"
+      ],
+      "ids": [
+       "A3",
+       "H17"
+      ],
+      "name": "value",
+      "reason": "",
+      "statements": [
+       {
+        "digest": "be4f78544cbcdc983612b0bb5259593ac6868e38b264c31edc27f90c292942ec",
+        "field": "statistic",
+        "key": "value.statistic",
+        "section": "performance",
+        "source": "value",
+        "value": 2.0
+       },
+       {
+        "digest": "be4f78544cbcdc983612b0bb5259593ac6868e38b264c31edc27f90c292942ec",
+        "field": "low",
+        "key": "value.low",
+        "section": "performance",
+        "source": "value",
+        "value": 2.0
+       },
+       {
+        "digest": "be4f78544cbcdc983612b0bb5259593ac6868e38b264c31edc27f90c292942ec",
+        "field": "high",
+        "key": "value.high",
+        "section": "performance",
+        "source": "value",
+        "value": 2.0
+       },
+       {
+        "digest": "be4f78544cbcdc983612b0bb5259593ac6868e38b264c31edc27f90c292942ec",
+        "field": "repeats",
+        "key": "value.repeats",
+        "section": "performance",
+        "source": "value",
+        "value": 5.0
+       },
+       {
+        "digest": "be4f78544cbcdc983612b0bb5259593ac6868e38b264c31edc27f90c292942ec",
+        "field": "shadow",
+        "key": "value.shadow",
+        "section": "performance",
+        "source": "value",
+        "value": 7.2858385991e-18
+       }
+      ],
+      "status": "pass"
+     }
+    ],
+    "privacy": [
+     {
+      "axis": "privacy",
+      "bar": "unique",
+      "citations": [
+       "[131]"
+      ],
+      "ids": [
+       "G20"
+      ],
+      "name": "pii",
+      "reason": "",
+      "statements": [
+       {
+        "digest": "b8af1a48c5509c8206629312388717c1a37c3ae3555c499fd3050dfe7136f509",
+        "field": "statistic",
+        "key": "pii.statistic",
+        "section": "privacy",
+        "source": "pii",
+        "value": 1.0
+       },
+       {
+        "digest": "b8af1a48c5509c8206629312388717c1a37c3ae3555c499fd3050dfe7136f509",
+        "field": "low",
+        "key": "pii.low",
+        "section": "privacy",
+        "source": "pii",
+        "value": 1.0
+       },
+       {
+        "digest": "b8af1a48c5509c8206629312388717c1a37c3ae3555c499fd3050dfe7136f509",
+        "field": "high",
+        "key": "pii.high",
+        "section": "privacy",
+        "source": "pii",
+        "value": 1.0
+       },
+       {
+        "digest": "b8af1a48c5509c8206629312388717c1a37c3ae3555c499fd3050dfe7136f509",
+        "field": "level",
+        "key": "pii.level",
+        "section": "privacy",
+        "source": "pii",
+        "value": 0.983333333333
+       },
+       {
+        "digest": "b8af1a48c5509c8206629312388717c1a37c3ae3555c499fd3050dfe7136f509",
+        "field": "rate",
+        "key": "pii.rate",
+        "section": "privacy",
+        "source": "pii",
+        "value": 0.01
+       },
+       {
+        "digest": "b8af1a48c5509c8206629312388717c1a37c3ae3555c499fd3050dfe7136f509",
+        "field": "size",
+        "key": "pii.size",
+        "section": "privacy",
+        "source": "pii",
+        "value": 3446.0
+       }
+      ],
+      "status": "fail"
+     },
+     {
+      "axis": "privacy",
+      "bar": "",
+      "citations": [
+       "[22]",
+       "[115]",
+       "[116]",
+       "[105]",
+       "[23]"
+      ],
+      "ids": [
+       "G10"
+      ],
+      "name": "attribute",
+      "reason": "opt-in: assurance.extended.privacy is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "privacy",
+      "bar": "",
+      "citations": [
+       "[107]",
+       "[113]"
+      ],
+      "ids": [
+       "G8"
+      ],
+      "name": "canary",
+      "reason": "opt-in: assurance.extended.privacy is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "privacy",
+      "bar": "",
+      "citations": [
+       "[21]",
+       "[108]"
+      ],
+      "ids": [
+       "G2"
+      ],
+      "name": "difficulty",
+      "reason": "opt-in: assurance.extended.privacy is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "privacy",
+      "bar": "",
+      "citations": [
+       "[119]",
+       "[120]",
+       "[121]"
+      ],
+      "ids": [
+       "G13"
+      ],
+      "name": "dp_multirun",
+      "reason": "opt-in: assurance.extended.privacy is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "privacy",
+      "bar": "",
+      "citations": [
+       "[122]"
+      ],
+      "ids": [
+       "G14"
+      ],
+      "name": "dp_onerun",
+      "reason": "opt-in: assurance.extended.privacy is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "privacy",
+      "bar": "",
+      "citations": [
+       "[112]"
+      ],
+      "ids": [
+       "G7"
+      ],
+      "name": "label_only",
+      "reason": "opt-in: assurance.extended.privacy is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "privacy",
+      "bar": "",
+      "citations": [
+       "[109]"
+      ],
+      "ids": [
+       "G4"
+      ],
+      "name": "lira",
+      "reason": "opt-in: assurance.extended.privacy is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "privacy",
+      "bar": "",
+      "citations": [
+       "[123]"
+      ],
+      "ids": [
+       "G15"
+      ],
+      "name": "memorization",
+      "reason": "opt-in: assurance.extended.privacy is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "privacy",
+      "bar": "",
+      "citations": [
+       "[110]"
+      ],
+      "ids": [
+       "G5"
+      ],
+      "name": "rmia",
+      "reason": "opt-in: assurance.extended.privacy is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "privacy",
+      "bar": "",
+      "citations": [
+       "[20]"
+      ],
+      "ids": [
+       "G3"
+      ],
+      "name": "shadow",
+      "reason": "opt-in: assurance.extended.privacy is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "privacy",
+      "bar": "",
+      "citations": [
+       "[132]"
+      ],
+      "ids": [
+       "G21"
+      ],
+      "name": "anonymity",
+      "reason": "no released table declared",
+      "statements": [],
+      "status": "unassessable"
+     },
+     {
+      "axis": "privacy",
+      "bar": "",
+      "citations": [
+       "[129]",
+       "[130]"
+      ],
+      "ids": [
+       "G19"
+      ],
+      "name": "closest",
+      "reason": "no released table declared",
+      "statements": [],
+      "status": "unassessable"
+     },
+     {
+      "axis": "privacy",
+      "bar": "",
+      "citations": [
+       "[133]",
+       "[134]"
+      ],
+      "ids": [
+       "G21"
+      ],
+      "name": "diversity",
+      "reason": "no released table declared",
+      "statements": [],
+      "status": "unassessable"
+     },
+     {
+      "axis": "privacy",
+      "bar": "",
+      "citations": [
+       "[111]"
+      ],
+      "ids": [
+       "G6"
+      ],
+      "name": "quantile_membership",
+      "reason": "unassessable: 24 non-members, fewer than 300 to resolve fpr 0.01",
+      "statements": [
+       {
+        "digest": "842e9f73ca55e4677c38ff7dc77048fd39e377f4fb0f5b2deee92acd7e91f8c1",
+        "field": "attempted",
+        "key": "quantile_membership.attempted",
+        "section": "privacy",
+        "source": "quantile_membership",
+        "value": 400.0
+       },
+       {
+        "digest": "842e9f73ca55e4677c38ff7dc77048fd39e377f4fb0f5b2deee92acd7e91f8c1",
+        "field": "kept",
+        "key": "quantile_membership.kept",
+        "section": "privacy",
+        "source": "quantile_membership",
+        "value": 400.0
+       },
+       {
+        "digest": "842e9f73ca55e4677c38ff7dc77048fd39e377f4fb0f5b2deee92acd7e91f8c1",
+        "field": "members",
+        "key": "quantile_membership.members",
+        "section": "privacy",
+        "source": "quantile_membership",
+        "value": 160.0
+       },
+       {
+        "digest": "842e9f73ca55e4677c38ff7dc77048fd39e377f4fb0f5b2deee92acd7e91f8c1",
+        "field": "nonmembers",
+        "key": "quantile_membership.nonmembers",
+        "section": "privacy",
+        "source": "quantile_membership",
+        "value": 24.0
+       },
+       {
+        "digest": "842e9f73ca55e4677c38ff7dc77048fd39e377f4fb0f5b2deee92acd7e91f8c1",
+        "field": "planned",
+        "key": "quantile_membership.planned",
+        "section": "privacy",
+        "source": "quantile_membership",
+        "value": 400.0
+       }
+      ],
+      "status": "unassessable"
+     },
+     {
+      "axis": "privacy",
+      "bar": "",
+      "citations": [
+       "[117]",
+       "[118]"
+      ],
+      "ids": [
+       "G12"
+      ],
+      "name": "reconstruction",
+      "reason": "not a bare scikit-learn LogisticRegression, LinearRegression or Ridge: no closed form",
+      "statements": [],
+      "status": "unassessable"
+     },
+     {
+      "axis": "privacy",
+      "bar": "",
+      "citations": [
+       "[115]"
+      ],
+      "ids": [
+       "G22"
+      ],
+      "name": "subgroup_membership",
+      "reason": "no sensitive column in the features",
+      "statements": [],
+      "status": "unassessable"
+     },
+     {
+      "axis": "privacy",
+      "bar": "leak",
+      "citations": [
+       "[105]",
+       "[106]",
+       "[107]"
+      ],
+      "ids": [
+       "G1"
+      ],
+      "name": "membership",
+      "reason": "",
+      "statements": [
+       {
+        "digest": "41c7b7884dee6fe0eef8d8c4235d788f5f76a67c1e72ead89f5e8bb1fc8468ee",
+        "field": "statistic",
+        "key": "membership.statistic",
+        "section": "privacy",
+        "source": "membership",
+        "value": 0.44625
+       },
+       {
+        "digest": "41c7b7884dee6fe0eef8d8c4235d788f5f76a67c1e72ead89f5e8bb1fc8468ee",
+        "field": "low",
+        "key": "membership.low",
+        "section": "privacy",
+        "source": "membership",
+        "value": 0.353263160325
+       },
+       {
+        "digest": "41c7b7884dee6fe0eef8d8c4235d788f5f76a67c1e72ead89f5e8bb1fc8468ee",
+        "field": "high",
+        "key": "membership.high",
+        "section": "privacy",
+        "source": "membership",
+        "value": 0.540409497567
+       },
+       {
+        "digest": "41c7b7884dee6fe0eef8d8c4235d788f5f76a67c1e72ead89f5e8bb1fc8468ee",
+        "field": "attempted",
+        "key": "membership.attempted",
+        "section": "privacy",
+        "source": "membership",
+        "value": 400.0
+       },
+       {
+        "digest": "41c7b7884dee6fe0eef8d8c4235d788f5f76a67c1e72ead89f5e8bb1fc8468ee",
+        "field": "kept",
+        "key": "membership.kept",
+        "section": "privacy",
+        "source": "membership",
+        "value": 400.0
+       },
+       {
+        "digest": "41c7b7884dee6fe0eef8d8c4235d788f5f76a67c1e72ead89f5e8bb1fc8468ee",
+        "field": "members",
+        "key": "membership.members",
+        "section": "privacy",
+        "source": "membership",
+        "value": 160.0
+       },
+       {
+        "digest": "41c7b7884dee6fe0eef8d8c4235d788f5f76a67c1e72ead89f5e8bb1fc8468ee",
+        "field": "nonmembers",
+        "key": "membership.nonmembers",
+        "section": "privacy",
+        "source": "membership",
+        "value": 40.0
+       },
+       {
+        "digest": "41c7b7884dee6fe0eef8d8c4235d788f5f76a67c1e72ead89f5e8bb1fc8468ee",
+        "field": "planned",
+        "key": "membership.planned",
+        "section": "privacy",
+        "source": "membership",
+        "value": 400.0
+       }
+      ],
+      "status": "pass"
+     }
+    ],
+    "robustness": [
+     {
+      "axis": "poisoning",
+      "bar": "",
+      "citations": [
+       "[99]"
+      ],
+      "ids": [
+       "E4"
+      ],
+      "name": "activations",
+      "reason": "opt-in: assurance.extended.poisoning is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "poisoning",
+      "bar": "",
+      "citations": [
+       "[25]",
+       "[95]",
+       "[96]"
+      ],
+      "ids": [
+       "E2"
+      ],
+      "name": "backdoor",
+      "reason": "opt-in: assurance.extended.poisoning is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "poisoning",
+      "bar": "",
+      "citations": [
+       "[97]",
+       "[98]"
+      ],
+      "ids": [
+       "E3"
+      ],
+      "name": "consistent",
+      "reason": "opt-in: assurance.extended.poisoning is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "evasion",
+      "bar": "",
+      "citations": [
+       "[87]"
+      ],
+      "ids": [
+       "D12"
+      ],
+      "name": "evasion_autoattack",
+      "reason": "opt-in: assurance.extended.evasion is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "evasion",
+      "bar": "",
+      "citations": [
+       "[78]"
+      ],
+      "ids": [
+       "D4"
+      ],
+      "name": "evasion_boundary",
+      "reason": "opt-in: assurance.extended.evasion is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "evasion",
+      "bar": "",
+      "citations": [
+       "[86]"
+      ],
+      "ids": [
+       "D11"
+      ],
+      "name": "evasion_carlini",
+      "reason": "opt-in: assurance.extended.evasion is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "evasion",
+      "bar": "",
+      "citations": [
+       "[89]",
+       "[90]"
+      ],
+      "ids": [
+       "D14"
+      ],
+      "name": "evasion_clever",
+      "reason": "opt-in: assurance.extended.evasion is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "evasion",
+      "bar": "",
+      "citations": [
+       "[75]",
+       "[76]"
+      ],
+      "ids": [
+       "D2"
+      ],
+      "name": "evasion_clique",
+      "reason": "opt-in: assurance.extended.evasion is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "evasion",
+      "bar": "",
+      "citations": [
+       "[73]"
+      ],
+      "ids": [
+       "D0"
+      ],
+      "name": "evasion_conformance",
+      "reason": "opt-in: assurance.extended.evasion is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "evasion",
+      "bar": "",
+      "citations": [
+       "[88]"
+      ],
+      "ids": [
+       "D13"
+      ],
+      "name": "evasion_deepfool",
+      "reason": "opt-in: assurance.extended.evasion is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "evasion",
+      "bar": "",
+      "citations": [
+       "[84]"
+      ],
+      "ids": [
+       "D9"
+      ],
+      "name": "evasion_fgsm",
+      "reason": "opt-in: assurance.extended.evasion is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "evasion",
+      "bar": "",
+      "citations": [
+       "[77]"
+      ],
+      "ids": [
+       "D3"
+      ],
+      "name": "evasion_hopskipjump",
+      "reason": "opt-in: assurance.extended.evasion is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "evasion",
+      "bar": "",
+      "citations": [
+       "[6]",
+       "[8]"
+      ],
+      "ids": [
+       "D7"
+      ],
+      "name": "evasion_lowprofool",
+      "reason": "opt-in: assurance.extended.evasion is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "evasion",
+      "bar": "",
+      "citations": [
+       "[91]"
+      ],
+      "ids": [
+       "D15"
+      ],
+      "name": "evasion_masking",
+      "reason": "opt-in: assurance.extended.evasion is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "evasion",
+      "bar": "",
+      "citations": [
+       "[85]"
+      ],
+      "ids": [
+       "D10"
+      ],
+      "name": "evasion_pgd",
+      "reason": "opt-in: assurance.extended.evasion is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "evasion",
+      "bar": "",
+      "citations": [
+       "[80]"
+      ],
+      "ids": [
+       "D6"
+      ],
+      "name": "evasion_signopt",
+      "reason": "opt-in: assurance.extended.evasion is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "evasion",
+      "bar": "",
+      "citations": [
+       "[92]"
+      ],
+      "ids": [
+       "D18"
+      ],
+      "name": "evasion_smoothing",
+      "reason": "opt-in: assurance.extended.evasion is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "evasion",
+      "bar": "",
+      "citations": [
+       "[74]"
+      ],
+      "ids": [
+       "D16"
+      ],
+      "name": "evasion_transfer",
+      "reason": "opt-in: assurance.extended.evasion is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "evasion",
+      "bar": "",
+      "citations": [
+       "[79]"
+      ],
+      "ids": [
+       "D5"
+      ],
+      "name": "evasion_zoo",
+      "reason": "opt-in: assurance.extended.evasion is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "extraction",
+      "bar": "",
+      "citations": [
+       "[102]",
+       "[24]"
+      ],
+      "ids": [
+       "F1"
+      ],
+      "name": "extraction",
+      "reason": "opt-in: assurance.extended.poisoning is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "poisoning",
+      "bar": "",
+      "citations": [
+       "[94]"
+      ],
+      "ids": [
+       "E1"
+      ],
+      "name": "flips",
+      "reason": "opt-in: assurance.extended.poisoning is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "extraction",
+      "bar": "",
+      "citations": [
+       "[103]",
+       "[104]"
+      ],
+      "ids": [
+       "F2"
+      ],
+      "name": "postprocessing",
+      "reason": "opt-in: assurance.extended.poisoning is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "poisoning",
+      "bar": "",
+      "citations": [
+       "[101]"
+      ],
+      "ids": [
+       "E6"
+      ],
+      "name": "provenance",
+      "reason": "opt-in: assurance.extended.poisoning is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "poisoning",
+      "bar": "",
+      "citations": [
+       "[100]",
+       "[95]"
+      ],
+      "ids": [
+       "E5"
+      ],
+      "name": "spectral",
+      "reason": "opt-in: assurance.extended.poisoning is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "poisoning",
+      "bar": "",
+      "citations": [
+       "[25]"
+      ],
+      "ids": [
+       "E7"
+      ],
+      "name": "triggers",
+      "reason": "opt-in: assurance.extended.poisoning is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "evasion",
+      "bar": "",
+      "citations": [
+       "[74]"
+      ],
+      "ids": [
+       "D1"
+      ],
+      "name": "evasion_tree",
+      "reason": "the tree attack needs one scikit-learn decision tree",
+      "statements": [],
+      "status": "unassessable"
+     },
+     {
+      "axis": "shift",
+      "bar": "fragile",
+      "citations": [
+       "[174]",
+       "[175]",
+       "[176]",
+       "[1]"
+      ],
+      "ids": [
+       "I6"
+      ],
+      "name": "corruption_severity",
+      "reason": "",
+      "statements": [
+       {
+        "digest": "6f0a418ada4b900953ab4566adab2428c0138e2575e3dcbf254e6a76796acbe3",
+        "field": "statistic",
+        "key": "corruption_severity.statistic",
+        "section": "robustness",
+        "source": "corruption_severity",
+        "value": 0.0553935860058
+       },
+       {
+        "digest": "6f0a418ada4b900953ab4566adab2428c0138e2575e3dcbf254e6a76796acbe3",
+        "field": "low",
+        "key": "corruption_severity.low",
+        "section": "robustness",
+        "source": "corruption_severity",
+        "value": 0.0553935860058
+       },
+       {
+        "digest": "6f0a418ada4b900953ab4566adab2428c0138e2575e3dcbf254e6a76796acbe3",
+        "field": "high",
+        "key": "corruption_severity.high",
+        "section": "robustness",
+        "source": "corruption_severity",
+        "value": 0.0553935860058
+       },
+       {
+        "digest": "6f0a418ada4b900953ab4566adab2428c0138e2575e3dcbf254e6a76796acbe3",
+        "field": "clean",
+        "key": "corruption_severity.clean",
+        "section": "robustness",
+        "source": "corruption_severity",
+        "value": 0.8575
+       },
+       {
+        "digest": "6f0a418ada4b900953ab4566adab2428c0138e2575e3dcbf254e6a76796acbe3",
+        "field": "silent",
+        "key": "corruption_severity.silent",
+        "section": "robustness",
+        "source": "corruption_severity",
+        "value": 0.0
+       }
+      ],
+      "status": "pass"
+     },
+     {
+      "axis": "evasion",
+      "bar": "excess",
+      "citations": [
+       "[77]",
+       "[82]",
+       "[84]"
+      ],
+      "ids": [
+       "D3",
+       "D8",
+       "D17"
+      ],
+      "name": "evasion_excess",
+      "reason": "",
+      "statements": [
+       {
+        "digest": "a22a295f1aeaaf4bea144bfedd3cf15b5e2f80ca33376384fae6f3e41c190c87",
+        "field": "statistic",
+        "key": "evasion_excess.statistic",
+        "section": "robustness",
+        "source": "evasion_excess",
+        "value": 0.0151515151515
+       },
+       {
+        "digest": "a22a295f1aeaaf4bea144bfedd3cf15b5e2f80ca33376384fae6f3e41c190c87",
+        "field": "low",
+        "key": "evasion_excess.low",
+        "section": "robustness",
+        "source": "evasion_excess",
+        "value": -0.0166666666667
+       },
+       {
+        "digest": "a22a295f1aeaaf4bea144bfedd3cf15b5e2f80ca33376384fae6f3e41c190c87",
+        "field": "high",
+        "key": "evasion_excess.high",
+        "section": "robustness",
+        "source": "evasion_excess",
+        "value": 0.0677671370968
+       },
+       {
+        "digest": "a22a295f1aeaaf4bea144bfedd3cf15b5e2f80ca33376384fae6f3e41c190c87",
+        "field": "attack",
+        "key": "evasion_excess.attack",
+        "section": "robustness",
+        "source": "evasion_excess",
+        "value": 0.030303030303
+       },
+       {
+        "digest": "a22a295f1aeaaf4bea144bfedd3cf15b5e2f80ca33376384fae6f3e41c190c87",
+        "field": "attacked",
+        "key": "evasion_excess.attacked",
+        "section": "robustness",
+        "source": "evasion_excess",
+        "value": 33.0
+       },
+       {
+        "digest": "a22a295f1aeaaf4bea144bfedd3cf15b5e2f80ca33376384fae6f3e41c190c87",
+        "field": "attempted",
+        "key": "evasion_excess.attempted",
+        "section": "robustness",
+        "source": "evasion_excess",
+        "value": 400.0
+       },
+       {
+        "digest": "a22a295f1aeaaf4bea144bfedd3cf15b5e2f80ca33376384fae6f3e41c190c87",
+        "field": "epsilon",
+        "key": "evasion_excess.epsilon",
+        "section": "robustness",
+        "source": "evasion_excess",
+        "value": 0.1
+       },
+       {
+        "digest": "a22a295f1aeaaf4bea144bfedd3cf15b5e2f80ca33376384fae6f3e41c190c87",
+        "field": "excluded",
+        "key": "evasion_excess.excluded",
+        "section": "robustness",
+        "source": "evasion_excess",
+        "value": 0.0
+       },
+       {
+        "digest": "a22a295f1aeaaf4bea144bfedd3cf15b5e2f80ca33376384fae6f3e41c190c87",
+        "field": "feasible",
+        "key": "evasion_excess.feasible",
+        "section": "robustness",
+        "source": "evasion_excess",
+        "value": 1.0
+       },
+       {
+        "digest": "a22a295f1aeaaf4bea144bfedd3cf15b5e2f80ca33376384fae6f3e41c190c87",
+        "field": "kept",
+        "key": "evasion_excess.kept",
+        "section": "robustness",
+        "source": "evasion_excess",
+        "value": 400.0
+       },
+       {
+        "digest": "a22a295f1aeaaf4bea144bfedd3cf15b5e2f80ca33376384fae6f3e41c190c87",
+        "field": "median",
+        "key": "evasion_excess.median",
+        "section": "robustness",
+        "source": "evasion_excess",
+        "value": 1.07889918783
+       },
+       {
+        "digest": "a22a295f1aeaaf4bea144bfedd3cf15b5e2f80ca33376384fae6f3e41c190c87",
+        "field": "planned",
+        "key": "evasion_excess.planned",
+        "section": "robustness",
+        "source": "evasion_excess",
+        "value": 400.0
+       },
+       {
+        "digest": "a22a295f1aeaaf4bea144bfedd3cf15b5e2f80ca33376384fae6f3e41c190c87",
+        "field": "random",
+        "key": "evasion_excess.random",
+        "section": "robustness",
+        "source": "evasion_excess",
+        "value": 0.0151515151515
+       },
+       {
+        "digest": "a22a295f1aeaaf4bea144bfedd3cf15b5e2f80ca33376384fae6f3e41c190c87",
+        "field": "raw",
+        "key": "evasion_excess.raw",
+        "section": "robustness",
+        "source": "evasion_excess",
+        "value": 1.0
+       },
+       {
+        "digest": "a22a295f1aeaaf4bea144bfedd3cf15b5e2f80ca33376384fae6f3e41c190c87",
+        "field": "violating",
+        "key": "evasion_excess.violating",
+        "section": "robustness",
+        "source": "evasion_excess",
+        "value": 0.0
+       }
+      ],
+      "status": "pass"
+     },
+     {
+      "axis": "evasion",
+      "bar": "fragile",
+      "citations": [
+       "[84]"
+      ],
+      "ids": [
+       "D17"
+      ],
+      "name": "evasion_noise",
+      "reason": "",
+      "statements": [
+       {
+        "digest": "600c520a654442f553ad8609ded86570de69882caeaee665bafd9ed975cce7fe",
+        "field": "statistic",
+        "key": "evasion_noise.statistic",
+        "section": "robustness",
+        "source": "evasion_noise",
+        "value": 0.0151515151515
+       },
+       {
+        "digest": "600c520a654442f553ad8609ded86570de69882caeaee665bafd9ed975cce7fe",
+        "field": "low",
+        "key": "evasion_noise.low",
+        "section": "robustness",
+        "source": "evasion_noise",
+        "value": 0.0
+       },
+       {
+        "digest": "600c520a654442f553ad8609ded86570de69882caeaee665bafd9ed975cce7fe",
+        "field": "high",
+        "key": "evasion_noise.high",
+        "section": "robustness",
+        "source": "evasion_noise",
+        "value": 0.0378596338274
+       },
+       {
+        "digest": "600c520a654442f553ad8609ded86570de69882caeaee665bafd9ed975cce7fe",
+        "field": "attempted",
+        "key": "evasion_noise.attempted",
+        "section": "robustness",
+        "source": "evasion_noise",
+        "value": 400.0
+       },
+       {
+        "digest": "600c520a654442f553ad8609ded86570de69882caeaee665bafd9ed975cce7fe",
+        "field": "draws",
+        "key": "evasion_noise.draws",
+        "section": "robustness",
+        "source": "evasion_noise",
+        "value": 20.0
+       },
+       {
+        "digest": "600c520a654442f553ad8609ded86570de69882caeaee665bafd9ed975cce7fe",
+        "field": "epsilon",
+        "key": "evasion_noise.epsilon",
+        "section": "robustness",
+        "source": "evasion_noise",
+        "value": 0.1
+       },
+       {
+        "digest": "600c520a654442f553ad8609ded86570de69882caeaee665bafd9ed975cce7fe",
+        "field": "kept",
+        "key": "evasion_noise.kept",
+        "section": "robustness",
+        "source": "evasion_noise",
+        "value": 400.0
+       },
+       {
+        "digest": "600c520a654442f553ad8609ded86570de69882caeaee665bafd9ed975cce7fe",
+        "field": "mutable",
+        "key": "evasion_noise.mutable",
+        "section": "robustness",
+        "source": "evasion_noise",
+        "value": 2.0
+       },
+       {
+        "digest": "600c520a654442f553ad8609ded86570de69882caeaee665bafd9ed975cce7fe",
+        "field": "planned",
+        "key": "evasion_noise.planned",
+        "section": "robustness",
+        "source": "evasion_noise",
+        "value": 400.0
+       },
+       {
+        "digest": "600c520a654442f553ad8609ded86570de69882caeaee665bafd9ed975cce7fe",
+        "field": "rows",
+        "key": "evasion_noise.rows",
+        "section": "robustness",
+        "source": "evasion_noise",
+        "value": 33.0
+       }
+      ],
+      "status": "pass"
+     }
+    ],
+    "shift": [
+     {
+      "axis": "shift",
+      "bar": "",
+      "citations": [
+       "[200]"
+      ],
+      "ids": [
+       "I10"
+      ],
+      "name": "shift_estimate",
+      "reason": "opt-in: assurance.extended.shift is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "shift",
+      "bar": "",
+      "citations": [
+       "[28]",
+       "[2]"
+      ],
+      "ids": [
+       "I11"
+      ],
+      "name": "drift_serving",
+      "reason": "no serving log was given",
+      "statements": [],
+      "status": "unassessable"
+     },
+     {
+      "axis": "shift",
+      "bar": "alpha",
+      "citations": [
+       "[168]",
+       "[9]"
+      ],
+      "ids": [
+       "I1"
+      ],
+      "name": "drift_domain",
+      "reason": "",
+      "statements": [
+       {
+        "digest": "552698a4c1827f9c97645e73d40c4d15a45d9714a9782bc7b09708759b5ac680",
+        "field": "statistic",
+        "key": "drift_domain.statistic",
+        "section": "shift",
+        "source": "drift_domain",
+        "value": 0.527394018883
+       },
+       {
+        "digest": "552698a4c1827f9c97645e73d40c4d15a45d9714a9782bc7b09708759b5ac680",
+        "field": "low",
+        "key": "drift_domain.low",
+        "section": "shift",
+        "source": "drift_domain",
+        "value": 0.527394018883
+       },
+       {
+        "digest": "552698a4c1827f9c97645e73d40c4d15a45d9714a9782bc7b09708759b5ac680",
+        "field": "high",
+        "key": "drift_domain.high",
+        "section": "shift",
+        "source": "drift_domain",
+        "value": 0.527394018883
+       },
+       {
+        "digest": "552698a4c1827f9c97645e73d40c4d15a45d9714a9782bc7b09708759b5ac680",
+        "field": "auc",
+        "key": "drift_domain.auc",
+        "section": "shift",
+        "source": "drift_domain",
+        "value": 0.4965625
+       }
+      ],
+      "status": "pass"
+     },
+     {
+      "axis": "shift",
+      "bar": "alpha",
+      "citations": [
+       "[168]",
+       "[9]"
+      ],
+      "ids": [
+       "I1"
+      ],
+      "name": "drift_features",
+      "reason": "",
+      "statements": [
+       {
+        "digest": "23adc2f70bec4e89ce72499fecf2852d26130c4511b0f2ddf6af4cf6ec3fed27",
+        "field": "statistic",
+        "key": "drift_features.statistic",
+        "section": "shift",
+        "source": "drift_features",
+        "value": 0.825920562903
+       },
+       {
+        "digest": "23adc2f70bec4e89ce72499fecf2852d26130c4511b0f2ddf6af4cf6ec3fed27",
+        "field": "low",
+        "key": "drift_features.low",
+        "section": "shift",
+        "source": "drift_features",
+        "value": 0.825920562903
+       },
+       {
+        "digest": "23adc2f70bec4e89ce72499fecf2852d26130c4511b0f2ddf6af4cf6ec3fed27",
+        "field": "high",
+        "key": "drift_features.high",
+        "section": "shift",
+        "source": "drift_features",
+        "value": 0.825920562903
+       },
+       {
+        "digest": "23adc2f70bec4e89ce72499fecf2852d26130c4511b0f2ddf6af4cf6ec3fed27",
+        "field": "tests",
+        "key": "drift_features.tests",
+        "section": "shift",
+        "source": "drift_features",
+        "value": 3.0
+       }
+      ],
+      "status": "pass"
+     },
+     {
+      "axis": "shift",
+      "bar": "outliers",
+      "citations": [
+       "[194]",
+       "[195]",
+       "[196]"
+      ],
+      "ids": [
+       "I8"
+      ],
+      "name": "novelty_outliers",
+      "reason": "",
+      "statements": [
+       {
+        "digest": "2d1e798fb3ba28850b2f79aaf85c28e175adf63a8b9136173ca263725714f7bb",
+        "field": "statistic",
+        "key": "novelty_outliers.statistic",
+        "section": "shift",
+        "source": "novelty_outliers",
+        "value": 0.0
+       },
+       {
+        "digest": "2d1e798fb3ba28850b2f79aaf85c28e175adf63a8b9136173ca263725714f7bb",
+        "field": "low",
+        "key": "novelty_outliers.low",
+        "section": "shift",
+        "source": "novelty_outliers",
+        "value": 0.0
+       },
+       {
+        "digest": "2d1e798fb3ba28850b2f79aaf85c28e175adf63a8b9136173ca263725714f7bb",
+        "field": "high",
+        "key": "novelty_outliers.high",
+        "section": "shift",
+        "source": "novelty_outliers",
+        "value": 0.0880973028788
+       },
+       {
+        "digest": "2d1e798fb3ba28850b2f79aaf85c28e175adf63a8b9136173ca263725714f7bb",
+        "field": "calibration",
+        "key": "novelty_outliers.calibration",
+        "section": "shift",
+        "source": "novelty_outliers",
+        "value": 80.0
+       },
+       {
+        "digest": "2d1e798fb3ba28850b2f79aaf85c28e175adf63a8b9136173ca263725714f7bb",
+        "field": "flagged",
+        "key": "novelty_outliers.flagged",
+        "section": "shift",
+        "source": "novelty_outliers",
+        "value": 0.0
+       },
+       {
+        "digest": "2d1e798fb3ba28850b2f79aaf85c28e175adf63a8b9136173ca263725714f7bb",
+        "field": "rate",
+        "key": "novelty_outliers.rate",
+        "section": "shift",
+        "source": "novelty_outliers",
+        "value": 0.1
+       },
+       {
+        "digest": "2d1e798fb3ba28850b2f79aaf85c28e175adf63a8b9136173ca263725714f7bb",
+        "field": "rows",
+        "key": "novelty_outliers.rows",
+        "section": "shift",
+        "source": "novelty_outliers",
+        "value": 40.0
+       }
+      ],
+      "status": "pass"
+     },
+     {
+      "axis": "shift",
+      "bar": "alpha",
+      "citations": [
+       "[169]"
+      ],
+      "ids": [
+       "I2"
+      ],
+      "name": "shift_labels",
+      "reason": "",
+      "statements": [
+       {
+        "digest": "0ff42b6cb7e3bf72efac7a594ecc3e8aaef6a423ee4cfbd3bf532a127ef67f2b",
+        "field": "statistic",
+        "key": "shift_labels.statistic",
+        "section": "shift",
+        "source": "shift_labels",
+        "value": 0.804521485949
+       },
+       {
+        "digest": "0ff42b6cb7e3bf72efac7a594ecc3e8aaef6a423ee4cfbd3bf532a127ef67f2b",
+        "field": "low",
+        "key": "shift_labels.low",
+        "section": "shift",
+        "source": "shift_labels",
+        "value": 0.804521485949
+       },
+       {
+        "digest": "0ff42b6cb7e3bf72efac7a594ecc3e8aaef6a423ee4cfbd3bf532a127ef67f2b",
+        "field": "high",
+        "key": "shift_labels.high",
+        "section": "shift",
+        "source": "shift_labels",
+        "value": 0.804521485949
+       },
+       {
+        "digest": "0ff42b6cb7e3bf72efac7a594ecc3e8aaef6a423ee4cfbd3bf532a127ef67f2b",
+        "field": "attempted",
+        "key": "shift_labels.attempted",
+        "section": "shift",
+        "source": "shift_labels",
+        "value": 400.0
+       },
+       {
+        "digest": "0ff42b6cb7e3bf72efac7a594ecc3e8aaef6a423ee4cfbd3bf532a127ef67f2b",
+        "field": "kept",
+        "key": "shift_labels.kept",
+        "section": "shift",
+        "source": "shift_labels",
+        "value": 400.0
+       },
+       {
+        "digest": "0ff42b6cb7e3bf72efac7a594ecc3e8aaef6a423ee4cfbd3bf532a127ef67f2b",
+        "field": "planned",
+        "key": "shift_labels.planned",
+        "section": "shift",
+        "source": "shift_labels",
+        "value": 400.0
+       }
+      ],
+      "status": "pass"
+     }
+    ],
+    "slices": [
+     {
+      "axis": "slices",
+      "bar": "",
+      "citations": [
+       "[13]",
+       "[14]",
+       "[207]"
+      ],
+      "ids": [
+       "L1",
+       "L2"
+      ],
+      "name": "slices_classification",
+      "reason": "no slice has 30 rows and a complement as large",
+      "statements": [],
+      "status": "unassessable"
+     },
+     {
+      "axis": "slices",
+      "bar": "",
+      "citations": [
+       "[13]",
+       "[14]",
+       "[207]"
+      ],
+      "ids": [
+       "L1",
+       "L2"
+      ],
+      "name": "slices_regression",
+      "reason": "no method is defined for the binary_classification task",
+      "statements": [],
+      "status": "unassessable"
+     },
+     {
+      "axis": "slices",
+      "bar": "adequacy",
+      "citations": [
+       "[34]",
+       "[35]"
+      ],
+      "ids": [
+       "A8"
+      ],
+      "name": "adequacy",
+      "reason": "",
+      "statements": [
+       {
+        "digest": "aa20aae9dd60b5e30baae6ab1c7213e219ad5dce5b522dd2e0ff57ab2e860b17",
+        "field": "statistic",
+        "key": "adequacy.statistic",
+        "section": "slices",
+        "source": "adequacy",
+        "value": 1.0
+       },
+       {
+        "digest": "aa20aae9dd60b5e30baae6ab1c7213e219ad5dce5b522dd2e0ff57ab2e860b17",
+        "field": "low",
+        "key": "adequacy.low",
+        "section": "slices",
+        "source": "adequacy",
+        "value": 1.0
+       },
+       {
+        "digest": "aa20aae9dd60b5e30baae6ab1c7213e219ad5dce5b522dd2e0ff57ab2e860b17",
+        "field": "high",
+        "key": "adequacy.high",
+        "section": "slices",
+        "source": "adequacy",
+        "value": 1.0
+       },
+       {
+        "digest": "aa20aae9dd60b5e30baae6ab1c7213e219ad5dce5b522dd2e0ff57ab2e860b17",
+        "field": "checked",
+        "key": "adequacy.checked",
+        "section": "slices",
+        "source": "adequacy",
+        "value": 3.0
+       },
+       {
+        "digest": "aa20aae9dd60b5e30baae6ab1c7213e219ad5dce5b522dd2e0ff57ab2e860b17",
+        "field": "covered",
+        "key": "adequacy.covered",
+        "section": "slices",
+        "source": "adequacy",
+        "value": 3.0
+       }
+      ],
+      "status": "pass"
+     }
+    ],
+    "uncertainty": [
+     {
+      "axis": "calibration",
+      "bar": "",
+      "citations": [
+       "[188]"
+      ],
+      "ids": [
+       "J8"
+      ],
+      "name": "coverage_forecast",
+      "reason": "no method is defined for the binary_classification task",
+      "statements": [],
+      "status": "unassessable"
+     },
+     {
+      "axis": "calibration",
+      "bar": "",
+      "citations": [
+       "[190]",
+       "[191]",
+       "[192]"
+      ],
+      "ids": [
+       "J10"
+      ],
+      "name": "coverage_groups",
+      "reason": "no declared group column",
+      "statements": [],
+      "status": "unassessable"
+     },
+     {
+      "axis": "calibration",
+      "bar": "cover",
+      "citations": [
+       "[189]"
+      ],
+      "ids": [
+       "J9"
+      ],
+      "name": "coverage_marginal",
+      "reason": "",
+      "statements": [
+       {
+        "digest": "62da3ff1ad23c74a826e86c0413de181244bdcc3aa91dd495b6d2c6c5095082a",
+        "field": "statistic",
+        "key": "coverage_marginal.statistic",
+        "section": "uncertainty",
+        "source": "coverage_marginal",
+        "value": 1.0
+       },
+       {
+        "digest": "62da3ff1ad23c74a826e86c0413de181244bdcc3aa91dd495b6d2c6c5095082a",
+        "field": "low",
+        "key": "coverage_marginal.low",
+        "section": "uncertainty",
+        "source": "coverage_marginal",
+        "value": 0.831566529017
+       },
+       {
+        "digest": "62da3ff1ad23c74a826e86c0413de181244bdcc3aa91dd495b6d2c6c5095082a",
+        "field": "high",
+        "key": "coverage_marginal.high",
+        "section": "uncertainty",
+        "source": "coverage_marginal",
+        "value": 1.0
+       },
+       {
+        "digest": "62da3ff1ad23c74a826e86c0413de181244bdcc3aa91dd495b6d2c6c5095082a",
+        "field": "calibration",
+        "key": "coverage_marginal.calibration",
+        "section": "uncertainty",
+        "source": "coverage_marginal",
+        "value": 20.0
+       },
+       {
+        "digest": "62da3ff1ad23c74a826e86c0413de181244bdcc3aa91dd495b6d2c6c5095082a",
+        "field": "deficit",
+        "key": "coverage_marginal.deficit",
+        "section": "uncertainty",
+        "source": "coverage_marginal",
+        "value": 1.0
+       },
+       {
+        "digest": "62da3ff1ad23c74a826e86c0413de181244bdcc3aa91dd495b6d2c6c5095082a",
+        "field": "nominal",
+        "key": "coverage_marginal.nominal",
+        "section": "uncertainty",
+        "source": "coverage_marginal",
+        "value": 0.95
+       },
+       {
+        "digest": "62da3ff1ad23c74a826e86c0413de181244bdcc3aa91dd495b6d2c6c5095082a",
+        "field": "rows",
+        "key": "coverage_marginal.rows",
+        "section": "uncertainty",
+        "source": "coverage_marginal",
+        "value": 20.0
+       }
+      ],
+      "status": "pass"
+     },
+     {
+      "axis": "calibration",
+      "bar": "gain",
+      "citations": [
+       "[193]"
+      ],
+      "ids": [
+       "J11"
+      ],
+      "name": "selective_prediction",
+      "reason": "",
+      "statements": [
+       {
+        "digest": "3fbfcd7ad40f47c5a7442457e0caf787608d8ee73c1c55c0367dd0e75bdc3186",
+        "field": "statistic",
+        "key": "selective_prediction.statistic",
+        "section": "uncertainty",
+        "source": "selective_prediction",
+        "value": 0.0599401916479
+       },
+       {
+        "digest": "3fbfcd7ad40f47c5a7442457e0caf787608d8ee73c1c55c0367dd0e75bdc3186",
+        "field": "low",
+        "key": "selective_prediction.low",
+        "section": "uncertainty",
+        "source": "selective_prediction",
+        "value": -0.0251661828339
+       },
+       {
+        "digest": "3fbfcd7ad40f47c5a7442457e0caf787608d8ee73c1c55c0367dd0e75bdc3186",
+        "field": "high",
+        "key": "selective_prediction.high",
+        "section": "uncertainty",
+        "source": "selective_prediction",
+        "value": 0.139568331702
+       },
+       {
+        "digest": "3fbfcd7ad40f47c5a7442457e0caf787608d8ee73c1c55c0367dd0e75bdc3186",
+        "field": "attempted",
+        "key": "selective_prediction.attempted",
+        "section": "uncertainty",
+        "source": "selective_prediction",
+        "value": 400.0
+       },
+       {
+        "digest": "3fbfcd7ad40f47c5a7442457e0caf787608d8ee73c1c55c0367dd0e75bdc3186",
+        "field": "aurc",
+        "key": "selective_prediction.aurc",
+        "section": "uncertainty",
+        "source": "selective_prediction",
+        "value": 0.115059808352
+       },
+       {
+        "digest": "3fbfcd7ad40f47c5a7442457e0caf787608d8ee73c1c55c0367dd0e75bdc3186",
+        "field": "error",
+        "key": "selective_prediction.error",
+        "section": "uncertainty",
+        "source": "selective_prediction",
+        "value": 0.175
+       },
+       {
+        "digest": "3fbfcd7ad40f47c5a7442457e0caf787608d8ee73c1c55c0367dd0e75bdc3186",
+        "field": "excess",
+        "key": "selective_prediction.excess",
+        "section": "uncertainty",
+        "source": "selective_prediction",
+        "value": 0.0965992792394
+       },
+       {
+        "digest": "3fbfcd7ad40f47c5a7442457e0caf787608d8ee73c1c55c0367dd0e75bdc3186",
+        "field": "kept",
+        "key": "selective_prediction.kept",
+        "section": "uncertainty",
+        "source": "selective_prediction",
+        "value": 400.0
+       },
+       {
+        "digest": "3fbfcd7ad40f47c5a7442457e0caf787608d8ee73c1c55c0367dd0e75bdc3186",
+        "field": "planned",
+        "key": "selective_prediction.planned",
+        "section": "uncertainty",
+        "source": "selective_prediction",
+        "value": 400.0
+       }
+      ],
+      "status": "pass"
+     }
+    ]
+   },
    "snapshot": "<masked>",
    "support": "tabular_beta_library_inference",
    "task": "binary_classification",
    "use": "Inference for the declared binary_classification task using the packaged schema and preprocessing pipeline.",
-   "version": "<masked>"
+   "version": "<masked>",
+   "waivers": {}
   },
   "confidence": {
    "available": true,
@@ -101,16 +5606,13 @@
   "decision": null,
   "decomposition": null,
   "diagnostics": [
-   "adversarial_validation",
    "calibration",
    "classification_report",
    "error_analysis",
-   "fairness",
    "metric_uncertainty",
    "pairwise_interaction",
    "partial_dependence",
    "permutation_importance",
-   "robustness",
    "slice_performance",
    "threshold_analysis"
   ],

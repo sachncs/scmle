@@ -61,7 +61,7 @@
       },
       "Project": {
         "kind": "class",
-        "signature_sha256": "55447010e9845261fc4b8836c4479a2ac45cb29f9694c1214c632994329ed88c"
+        "signature_sha256": "416195e3ed1da8e7bbabfaad9e7dca00741d326fbb75b205a4141f29ba866a77"
       }
     },
     "scmle.api.sequential": {
@@ -79,7 +79,7 @@
     "scmle.artifacts.results": {
       "Run": {
         "kind": "class",
-        "signature_sha256": "a5afdea56dcb88b3b17ee75f56cc8fa90b1438ba9df6f76b4252db54dc8f976a"
+        "signature_sha256": "b68b629da5a5cbbb3c8ff86e64fd16aafcfd5982d5b37113cb1329de5eb797de"
       }
     },
     "scmle.assurance.detectors.minhash": {

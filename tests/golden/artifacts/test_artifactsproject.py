@@ -6,6 +6,8 @@ pin `scmle.api.project`, `scmle.artifacts.bundle.Bundle.load`, `scmle.artifacts.
 `scmle.artifacts.report` and `scmle.artifacts.reproducibility.Facts.read`.
 """
 
+import copy
+
 import pandas
 
 import scmle.api.project
@@ -62,9 +64,25 @@ CLOCK = (
 # Python release, and the SBOM's package list with the serial number derived
 # from it.
 HOST = ("machine", "components", "serialNumber")
+# Probes whose card statements are wall-clock measurements: the M3
+# `latency` percentiles, throughput and energy, which vary between runs
+# like the `CLOCK` keys (the statement's digest hashes the verdict).
+TIMED = ("latency",)
 
 
 class TestProject:
+    @staticmethod
+    def untimed(evaluation):
+        """The evaluation with the card statements of `TIMED` masked."""
+        found = copy.deepcopy(evaluation)
+        for entries in found["card"]["sections"].values():
+            for entry in entries:
+                for statement in entry["statements"]:
+                    if statement["source"] in TIMED:
+                        statement["value"] = "<masked>"
+                        statement["digest"] = "<masked>"
+        return found
+
     def test_definition(self, golden, trained):
         definition = scmle.api.project.Definition(
             data=trained.frame, target="y", identifiers=["id"], seed=0
@@ -113,7 +131,7 @@ class TestProject:
                 "explain": run.bundle.explain(
                     rows.head(2), trained.frame.drop(columns="y").head(30)
                 ),
-                "evaluation": run.evaluation,
+                "evaluation": self.untimed(run.evaluation),
                 "files": sorted(p.name for p in run.directory.iterdir()),
                 "saved": sorted(p.name for p in trained.saved.iterdir()),
             },

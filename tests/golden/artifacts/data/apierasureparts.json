@@ -265,7 +265,7 @@
    "action": "remove",
    "evidence": {
     "bytes": "<masked>",
-    "files": 15,
+    "files": 161,
     "sha256": "<masked>"
    },
    "target": "<tmp>/world/project/run_<day>_001/diagnostics"
@@ -779,7 +779,7 @@
     "action": "remove",
     "evidence": {
      "bytes": "<masked>",
-     "files": 15,
+     "files": 161,
      "sha256": "<masked>"
     },
     "target": "<tmp>/world/project/run_<day>_001/diagnostics"
