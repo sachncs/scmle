@@ -8,6 +8,7 @@ import math
 import operator
 from typing import Any
 from typing import ClassVar
+from typing import Self
 
 import numpy
 from scipy import stats
@@ -63,7 +64,7 @@ class Step:
             cls.options[cls.option] = cls
 
     @classmethod
-    def of(cls, spec: multiverse.Specification) -> "Step":
+    def of(cls, spec: multiverse.Specification) -> Self:
         """The option of this family a specification names.
 
         Args:
@@ -79,7 +80,7 @@ class Step:
         """
         option = spec.encode().get(cls.choice, cls.default)
         known = cls.options.get(option)
-        if known is None:
+        if known is None or not issubclass(known, cls):
             logger.debug("unimplemented option %s of %s", option, cls.choice)
             raise errors.InputError(
                 f"option '{option}' of '{cls.choice}' is not implemented"

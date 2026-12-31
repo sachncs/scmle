@@ -8,11 +8,15 @@ from typing import Any
 from typing import Self
 
 from scmle.assurance.ledger import budget
-from scmle.assurance.ledger.online_fdr import rules  # noqa: F401 -- defining the rules registers them in `Tester.kinds`
+from scmle.assurance.ledger.online_fdr import rules
 from scmle.assurance.ledger.online_fdr import tester
 from scmle.contracts import errors
 
 logger = logging.getLogger(__name__)
+
+REGISTERED = (rules,)
+"""Modules imported for their side effect: defining the rules registers them
+in `Tester.kinds`."""
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)

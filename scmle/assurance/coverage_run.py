@@ -363,7 +363,7 @@ class Intervals(Served):
                 found[f"{level:g}"] = coverage.Coverage(
                     covered=inside, nominal=level
                 ).report(widths=widths)
-                if gate is not None:
+                if gate is not None and slices is not None:
                     found[f"{level:g}"]["declared_slices"] = gate.declare(
                         inside, widths, slices, level, shared.get(method)
                     )
@@ -452,7 +452,7 @@ class Sets(Served):
                 found[f"{level:g}"] = coverage.Coverage(
                     covered=inside, nominal=level
                 ).report(widths=sizes, classes=[str(t) for t in truth])
-                if gate is not None:
+                if gate is not None and slices is not None:
                     found[f"{level:g}"]["declared_slices"] = gate.declare(
                         inside,
                         sizes,

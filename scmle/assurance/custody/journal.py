@@ -71,6 +71,7 @@ import logging
 import os
 import pathlib
 from typing import cast
+from typing import Required
 from typing import Self
 from typing import TypedDict
 
@@ -110,7 +111,7 @@ class Entry(TypedDict, total=False):
         reason: Why.
     """
 
-    kind: str
+    kind: Required[str]
     run: str
     time: str
     previous: str
@@ -640,14 +641,17 @@ class Journal(Chain):
             entries = self.read()
             Lines(self.path).trim()
             previous = self.sealer.digest(entries[-1]) if entries else GENESIS
-            entry = entry | Entry(
-                run=self.run, time=events.Event.stamp(), previous=previous
-            )
+            entry = entry.copy()
+            entry["run"] = self.run
+            entry["time"] = events.Event.stamp()
+            entry["previous"] = previous
             stated = self.sealer.digest(entry)
             first = self.sealer.digest(entries[0]) if entries else stated
             if not entries:
                 self.counter.reserve(first)
-            line = json.dumps(entry | Entry(digest=stated))
+            sealed = entry.copy()
+            sealed["digest"] = stated
+            line = json.dumps(sealed)
             durability.disk.append(self.path, line + "\n")
             durability.disk.sync(self.path)
             head = json.dumps(self.sealer.head(len(entries) + 1, stated))
@@ -722,11 +726,26 @@ class Journal(Chain):
         Returns:
             Each rejected gate mapped to the reviewer of its latest
             rejection.
+
+        Raises:
+            ArtifactError: If a `decided` line lacks its gate, verdict or
+                reviewer, which `decide` always writes.
         """
         verdicts: dict[str, str] = {}
         for entry in self.current():
-            if entry["kind"] == "decided" and not entry["approved"]:
-                verdicts[entry["gate"]] = str(entry["reviewer"])
+            if entry["kind"] != "decided":
+                continue
+            gate = entry.get("gate")
+            approved = entry.get("approved")
+            reviewer = entry.get("reviewer")
+            if gate is None or approved is None or reviewer is None:
+                logger.error("a decided custody line lacks a field")
+                raise errors.ArtifactError(
+                    "a decided custody journal line lacks its gate, verdict "
+                    "or reviewer"
+                )
+            if not approved:
+                verdicts[gate] = str(reviewer)
         return verdicts
 
     def admit(self) -> None:

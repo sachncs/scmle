@@ -7,7 +7,7 @@ text reads as, so a wide table of numbers is read without writing every
 row as text; the codes are those of spelling every row.
 """
 
-from collections.abc import Sequence
+from collections.abc import Iterable
 import dataclasses
 import logging
 import re
@@ -36,7 +36,7 @@ class Spelling:
     lookup: dict[str, int]
 
     @classmethod
-    def classes(cls, labels: Sequence[Any]) -> "Spelling":
+    def classes(cls, labels: Iterable[Any]) -> "Spelling":
         """Spells each class label as its text, coded by its position.
 
         Args:

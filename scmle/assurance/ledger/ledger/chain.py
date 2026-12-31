@@ -21,11 +21,11 @@ logger = logging.getLogger(__name__)
 class Keeper(Protocol):
     """Where the head of a chain is kept outside its file (`anchor.Anchor`)."""
 
-    def write(self, chain: "Chain") -> None:
+    def write(self, ledger: "Chain") -> None:
         """Records the chain's current head.
 
         Args:
-            chain: The chain whose head is recorded.
+            ledger: The chain whose head is recorded.
         """
         ...
 

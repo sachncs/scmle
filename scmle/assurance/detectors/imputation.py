@@ -222,7 +222,8 @@ class Benchmark:
         """
         scores = []
         folds = imputer.folds(values, self.seed, self.folds)
-        for index, (ignored, held, fitted) in enumerate(folds):
+        for index, fold in enumerate(folds):
+            held, fitted = fold[1], fold[2]
             block = values[held].copy()
             # Hide each observed cell with probability `share`; the fold
             # index varies the draw.

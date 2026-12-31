@@ -158,7 +158,7 @@ class Scanner:
             raise errors.InputError(
                 "groups and frame must have the same length"
             )
-        names = [c for c in frame.columns if c != target]
+        names: list[Hashable] = [c for c in frame.columns if c != target]
         chosen = names if features is None else list(features)
         unknown = [c for c in chosen if c not in names]
         if unknown:

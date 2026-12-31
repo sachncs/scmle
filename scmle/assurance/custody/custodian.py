@@ -6,6 +6,7 @@ test row is released.
 """
 
 import logging
+from typing import ClassVar
 
 import pandas
 
@@ -33,25 +34,40 @@ class Custodian(splitters.Lockbox):
         self.inner = inner
         self.journal = book
 
-    @property
-    def ids(self) -> tuple[int, ...]:
-        """The guarded set's row ids."""
-        return self.inner.ids
+    shared: ClassVar[frozenset[str]] = frozenset({"ids", "opened"})
+    """The `Lockbox` attributes read from and written to the guarded set."""
 
-    @ids.setter
-    def ids(self, value: tuple[int, ...]) -> None:
-        """Sets the guarded set's row ids."""
-        self.inner.ids = value
+    def __getattr__(self, name: str) -> object:
+        """Reads the guarded set's row ids and release state.
 
-    @property
-    def opened(self) -> bool:
-        """Whether the guarded set was released."""
-        return self.inner.opened
+        Only called for an attribute this wrapper does not hold, so `ids`
+        and `opened` always come from the guarded set.
 
-    @opened.setter
-    def opened(self, value: bool) -> None:
-        """Sets whether the guarded set was released."""
-        self.inner.opened = value
+        Args:
+            name: The attribute name.
+
+        Returns:
+            The guarded set's attribute of that name.
+
+        Raises:
+            AttributeError: For any attribute but `ids` and `opened`.
+        """
+        inner = vars(self).get("inner")
+        if name in self.shared and inner is not None:
+            return getattr(inner, name)
+        raise AttributeError(name)
+
+    def __setattr__(self, name: str, value: object) -> None:
+        """Writes `ids` and `opened` to the guarded set, any other here.
+
+        Args:
+            name: The attribute name.
+            value: Its new value.
+        """
+        if name in self.shared:
+            setattr(self.inner, name, value)
+        else:
+            super().__setattr__(name, value)
 
     def mint(self) -> str:
         """Returns the guarded set's release token.

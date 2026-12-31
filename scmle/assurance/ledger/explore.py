@@ -94,7 +94,11 @@ class Target:
         """
         target = self.values
         if self.classification:
-            order = list(self.labels() if classes is None else classes)
+            known = self.labels() if classes is None else classes
+            if known is None:
+                logger.error("a classification target gave no labels")
+                raise errors.ScmleError("a classification target has labels")
+            order = list(known)
             codes = {label: float(i) for i, label in enumerate(order)}
             return target.map(codes).astype(float)
         if not pandas.api.types.is_numeric_dtype(target):

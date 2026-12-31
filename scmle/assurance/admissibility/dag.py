@@ -445,7 +445,7 @@ class Dag(Graph):
                 that does not match the content, or content that is not a
                 valid graph.
         """
-        if set(document) != FIELDS:
+        if frozenset(document) != FIELDS:
             logger.debug("refused a dag artifact with another field set")
             raise errors.InputError(
                 "unexpected or missing field(s) in dag artifact"

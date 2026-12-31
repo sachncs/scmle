@@ -99,7 +99,9 @@ class Classes:
         labels = pandas.unique(self.target)
         classes = max(len(labels), 2)
         shift = self.rng.integers(1, classes, size=len(self.codes))
-        moved = (self.codes.to_numpy("int64") + shift) % classes
+        moved = numpy.asarray(
+            (self.codes.to_numpy("int64") + shift) % classes, dtype=numpy.int64
+        )
         if len(labels) < classes:
             return self.codes.where(self.draws >= FLIP, moved)
         written = pandas.Series(labels[moved], self.target.index)
