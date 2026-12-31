@@ -360,9 +360,9 @@ class Splits(probe.Probe):
                 )
                 if late is not None:
                     return late
-                fitted = base.clone(inputs.estimator).fit(
-                    frame.iloc[train], target.iloc[train]
-                )
+                fitted = cast(
+                    "models.Estimator", base.clone(inputs.estimator)
+                ).fit(frame.iloc[train], target.iloc[train])
                 score = probe.Interval.finite(
                     inputs.metric.score(
                         fitted,

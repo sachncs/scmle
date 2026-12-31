@@ -24,6 +24,7 @@ import numpy
 from scipy import stats
 from sklearn import base
 
+from scmle.contracts import models
 from scmle.contracts import tasks
 from scmle.evaluation import diagnostics
 from scmle.evaluation.holistic import probe
@@ -69,7 +70,7 @@ class Refits:
         Returns:
             The fitted clone.
         """
-        model = base.clone(self.inputs.estimator)
+        model = cast("models.Estimator", base.clone(self.inputs.estimator))
         if changes:
             model.set_params(**changes)
         return model.fit(self.inputs.reference, self.inputs.labels)

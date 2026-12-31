@@ -20,7 +20,6 @@ from typing import Any
 from typing import ClassVar
 
 import numpy
-import pandas
 from scipy import stats
 from sklearn import compose
 from sklearn import dummy
@@ -29,6 +28,7 @@ from sklearn import linear_model
 from sklearn import pipeline
 from sklearn import preprocessing
 
+from scmle.contracts import errors
 from scmle.contracts import tasks
 from scmle.evaluation import bootstrap
 from scmle.evaluation import diagnostics
@@ -362,7 +362,10 @@ class Classifier(Superiority):
             or second is None
         ):
             return {}
-        column = list(candidate.cache.classes_).index(inputs.positive)
+        classes = candidate.cache.classes_
+        if classes is None:
+            raise errors.ScmleError("cached probabilities without classes")
+        column = list(classes).index(inputs.positive)
         truth = (candidate.target == inputs.positive).to_numpy()
         difference, chance = Delong(truth=truth).compare(
             first.iloc[:, column].to_numpy(), second.iloc[:, column].to_numpy()
@@ -416,8 +419,8 @@ class Regressor(Superiority):
         if not inputs.temporal:
             return {}
         truth = candidate.target.to_numpy(dtype=float)
-        mine = pandas.Series(candidate.cache.predictions).to_numpy(float)
-        theirs = pandas.Series(reference.cache.predictions).to_numpy(float)
+        mine = numpy.asarray(candidate.cache.predictions, dtype=float)
+        theirs = numpy.asarray(reference.cache.predictions, dtype=float)
         differential = (truth - theirs) ** 2 - (truth - mine) ** 2
         statistic, chance = Diebold(differential=differential).pvalue()
         return {"test": "diebold", "statistic": statistic, "pvalue": chance}
