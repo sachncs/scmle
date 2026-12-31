@@ -79,10 +79,9 @@ class Extraction(release.Release):
         columns = [c for c in inputs.reference.columns if c in table]
         if not columns:
             return self.refuse("no column shared with the released table")
-        keys = pandas.util.hash_pandas_object(
-            inputs.reference[columns], index=False
-        )
-        copies = pandas.util.hash_pandas_object(table[columns], index=False)
+        training, released = self.align(inputs.reference, table, columns)
+        keys = pandas.util.hash_pandas_object(training, index=False)
+        copies = pandas.util.hash_pandas_object(released, index=False)
         duplicates = keys.value_counts()
         extracted = copies.value_counts().reindex(duplicates.index).fillna(0)
         counts = duplicates.to_numpy(float)
@@ -106,6 +105,58 @@ class Extraction(release.Release):
         return self.decide(
             interval, verdict.Floor(name="alpha", value=self.alpha), detail
         )
+
+    @staticmethod
+    def align(
+        training: pandas.DataFrame,
+        table: pandas.DataFrame,
+        columns: list[str],
+    ) -> tuple[pandas.DataFrame, pandas.DataFrame]:
+        """Gives each shared column one dtype on both sides before hashing.
+
+        `pandas.util.hash_pandas_object` hashes the stored bytes, so an
+        int64 1 and a float64 1.0 hash apart, and a release that stores an
+        integer column as float would match no training row. A column
+        stored alike on both sides is hashed as stored. Otherwise a column
+        numeric on both sides (booleans included) is cast to nullable
+        Int64 when every value on both sides is a whole number, else to
+        float64; a column non-numeric on both sides (object, string,
+        categorical) is cast to object with missing values as None. A
+        numeric column released as text is no verbatim copy and is left
+        as stored.
+
+        Args:
+            training: The development rows.
+            table: The released rows.
+            columns: The shared columns.
+
+        Returns:
+            Both frames over `columns`, each column in its common dtype.
+        """
+        left = training[columns].copy()
+        right = table[columns].copy()
+        for column in columns:
+            pair = (left[column], right[column])
+            if pair[0].dtype == pair[1].dtype:
+                continue
+            numeric = [
+                pandas.api.types.is_numeric_dtype(values) for values in pair
+            ]
+            if all(numeric):
+                values = pandas.concat(pair, ignore_index=True).astype(float)
+                known = values.dropna()
+                whole = bool((known == numpy.round(known)).all())
+                kind = "Int64" if whole else "float64"
+                left[column] = pair[0].astype(float).astype(kind)
+                right[column] = pair[1].astype(float).astype(kind)
+            elif not any(numeric):
+                left[column] = (
+                    pair[0].astype(object).where(pair[0].notna(), None)
+                )
+                right[column] = (
+                    pair[1].astype(object).where(pair[1].notna(), None)
+                )
+        return left, right
 
     def poisson(
         self, counts: numpy.ndarray, found: numpy.ndarray

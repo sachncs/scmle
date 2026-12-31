@@ -87,6 +87,18 @@ class TestExtraction:
         assert found["status"] == "fail"
         assert found["detail"]["slope"] > 0
 
+    def test_copies_stored_with_another_numeric_dtype_fail(self):
+        train = Source().duplicated()
+        # An integer column that follows each row, so duplicates agree.
+        train["age"] = train["a"].rank(method="dense").astype(int) + 17
+        rng = numpy.random.default_rng(1)
+        released = train.iloc[rng.choice(len(train), 500)]
+        probe = synthetic.Extraction(table=released.astype({"age": float}))
+        found = probe.compute(Source().problem(train).inputs())
+        assert found["detail"]["extracted"] > 0
+        assert found["status"] == "fail"
+        assert found["detail"]["slope"] > 0
+
     def test_even_copies_of_distinct_rows_pass(self):
         train = Source().duplicated()
         distinct = train.drop_duplicates()

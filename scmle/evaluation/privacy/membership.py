@@ -394,6 +394,38 @@ class Membership:
         total = ranks[labels == 1].sum() - positives * (positives + 1) / 2
         return float(total / (positives * negatives))
 
+    def interval(self, level: float) -> probe.Interval:
+        """The AUC with its DeLong normal interval.
+
+        The variance is DeLong's: the sample variances of the member and
+        non-member placement values (each row's share of the other side
+        it outranks, ties counted half, read off mid-ranks), over their
+        counts. scikit-learn and SciPy give the AUC but no interval for
+        it, so it is computed here (DeLong, DeLong and Clarke-Pearson,
+        Biometrics 44, 1988).
+
+        Args:
+            level: Two-sided confidence level.
+
+        Returns:
+            The AUC and its interval clipped to [0, 1]; the estimate is
+            None (no bounds) without two members and two non-members.
+        """
+        inside, outside = len(self.members), len(self.others)
+        if min(inside, outside) < 2:  # noqa: PLR2004 -- a sample variance
+            return probe.Interval(estimate=None)
+        ranks = stats.rankdata(self.scores())
+        placed = (ranks[:inside] - stats.rankdata(self.members)) / outside
+        beaten = 1.0 - (ranks[inside:] - stats.rankdata(self.others)) / inside
+        area = float(placed.mean())
+        spread = math.sqrt(
+            placed.var(ddof=1) / inside + beaten.var(ddof=1) / outside
+        )
+        half = float(stats.norm.ppf(0.5 + level / 2.0)) * spread
+        return probe.Interval(
+            estimate=area, low=max(0.0, area - half), high=min(1.0, area + half)
+        )
+
     def auc(self, positions: numpy.ndarray) -> float | None:
         """The AUC of a resample of the pooled rows.
 
@@ -626,26 +658,34 @@ class Attack(probe.Probe):
             detail: The verdict detail.
 
         Returns:
-            Fail when the AUC lower bound exceeds `leak` or the TPR lower
-            bound exceeds the bar; pass otherwise; truncated or
-            unassessable as `Probe.decide` says.
+            Fail when the AUC lower bound exceeds `leak`; else fail when
+            the TPR lower bound exceeds the bar, whatever the AUC reading
+            (the exact TPR interval needs no resampling, so a deadline cut
+            or too few scorable AUC resamples cannot hide it); else pass,
+            truncated or unassessable as `Probe.decide` says.
         """
         decided = self.decide(
             interval, verdict.Ceiling(name="leak", value=self.leak), detail
         )
+        tpr = verdict.Ceiling(name="tpr", value=bar)
         if (
-            decided.status is verdict.Status.PASS
+            decided.status is not verdict.Status.FAIL
             and rate is not None
             and rate.low is not None
-            and rate.low > bar
+            and rate.high is not None
+            and tpr.breached(rate.low, rate.high)
         ):
             return self.issue(
                 verdict.Status.FAIL,
                 statistic=rate.estimate,
                 low=rate.low,
                 high=rate.high,
-                threshold=verdict.Ceiling(name="tpr", value=bar),
-                detail={**decided.detail, "auc": interval.estimate},
+                threshold=tpr,
+                detail={
+                    **decided.detail,
+                    "auc": interval.estimate,
+                    "reading": decided.status.value,
+                },
             )
         return decided
 

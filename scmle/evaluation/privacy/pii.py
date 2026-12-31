@@ -18,11 +18,11 @@ per-person exposure check of the default suite.
 
 import abc
 import dataclasses
-import functools
 import importlib.util
 import logging
 import re
 from typing import Any
+from typing import cast
 from typing import ClassVar
 
 import numpy
@@ -369,7 +369,7 @@ class Scan(probe.Probe):
             too.
         power: Chance of flagging a unit at `rate`, 0.80 (the power rule
             of section 3.2).
-        unique: Distinct share at or above which a text, categorical or
+        unique: Distinct share above which a text, categorical or
             row-number integer column is an identifier, 0.95
             (cardinality / rows near 1, section 2.7; a categorical
             feature never comes close).
@@ -542,9 +542,11 @@ class Scan(probe.Probe):
 
         Returns:
             The share of distinct non-missing values when the column has at
-            least `fewest` values, the share reaches `unique`, and the
+            least `fewest` values, the share breaches `bar` (exceeds
+            `unique`, the rule the verdict's threshold states, so a
+            flagged share always breaches its own threshold), and the
             column is text or categorical, or integer with its distinct
-            values filling at least `unique` of their range (a row
+            values filling more than `unique` of their range (a row
             number); None otherwise. An integer measurement (an income in
             whole units) is near-unique without being an identifier, and
             float, boolean and date columns are never read.
@@ -553,7 +555,7 @@ class Scan(probe.Probe):
         if len(values) < self.fewest:
             return None
         share = values.nunique() / len(values)
-        if share < self.unique:
+        if not self.bar().breached(share, share):
             return None
         text = pandas.api.types.is_object_dtype(values) or isinstance(
             values.dtype, (pandas.CategoricalDtype, pandas.StringDtype)
@@ -565,7 +567,16 @@ class Scan(probe.Probe):
         ):
             return None
         span = float(values.max()) - float(values.min()) + 1.0
-        return float(share) if values.nunique() / span >= self.unique else None
+        fill = values.nunique() / span
+        return float(share) if self.bar().breached(fill, fill) else None
+
+    def bar(self) -> verdict.Ceiling:
+        """The identifier threshold, read by `distinct` and `judge` alike.
+
+        Returns:
+            The ceiling `unique` on a column's distinct share.
+        """
+        return verdict.Ceiling(name="unique", value=self.unique)
 
     def judge(
         self,
@@ -611,7 +622,7 @@ class Scan(probe.Probe):
                 statistic=top,
                 low=top,
                 high=top,
-                threshold=verdict.Ceiling(name="unique", value=self.unique),
+                threshold=self.bar(),
                 detail=detail,
             )
         return self.decide(
@@ -625,9 +636,18 @@ class Disparity(probe.Probe):
     """G22: is membership leakage worse for some sensitive group?
 
     The loss-threshold AUC (G1) is computed within each group of the first
-    sensitive column, and the spread (largest minus smallest group AUC) is
-    bootstrapped over the pooled rows (section 2.7, G22; Kulynych et al.
-    [115]). Groups under the power rule are left out and counted.
+    sensitive column, each with a DeLong interval
+    (`membership.Membership.interval`) at the Sidak level `LEVEL` ** (1 /
+    k) over the k powered groups. The groups hold disjoint rows, so their
+    intervals are independent and all k cover their AUCs together with
+    probability `LEVEL`. The spread (largest minus smallest group AUC) is
+    then bounded below by the largest lower bound minus the smallest
+    upper bound, and above by the largest upper bound minus the smallest
+    lower bound, so the bounds cover the true spread with probability
+    `LEVEL` whatever k is (section 2.7, G22; Kulynych et al. [115]).
+    A bootstrap of the observed spread would not: the largest minus the
+    smallest of k noisy AUCs grows with k when every true AUC is equal.
+    Groups under the power rule are left out and counted.
 
     Attributes:
         spread: Ceiling on the spread's lower bound, 0.10. Derivation: it
@@ -638,6 +658,10 @@ class Disparity(probe.Probe):
             Derivation: the Hanley-McNeil standard error of an AUC of 0.5
             at 50 + 50 rows is sqrt(101 / 30000) = 0.058, a 95% half-width
             of 0.11, about `spread`; smaller groups cannot resolve it.
+            Two groups at this size (Sidak z = 2.24, half-width 0.13 each)
+            fail only when the observed spread exceeds about 0.36, so
+            minimum-size groups are weakly powered; larger groups narrow
+            the intervals.
     """
 
     name = "subgroup_membership"
@@ -652,7 +676,7 @@ class Disparity(probe.Probe):
     fewest: ClassVar[int] = 50
 
     def assess(self, inputs: diagnostics.Input) -> verdict.Verdict:
-        """Bootstraps the spread of the group AUCs.
+        """Bounds the spread of the group AUCs by simultaneous intervals.
 
         Args:
             inputs: The fitted model, its data and sensitive columns.
@@ -690,53 +714,56 @@ class Disparity(probe.Probe):
             )
             >= self.fewest
         ]
-        detail = {"groups": len(pandas.unique(groups)), "powered": len(kept)}
+        detail: records.Layout = {
+            "groups": len(pandas.unique(groups)),
+            "powered": len(kept),
+        }
         if len(kept) <= 1:
             return self.refuse(
                 f"fewer than two groups with {self.fewest} members and "
                 f"non-members each",
                 detail,
             )
-        pooled = dataclasses.replace(
-            inputs,
-            features=pandas.DataFrame(index=range(len(labels))),
-            target=pandas.Series(labels),
-            groups=None,
-            temporal=False,
-        )
-        statistic = functools.partial(self.gap, found, groups, kept)
-        interval = probe.Interval.resample(pooled, statistic)
+        detail["level"] = probe.LEVEL ** (1.0 / len(kept))
+        interval = self.bound(found, groups, kept, detail["level"])
         return self.decide(
             interval, verdict.Ceiling(name="spread", value=self.spread), detail
         )
 
     @staticmethod
-    def gap(
+    def bound(
         found: membership.Membership,
         groups: numpy.ndarray,
         kept: list[Any],
-        positions: numpy.ndarray,
-    ) -> float | None:
-        """Largest minus smallest group AUC on a resample.
+        level: float,
+    ) -> probe.Interval:
+        """The spread of the group AUCs and its simultaneous bounds.
 
         Args:
-            found: The pooled scores.
+            found: The pooled scores, members first.
             groups: The group of each pooled row.
             kept: The groups above the power rule.
-            positions: The resample's pooled positions.
+            level: The Sidak level of each group's interval.
 
         Returns:
-            The spread, None when a group lacks members or non-members.
+            The spread, with the largest lower bound minus the smallest
+            upper bound as its lower bound and the largest upper bound
+            minus the smallest lower bound as its upper bound.
         """
-        labels, scores = found.labels()[positions], found.scores()[positions]
-        picked = groups[positions]
+        members = groups[: len(found.members)]
+        others = groups[len(found.members) :]
         areas = [
-            membership.Membership.area(
-                labels[picked == level], scores[picked == level]
-            )
-            for level in kept
+            membership.Membership(
+                members=found.members[members == group],
+                others=found.others[others == group],
+            ).interval(level)
+            for group in kept
         ]
-        known = [area for area in areas if area is not None]
-        if len(known) < len(areas):
-            return None
-        return float(max(known) - min(known))
+        estimates = [cast("float", a.estimate) for a in areas]
+        lows = [cast("float", a.low) for a in areas]
+        highs = [cast("float", a.high) for a in areas]
+        return probe.Interval(
+            estimate=max(estimates) - min(estimates),
+            low=max(lows) - min(highs),
+            high=max(highs) - min(lows),
+        )

@@ -63,11 +63,24 @@ class TestAttacks:
         monkeypatch.setattr(
             diagnostics.Input, "clock", staticmethod(lambda: next(ticks))
         )
-        problem = planted.Planted.overfit(rows=ROWS.get(attack, planted.ROWS))
+        # The clean twin: its TPR shows no leak, so the cut AUC decides.
+        # (A TPR past its bar fails despite the cut; see TestRate.)
+        problem = planted.Planted.binary(rows=ROWS.get(attack, planted.ROWS))
         inputs = problem.inputs(deadline=60.0)
         report = attack().compute(inputs)
         assert report["status"] == "truncated"
         assert report["detail"]["done"] < report["detail"]["planned"]
+
+    def test_deadline_cut_does_not_hide_a_tpr_leak(self, monkeypatch):
+        ticks = itertools.count()
+        monkeypatch.setattr(
+            diagnostics.Input, "clock", staticmethod(lambda: next(ticks))
+        )
+        inputs = planted.Planted.overfit().inputs(deadline=60.0)
+        found = verdict.Verdict.decode(membership.Loss().compute(inputs))
+        assert found.status is verdict.Status.FAIL
+        assert found.threshold.name == "tpr"
+        assert found.detail["reading"] == "truncated"
 
     def test_passed_deadline_is_skipped(self):
         inputs = planted.Planted.overfit().inputs(
@@ -144,6 +157,23 @@ class TestRate:
         )
         assert found.status is verdict.Status.FAIL
         assert found.threshold.name == "tpr"
+
+    @pytest.mark.parametrize(
+        "interval",
+        [
+            # The deadline cut the AUC bootstrap after ten resamples.
+            probe.Interval(estimate=0.55, planned=400, attempted=10, kept=10),
+            # Every resample was drawn, too few were scorable.
+            probe.Interval(estimate=0.55, planned=400, attempted=400, kept=5),
+        ],
+    )
+    def test_rate_fails_when_the_auc_cannot_be_decided(self, interval):
+        rate = probe.Interval.exact(40, 100)
+        assert rate.low > 0.1
+        found = membership.Loss().conclude(interval, rate, 0.1, {})
+        assert found.status is verdict.Status.FAIL
+        assert found.threshold.name == "tpr"
+        assert found.threshold.breached(found.low, found.high)
 
     def test_area_matches_ranks(self):
         labels = numpy.array([1, 1, 0, 0])

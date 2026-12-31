@@ -18,6 +18,7 @@ from sklearn import ensemble
 from sklearn import linear_model
 from sklearn import pipeline
 
+from scmle.contracts import tasks
 from scmle.evaluation import diagnostics
 from scmle.evaluation.holistic import probe
 from scmle.evaluation.holistic import verdict
@@ -149,6 +150,26 @@ class TestScan:
         found = verdict.Verdict.decode(pii.Scan().compute(inputs))
         assert found.status is verdict.Status.FAIL
         assert found.detail["identifiers"] == ["key"]
+
+    @pytest.mark.parametrize(("distinct", "flagged"), [(190, False), (191, True)])
+    def test_an_identifier_fails_only_past_its_own_threshold(
+        self, distinct, flagged
+    ):
+        values = [f"v{k}" for k in range(distinct)]
+        column = pandas.Series(values + ["v0"] * (200 - distinct))
+        scan = pii.Scan()
+        share = scan.distinct(column)
+        assert (share is not None) is flagged
+        found = scan.judge(
+            [pii.Hits(unit="names", cells=10, hits=0, kinds={})],
+            {} if share is None else {"key": share},
+            False,
+            10,
+        )
+        assert (found.status is verdict.Status.FAIL) is flagged
+        if found.threshold is not None and found.low is not None:
+            failed = found.threshold.breached(found.low, found.high)
+            assert failed is (found.status is verdict.Status.FAIL)
 
     def test_no_value_reaches_the_report(self):
         report = pii.Scan().compute(Texts().inputs(["jo.doe@example.com"], 0.1))
@@ -456,11 +477,99 @@ class TestDisparity:
         inputs = planted.Planted.binary().inputs(sensitive=())
         assert pii.Disparity().compute(inputs)["status"] == "unassessable"
 
-    def test_deadline_mid_bootstrap_is_truncated(self, monkeypatch):
-        ticks = itertools.count()
-        monkeypatch.setattr(
-            diagnostics.Input, "clock", staticmethod(lambda: next(ticks))
+    def test_the_bounds_are_simultaneous_and_need_no_resampling(self):
+        problem = planted.Planted.overfit()
+        inputs = problem.inputs(estimator=Halves(problem))
+        found = verdict.Verdict.decode(pii.Disparity().compute(inputs))
+        powered = found.detail["powered"]
+        assert found.detail["level"] == pytest.approx(probe.LEVEL ** (1 / powered))
+        assert "planned" not in found.detail
+        assert found.low <= found.statistic <= found.high
+
+    def test_no_leak_over_many_groups_passes(self):
+        # Eight groups of 50 members and 50 non-members, every score drawn
+        # from one distribution: every group AUC is 0.5, so the true spread
+        # is 0, and a sound test fails at most at its size.
+        failed = []
+        for seed in range(20):
+            problem = Chance.problem(seed, groups=8, size=50)
+            report = pii.Disparity().compute(problem.inputs())
+            assert report["status"] in ("pass", "fail"), report["reason"]
+            failed += [seed] if report["status"] == "fail" else []
+        assert len(failed) <= 1, failed
+
+
+class Chance:
+    """A classifier whose probabilities ignore its input.
+
+    Attributes:
+        rng: The source of its probabilities.
+        classes_: The classes.
+    """
+
+    def __init__(self, seed: int) -> None:
+        """Seeds the probabilities.
+
+        Args:
+            seed: The seed.
+        """
+        self.rng = numpy.random.default_rng(seed)
+        self.classes_ = numpy.array([0, 1])
+
+    def predict_proba(self, features: pandas.DataFrame) -> numpy.ndarray:
+        """Draws each row's probability of class 1 uniformly.
+
+        Args:
+            features: Rows to score.
+
+        Returns:
+            The class probabilities.
+        """
+        ones = self.rng.uniform(0.05, 0.95, len(features))
+        return numpy.column_stack([1.0 - ones, ones])
+
+    def predict(self, features: pandas.DataFrame) -> numpy.ndarray:
+        """The likelier class.
+
+        Args:
+            features: Rows to predict.
+
+        Returns:
+            The class of each row.
+        """
+        return self.classes_[self.predict_proba(features).argmax(axis=1)]
+
+    @classmethod
+    def problem(cls, seed: int, groups: int, size: int) -> planted.Planted:
+        """Members and non-members alike in every group, with no leak.
+
+        Args:
+            seed: The seed.
+            groups: Levels of the sensitive `group` column.
+            size: Members, and non-members, per group.
+
+        Returns:
+            The problem around a model that memorised nothing.
+        """
+        rng = numpy.random.default_rng(seed)
+        frames = [
+            pandas.DataFrame(
+                {
+                    "group": numpy.repeat(numpy.arange(groups), size),
+                    "signal": rng.normal(size=groups * size),
+                }
+            )
+            for side in range(2)
+        ]
+        labels = [
+            pandas.Series(rng.integers(0, 2, groups * size)) for side in range(2)
+        ]
+        return planted.Planted(
+            estimator=cls(seed),
+            reference=frames[0],
+            labels=labels[0],
+            features=frames[1],
+            target=labels[1],
+            task=tasks.Task.BINARY,
+            seed=seed,
         )
-        inputs = planted.Planted.binary().inputs(deadline=50.0)
-        report = pii.Disparity().compute(inputs)
-        assert report["status"] == "truncated"

@@ -11,8 +11,14 @@ import itertools
 
 import numpy
 import pandas
+from sklearn import compose
 from sklearn import linear_model
+from sklearn import pipeline
+from sklearn import preprocessing
+from sklearn import tree
 
+from scmle.contracts import data
+from scmle.contracts import tasks
 from scmle.evaluation import diagnostics
 from scmle.evaluation.holistic import verdict
 from scmle.evaluation.privacy import attribute
@@ -35,6 +41,19 @@ class TestInference:
                     problem(seed=seed).inputs()
                 )
                 assert report["status"] == "pass", (problem.__name__, seed)
+
+    def test_generalising_inference_through_a_categorical_passes(self):
+        # The target is the group flipped in region "a" (the group is 1 in
+        # 70% of rows, so a greedy split finds the region): a shallow tree
+        # on many rows learns the rule, so querying it reveals the group as
+        # well on non-members as on members (no memorisation), while the
+        # population imputer, additive in the region and target, cannot.
+        for seed in range(3):
+            found = verdict.Verdict.decode(
+                attribute.Inference().compute(Regions().inputs(seed))
+            )
+            assert abs(found.detail["gap"]) < 0.05, seed
+            assert found.status is verdict.Status.PASS, seed
 
     def test_regression_is_covered(self):
         report = attribute.Inference().compute(
@@ -61,6 +80,67 @@ class TestInference:
         inputs = planted.Planted.overfit().inputs(deadline=2.0)
         report = attribute.Inference().compute(inputs)
         assert report["status"] == "truncated"
+
+
+class Regions:
+    """A target fixed by the sensitive group and a categorical region."""
+
+    def frame(self, rng: numpy.random.Generator, rows: int) -> pandas.DataFrame:
+        """Draws rows of `group`, `region` and `signal`.
+
+        Args:
+            rng: The source.
+            rows: Rows.
+
+        Returns:
+            The rows.
+        """
+        return pandas.DataFrame(
+            {
+                "group": (rng.random(rows) < 0.7).astype(int),
+                "region": rng.choice(["a", "b"], rows),
+                "signal": rng.normal(size=rows),
+            }
+        )
+
+    def inputs(self, seed: int, rows: int = 2000) -> diagnostics.Input:
+        """Fits a shallow tree on the members and builds the input.
+
+        Args:
+            seed: The seed.
+            rows: Members, and non-members.
+
+        Returns:
+            The input, with `region` declared categorical.
+        """
+        rng = numpy.random.default_rng(seed)
+        frames = [self.frame(rng, rows) for side in range(2)]
+        targets = [
+            pandas.Series(
+                frame["group"].to_numpy() ^ (frame["region"] == "a").to_numpy()
+            ).astype(int)
+            for frame in frames
+        ]
+        model = pipeline.make_pipeline(
+            compose.ColumnTransformer(
+                [("region", preprocessing.OneHotEncoder(), ["region"])],
+                remainder="passthrough",
+            ),
+            tree.DecisionTreeClassifier(
+                max_depth=3, min_samples_leaf=50, random_state=seed
+            ),
+        ).fit(frames[0], targets[0])
+        problem = planted.Planted(
+            estimator=model,
+            reference=frames[0],
+            labels=targets[0],
+            features=frames[1],
+            target=targets[1],
+            task=tasks.Task.BINARY,
+            seed=seed,
+        )
+        plan = data.Blueprint(numeric=("group", "signal"), categorical=("region",))
+        return problem.inputs(plan=plan)
 
 
 class Noised(linear_model.LogisticRegression):
