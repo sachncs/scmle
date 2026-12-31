@@ -59,8 +59,6 @@ from scmle.deploy.release_state.status import Outcome
 from scmle.deploy.release_state.status import PRODUCTION_ENVIRONMENT
 from scmle.deploy.release_state.status import Reconciliation
 from scmle.deploy.release_state.status import State
-from scmle.deploy.release_state.status import STATE_FILE
-from scmle.deploy.release_state.status import STATE_FORMAT
 
 logger = logging.getLogger(__name__)
 
@@ -69,8 +67,6 @@ __all__ = [
     "FULL_ROLLOUT",
     "MANUAL",
     "PRODUCTION_ENVIRONMENT",
-    "STATE_FILE",
-    "STATE_FORMAT",
     "DisagreementError",
     "Finding",
     "Health",

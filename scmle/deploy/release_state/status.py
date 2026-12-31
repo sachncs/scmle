@@ -11,8 +11,6 @@ from scmle.deploy import observation
 
 logger = logging.getLogger(__name__)
 
-STATE_FILE = "release_state.json"
-STATE_FORMAT = 1
 PRODUCTION_ENVIRONMENT = "production"
 FULL_ROLLOUT = 100  # percent of traffic when a revision serves everything
 

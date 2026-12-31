@@ -6,7 +6,7 @@ import logging
 from typing import Any
 
 from scmle.contracts import errors
-from scmle.deploy.release_state import status
+from scmle.contracts import releases
 from scmle.governance import deployment_ledger
 from scmle.governance import registry
 from scmle.trail import records
@@ -129,18 +129,18 @@ class Release(reader.Reader):
         Returns:
             The release state, None when the version has none, or None when
             the file is absent or unreadable (already recorded). A file of
-            another format than `status.STATE_FORMAT` is recorded as
+            another format than `releases.FORMAT` is recorded as
             tampered.
         """
         release = self.json("registry/release_state.json", step)
         if not isinstance(release, dict):
             return None
-        if release.get("format") != status.STATE_FORMAT:
+        if release.get("format") != releases.FORMAT:
             self.problem(
                 finding.TAMPERED,
                 step,
                 "retained/registry/release_state.json has format "
-                f"{release.get('format')!r}, not {status.STATE_FORMAT}",
+                f"{release.get('format')!r}, not {releases.FORMAT}",
             )
         held = (
             release.get("models", {})

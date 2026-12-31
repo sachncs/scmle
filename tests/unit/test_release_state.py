@@ -11,6 +11,7 @@ import pytest
 
 from scmle import cli
 from scmle.contracts import errors
+from scmle.contracts import releases
 from scmle.deploy import control
 from scmle.deploy import observation
 from scmle.deploy import release_state
@@ -56,7 +57,7 @@ def snapshot(release):
     root = release.store.root
     return {
         "registry": (root / "registry.json").read_text(),
-        "state": (root / release_state.STATE_FILE).read_text(),
+        "state": (root / releases.FILE).read_text(),
         "aliases": release.store.aliases(MODEL),
         "ledger_rows": len(release.ledger.rows),
     }
@@ -472,7 +473,7 @@ def test_an_alias_moved_around_the_runtime_is_never_deployed(released):
 
 def test_reconcile_detects_a_state_that_was_edited(released):
     release, seen = released
-    path = release.store.root / release_state.STATE_FILE
+    path = release.store.root / releases.FILE
     state = json.loads(path.read_text())
     state["models"][MODEL]["versions"]["3"] = {
         "state": "production",

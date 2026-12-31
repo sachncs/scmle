@@ -5,6 +5,7 @@ import json
 import pytest
 
 from scmle.contracts import errors
+from scmle.contracts import releases
 from scmle.deploy import control
 from scmle.deploy import observation
 from scmle.deploy.release_state import approval
@@ -71,8 +72,8 @@ def events(release):
 
 
 def test_status_constants_are_the_documented_values():
-    assert status.STATE_FILE == "release_state.json"
-    assert status.STATE_FORMAT == 1
+    assert releases.FILE == "release_state.json"
+    assert releases.FORMAT == 1
     assert status.PRODUCTION_ENVIRONMENT == "production"
     assert status.FULL_ROLLOUT == 100
     assert {

@@ -1279,8 +1279,6 @@
    "PRODUCTION_ENVIRONMENT",
    "Reconciliation",
    "Registry",
-   "STATE_FILE",
-   "STATE_FORMAT",
    "State"
   ],
   "classes": {
@@ -1326,9 +1324,7 @@
      "value": "retired"
     }
    ],
-   "PRODUCTION_ENVIRONMENT": "production",
-   "STATE_FILE": "release_state.json",
-   "STATE_FORMAT": 1
+   "PRODUCTION_ENVIRONMENT": "production"
   },
   "functions": {}
  },
@@ -1537,9 +1533,7 @@
      "value": "retired"
     }
    ],
-   "PRODUCTION_ENVIRONMENT": "production",
-   "STATE_FILE": "release_state.json",
-   "STATE_FORMAT": 1
+   "PRODUCTION_ENVIRONMENT": "production"
   },
   "functions": {}
  },

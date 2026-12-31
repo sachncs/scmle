@@ -10,6 +10,7 @@ from typing import TypedDict
 from scmle import durability
 from scmle.contracts import errors
 from scmle.contracts import events
+from scmle.contracts import releases
 from scmle.deploy import control
 from scmle.deploy.release_state import status
 from scmle.governance import deployment_ledger
@@ -49,7 +50,7 @@ class Document(TypedDict):
     """The release state file.
 
     Attributes:
-        format: The file format (`status.STATE_FORMAT`).
+        format: The file format (`releases.FORMAT`).
         models: Each model's entry, by model name.
     """
 
@@ -89,11 +90,11 @@ class Records:
         Raises:
             ArtifactError: If the file's format is not the supported one.
         """
-        path = self.store.root / status.STATE_FILE
+        path = self.store.root / releases.FILE
         if not path.exists():
-            return Document(format=status.STATE_FORMAT, models={})
+            return Document(format=releases.FORMAT, models={})
         state = json.loads(path.read_text(encoding="utf-8"))
-        if state.get("format") != status.STATE_FORMAT:
+        if state.get("format") != releases.FORMAT:
             logger.debug("refused a release state of another format")
             raise errors.ArtifactError("unsupported release state format")
         return Document(format=state["format"], models=state["models"])
@@ -105,7 +106,7 @@ class Records:
             state: The complete state document.
         """
         durability.disk.write(
-            self.store.root / status.STATE_FILE,
+            self.store.root / releases.FILE,
             json.dumps(state, indent=2, sort_keys=True).encode("utf-8"),
         )
 
