@@ -206,9 +206,9 @@ def blobs(rows=240):
 
 
 def test_cluster_searches_each_method_and_count_and_writes_a_bundle(tmp_path):
-    """Enforces docs/CLI.md:406-411.
+    """Enforces docs/CLI.md:426-431.
 
-    Also enforces docs/CLI.md:411-413.
+    Also enforces docs/CLI.md:431-433.
     """
     data = tmp_path / "rows.csv"
     blobs().to_csv(data, index=False)
@@ -244,7 +244,7 @@ def test_cluster_searches_each_method_and_count_and_writes_a_bundle(tmp_path):
 def test_retire_refuses_a_bundle_and_retires_a_registered_version(
     tmp_path, monkeypatch
 ):
-    """Enforces docs/CLI.md:450-453.
+    """Enforces docs/CLI.md:470-473.
 
     Also enforces docs/ARTIFACTS.md:186.
     """

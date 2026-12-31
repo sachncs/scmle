@@ -401,7 +401,7 @@ project = scmle.api.project.Project(
 project = scmle.api.project.Project(
     data=data,
     target="churn",
-    sensitive=["age"],
+    fairness=tasks.Fairness(sensitive=["age"]),
     constraints={"tenure": -1},
     weight="monthly_spend",  # rows count by weight when training
 )
@@ -462,11 +462,11 @@ if __name__ == "__main__":
     # Reliability checks, explanations and calibrated uncertainty.
     rows, background = features[300:305], features[:300]
     logging.info(result.evaluation["health"])  # healthy / overfit / underfit
-    logging.info(result.diagnostics["robustness"])  # score under degraded input
+    logging.info(result.assessment)  # holistic verdicts (None: none recorded)
     logging.info(result.diagnostics["slice_performance"])  # weakest subgroups
     logging.info(
-        result.diagnostics["adversarial_validation"]
-    )  # dev vs test shift
+        (result.assessment or {}).get("verdicts", {}).get("drift_domain")
+    )  # dev vs test shift (I1)
     logging.info(
         result.bundle.explain(rows, background)
     )  # per-prediction attribution

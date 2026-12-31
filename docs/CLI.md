@@ -384,14 +384,35 @@ writes `parameter_estimation_refusal.json` with the reason and exits 2 (gate
 `estimate.refusal`). `run --estimation` makes the same estimate beside model
 selection and keeps it in the run directory; model selection never reads it.
 
-## Fairness mitigation
+## Fairness and assurance
 
-`plan` and `run` take `--mitigation {none,reweighing,group_thresholds}`,
-applied to the first `--sensitive` column. `reweighing` weights the
-development rows so that group and label are independent (binary,
-multiclass and regression; a regression outcome is balanced by its
-equal-count bins); `group_thresholds` sets a decision threshold per group
-(binary only). A `fairness` section in `--config` takes precedence.
+`plan` and `run` fill the `fairness` section from `--sensitive COL ...`
+(the columns the fairness audit compares), `--privileged COL=VALUE ...` (a
+value of a column's privileged group; repeat it for more values, and a
+column left out takes its majority group) and `--mitigation NAME` (an
+AIF360 mitigation by class name, such as `Reweighing` or
+`RejectOptionClassification`; the remedy stage refuses a name it cannot
+run). The fairness gate variables `parity` (0.10), `opportunity` (0.10),
+`impact` (0.80) and `power` (0.80) are set in the `fairness` section of
+`--config`.
+
+The `assurance` section is on by default. `--extended GROUP=SECONDS ...`
+opts into a costly group (`evasion`, `poisoning`, `privacy`, `fairness`,
+`explanations`, `shift`, `labels`, `comparison`) with its time budget, and
+`--optout GATE=REASON ...` opts out of a release gate with the reason
+recorded in the card. The gate variables (`floor`, `margin`, `alpha`,
+`ece`, `cover`, `slack`, `fragile`, `leak`, `pii`, `beta`) and the suite's
+share of the run budget (`budget`, 0.20) are set in the `assurance` section
+of `--config`. A `fairness` or `assurance` section in `--config` takes
+precedence over the flags.
+
+The keys these sections replaced are refused, never migrated:
+`data.sensitive` is now `fairness.sensitive`, `fairness.column`,
+`criterion`, `trigger`, `reduction` and `cost` are gone, and the mitigation
+names `none`, `reweighing` and `group_thresholds` are now None,
+`Reweighing` and `RejectOptionClassification`. A configuration of
+version 1 is refused. Every key is described in [`CONFIG.md`](CONFIG.md),
+and what the suite and gates do in [`EVALUATION.md`](EVALUATION.md).
 
 ## Clustering
 
