@@ -112,6 +112,7 @@ def situation(rows, columns, seconds):
         budgeted=lambda: search,
         effective=lambda: search,
         resources=types.SimpleNamespace(budget=seconds),
+        assurance=tasks.Assurance(),
     )
     profile = types.SimpleNamespace(
         manifest=types.SimpleNamespace(rows=rows),

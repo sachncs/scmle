@@ -78,7 +78,12 @@ class Situation:
         """
         rows, columns, classes = self.shape()
         seconds = self.spec.resources.budget
-        table = budget.Shape(rows=rows, columns=columns, classes=classes)
+        table = budget.Shape(
+            rows=rows,
+            columns=columns,
+            classes=classes,
+            assured=self.spec.assurance.budget,
+        )
         held = sum(table.reservation(seconds).values())
         prepared = self.cost(rows, columns, classes, seconds)
         return max(seconds - prepared - held, 0.0)

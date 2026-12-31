@@ -1,20 +1,21 @@
 """Time budget planning: the post-training reserve and the smallest run.
 
 Before training, the post-training work (final refit, diagnostics,
-packaging) is estimated from measured cost models and held back as a
-`Reserve`, so trials run in a window that closes that many seconds before
-the run's end (`limits.Governor.until`). A run whose minimum (preparation,
-the first honest trial and the reserve's `Shape.floor`) cannot fit, even at the
-point estimate of preparation when one is given, is refused before any work
-(`Reserve.admit`).
+packaging and the holistic suite's share) is estimated from measured cost
+models and held back as a `Reserve`, so trials run in a window that closes
+that many seconds before the run's end (`limits.Governor.until`). A run
+whose minimum (preparation, the first honest trial and the reserve's
+`Shape.floor`) cannot fit, even at the point estimate of preparation when
+one is given, is refused before any work (`Reserve.admit`).
 
-Elastic and fixed parts. The bootstrap above its `RESAMPLES_MIN` draws and
-the explanations stop at their deadline, so the seconds held for them are
-an allotment, not a cost: a run without them still completes, with the
-cut recorded. The `Shape.floor` is the rest (the refit, the least bootstrap, the
-other diagnostics and packaging). When the budget is tight the elastic
-parts shrink first, in proportion, to what preparation and the first trial
-leave (`Shape.shrink`); the minimum run needs only the floor.
+Elastic and fixed parts. The bootstrap above its `RESAMPLES_MIN` draws,
+the explanations and the holistic probes stop at their deadline, so the
+seconds held for them are an allotment, not a cost: a run without them
+still completes, with the cut recorded. The `Shape.floor` is the rest (the
+refit, the least bootstrap, the other diagnostics and packaging). When the
+budget is tight the elastic parts shrink first, in proportion, to what
+preparation and the first trial leave (`Shape.shrink`); the minimum run
+needs only the floor.
 """
 
 from collections.abc import Callable
@@ -153,6 +154,14 @@ BINARY_CLASSES = 2
 # (`pricing.REST_MARGIN`), and the retry is that run.
 RETRY_ALPHA = 0.05
 RETRY_MARGIN = 1.58
+# The reserve part of the holistic suite's default probes. Its seconds are
+# the configured share of the budget (`assurance.budget`, whose derivation
+# is at `scmle.contracts.tasks.holistic.SHARE`), held before the first
+# trial so the probes and the report diagnostics no longer compete for the
+# same seconds at the run's end. The part is wholly elastic: every probe
+# checks its deadline and one that cannot start is recorded `skipped` with
+# a `budget:` reason (decision L6), so the floor holds none of it.
+HOLISTIC = "holistic"
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
@@ -164,11 +173,14 @@ class Shape:
             method says).
         columns: Feature columns.
         classes: Target classes (0 for regression).
+        assured: Share of the budget held for the holistic suite
+            (`HOLISTIC`); 0 holds no part for it.
     """
 
     rows: float
     columns: int = 0
     classes: int = 0
+    assured: float = 0.0
 
     def factor(self) -> int:
         """Returns C', the class factor of the cost models.
@@ -297,12 +309,14 @@ class Shape:
             Seconds for `refit` (final refit, threshold and measurement),
             `diagnostics` (the bootstrap's share, the other diagnostics and
             an explanation share) and `package` (learning curve and conformal
-            fold fits, plus `BUILD_COLUMN` and `SEAL_COLUMN` per column).
+            fold fits, plus `BUILD_COLUMN` and `SEAL_COLUMN` per column),
+            then `HOLISTIC` (`assured` of the budget) when `assured` is
+            positive.
         """
         tested = self.tested()
         least = tested.bootstrap(RESAMPLES_MIN)
         full = tested.bootstrap()
-        return {
+        held = {
             "refit": REFIT_SHARE * budget,
             "diagnostics": min(full, max(least, BOOTSTRAP_SHARE * budget))
             + OTHER_DIAGNOSTIC_SECONDS
@@ -310,6 +324,9 @@ class Shape:
             "package": PACKAGE_SHARE * budget
             + (BUILD_COLUMN + SEAL_COLUMN) * self.columns,
         }
+        if self.assured > 0.0:
+            held[HOLISTIC] = self.assured * budget
+        return held
 
     def floor(self, budget: float) -> dict[str, float]:
         """Estimates the post-training work that cannot stop at a deadline.
@@ -323,7 +340,8 @@ class Shape:
             Seconds by part, as `reservation` names them: the refit share,
             the `RESAMPLES_MIN` bootstrap and the other diagnostics, the
             package share; the explanation share, the bootstrap's draws above
-            its least and packaging's work per column are left out.
+            its least, packaging's work per column and the holistic part
+            (`HOLISTIC`, wholly elastic) are left out.
         """
         return {
             "refit": REFIT_SHARE * budget,
@@ -351,7 +369,8 @@ class Shape:
         spare = room - sum(least.values())
         kept = 1.0 if elastic <= 0 else min(max(spare / elastic, 0.0), 1.0)
         return {
-            part: least[part] + kept * max(full[part] - least[part], 0.0)
+            part: least.get(part, 0.0)
+            + kept * max(full[part] - least.get(part, 0.0), 0.0)
             for part in full
         }
 
@@ -363,19 +382,23 @@ class Reserve:
     Attributes:
         budget: The time budget in seconds.
         parts: Seconds held back by part (`refit`, `diagnostics`,
-            `package`), the elastic ones shrunk to what the estimated
-            preparation leaves (`Shape.shrink`); empty until `provision`.
+            `package` and, when `assured` is positive, `HOLISTIC`), the
+            elastic ones shrunk to what the estimated preparation leaves
+            (`Shape.shrink`); empty until `provision`.
         shape: Rows, feature columns and classes the reserve was estimated
             for, or None before `provision`.
         estimate: The preparation cost model, seconds from rows, columns,
             classes and budget (`pricing.Price.estimate`); None until
             `provision`, read through `prepared`.
+        assured: Share of the budget held for the holistic suite
+            (`Shape.assured`), set by `provision`.
     """
 
     budget: float
     parts: dict[str, float] = dataclasses.field(default_factory=dict)
     shape: tuple[int, int, int] | None = None
     estimate: Callable[[int, int, int, float], float] | None = None
+    assured: float = 0.0
 
     @property
     def total(self) -> float:
@@ -388,6 +411,8 @@ class Reserve:
         columns: int,
         classes: int,
         estimate: Callable[[int, int, int, float], float],
+        *,
+        assured: float = 0.0,
     ) -> dict[str, float]:
         """Estimates and holds the post-training reserve for a table.
 
@@ -397,6 +422,8 @@ class Reserve:
             classes: Target classes (0 for regression).
             estimate: The preparation cost model (`pricing.Price.estimate`),
                 used by `minimum` and `smallest`.
+            assured: Share of the budget held for the holistic suite
+                (`assurance.budget`); 0 holds no part for it.
 
         Returns:
             The reserve by part (see `Shape.reservation`), its elastic parts
@@ -405,6 +432,7 @@ class Reserve:
         """
         self.shape = (rows, columns, classes)
         self.estimate = estimate
+        self.assured = assured
         self.settle(estimate(rows, columns, classes, self.budget))
         return dict(self.parts)
 
@@ -527,13 +555,16 @@ class Reserve:
         """Returns the shape the reserve was estimated for, as a `Shape`.
 
         Returns:
-            Training rows, feature columns and classes.
+            Training rows, feature columns and classes, with the holistic
+            share (`assured`).
 
         Raises:
             InputError: If `provision` has not run.
         """
         rows, columns, classes = self.measured()
-        return Shape(rows=rows, columns=columns, classes=classes)
+        return Shape(
+            rows=rows, columns=columns, classes=classes, assured=self.assured
+        )
 
     def measured(self) -> tuple[int, int, int]:
         """Returns the shape the reserve was estimated for.

@@ -32,6 +32,7 @@ from scmle.pipeline.stages import exploration
 from scmle.pipeline.stages import profiling
 from scmle.pipeline.stages import reporting
 from scmle.pipeline.stages import selecting
+from scmle.runtime import budget
 from scmle.runtime import deadline
 
 logger = logging.getLogger(__name__)
@@ -241,8 +242,18 @@ class Audit(examination.Part):
         found = assessment.Assessment.conduct(
             inputs,
             allowance=max(cls.allowance(board), FLOOR),
-            lineup=assessment.Lineup.choose(spec.extended.chosen()),
-            variables={**spec.gates.model_dump(), **cls.facts(inputs)},
+            lineup=assessment.Lineup.choose(
+                spec.extended.chosen(),
+                sections={
+                    "fairness": board.services.spec.fairness.model_dump(),
+                    diagnostics.GATES: spec.gates.model_dump(),
+                },
+            ),
+            variables={
+                **spec.gates.model_dump(),
+                **cls.bars(board),
+                **cls.facts(inputs),
+            },
             waivers=spec.optout,
         )
         built = cls(
@@ -255,23 +266,58 @@ class Audit(examination.Part):
         return built
 
     @staticmethod
-    def allowance(board: engine.Board) -> float:
+    def allowance(board: engine.Board, before: float = 0.0) -> float:
         """Seconds the default holistic suite may spend from now.
+
+        The seconds are the holistic part of the run's reserve
+        (`budget.HOLISTIC`): `assurance.budget` of the time budget, held
+        before the first trial and shrunk with the other elastic parts when
+        the budget is tight, so the report diagnostics before the suite
+        (`Inspection.examine`) do not spend it. When the time left before
+        packaging's reserve no longer holds the part and the work still to
+        run before the suite, the two share what is left in proportion to
+        their reserve parts, as the reserve shrinks its elastic parts
+        (`budget.Shape.shrink`), so neither takes the other's seconds. A
+        board whose reserve holds no such part gets none.
 
         Args:
             board: The run's board, holding the budget and the governor.
+            before: Reserved seconds of the work that runs before the suite
+                from now (the report diagnostics' part when they have not
+                run; 0 once they have).
 
         Returns:
-            `assurance.budget` of the run's time budget, capped by the time
-            left before the run's end once the packaging reserve is kept;
+            The reserve's holistic part, or its proportional share of the
+            time left once the packaging reserve is kept when that is less;
             never negative.
         """
-        services = board.services
-        share = services.spec.assurance.budget * services.spec.resources.budget
-        left = (
-            services.governor.left("finish") - cost.Schedule(board=board).hold()
-        )
-        return max(min(share, left), 0.0)
+        governor = board.services.governor
+        held = governor.reserve.parts.get(budget.HOLISTIC, 0.0)
+        left = governor.left("finish") - cost.Schedule(board=board).hold()
+        if held <= 0.0 or left <= 0.0:
+            return 0.0
+        return min(held, left * held / (held + max(before, 0.0)))
+
+    @staticmethod
+    def bars(board: engine.Board) -> records.Layout:
+        """The fairness gate's bars, as the fairness probes read them.
+
+        The release stage passes the same three (`releasing`), so the
+        fairness gate of the card's decision and of the release holds the
+        gaps to the `fairness` section the probes were configured with.
+
+        Args:
+            board: The run's board, holding the config.
+
+        Returns:
+            `parity`, `opportunity` and `impact` from `fairness`.
+        """
+        declared = board.services.spec.fairness
+        return {
+            "parity": declared.parity,
+            "opportunity": declared.opportunity,
+            "impact": declared.impact,
+        }
 
     @staticmethod
     def facts(inputs: diagnostics.Input) -> records.Layout:
@@ -399,7 +445,8 @@ class Inspection(reporting.Reporting):
         Each diagnostic runs under a hard deadline (`Served.sweep`); one cut
         off there, or skipped for time, is recorded with `forgo`. The suite
         ends early enough to leave the holistic suite its allowance
-        (`Audit.allowance`), which `audit` spends next.
+        (`Audit.allowance`, sharing a short remainder with these reports
+        by their reserve parts), which `audit` spends next.
 
         Args:
             board: The run's board.
@@ -419,7 +466,10 @@ class Inspection(reporting.Reporting):
                 total=cost.Schedule(board=board).ration(),
                 deadline=governor.until("finish")
                 - cost.Schedule(board=board).hold()
-                - Audit.allowance(board),
+                - Audit.allowance(
+                    board,
+                    before=governor.reserve.parts.get("diagnostics", 0.0),
+                ),
             ),
             board.services.spec.resources,
             # The journal is looked up only when a note is recorded.
@@ -481,8 +531,9 @@ class Inspection(reporting.Reporting):
         Returns:
             The test rows with the development rows and their labels (for
             the drift and membership probes), the entity groups when
-            resampling must draw whole groups, and the declared sensitive
-            columns.
+            resampling must draw whole groups, the declared sensitive
+            columns, and the development profile (for the leakage and
+            label-noise probes, which report its checks).
         """
         partition = board.get(profiling.Partition)
         split = partition.split
@@ -507,6 +558,7 @@ class Inspection(reporting.Reporting):
             reference=split.features,
             labels=split.target,
             sensitive=tuple(board.services.spec.fairness.sensitive),
+            profile=partition.profile,
         )
 
 

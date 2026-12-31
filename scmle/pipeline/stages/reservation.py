@@ -110,7 +110,11 @@ class Reservation(interface.Stage):
         reserve = board.services.governor.reserve
         intake = board.get(ingestion.Intake)
         shape = cost.Schedule(board=board).dimensions(intake.frame, None)
-        parts = reserve.provision(*shape, intake.kind.cost)
+        parts = reserve.provision(
+            *shape,
+            intake.kind.cost,
+            assured=board.services.spec.assurance.budget,
+        )
         board.journal.emit(
             "budget.reserved",
             f"{reserve.total:.1f} s of the "

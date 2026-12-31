@@ -20,6 +20,7 @@ from scmle.evaluation.holistic import verdict
 from scmle.explainability import suite
 from scmle.pipeline.stages import cost
 from scmle.pipeline.stages import summary
+from scmle.runtime import budget
 from tests import planted
 
 
@@ -41,12 +42,15 @@ class Kit:
     """A board stub, the planted input and demonstration probes."""
 
     @staticmethod
-    def board(config: tasks.Config, left: float = 100.0) -> object:
+    def board(
+        config: tasks.Config, left: float = 100.0, held: float = 60.0
+    ) -> object:
         def get(kind: object) -> object:
             raise errors.OrderError("no product before the split")
 
         governor = types.SimpleNamespace(
-            left=lambda name: left, reserve=types.SimpleNamespace(parts={})
+            left=lambda name: left,
+            reserve=types.SimpleNamespace(parts={budget.HOLISTIC: held}),
         )
         return types.SimpleNamespace(
             services=types.SimpleNamespace(spec=config, governor=governor),
@@ -178,20 +182,57 @@ class TestAudit(Kit):
         assert found.verdicts["heldout"].reason.startswith("budget:")
         assert board.journal.forgone[0][0] == "probe heldout (skipped)"
 
-    def test_the_allowance_is_the_share_capped_by_the_time_left(self):
-        config = self.config(budget=0.5)
-        config = config.model_copy(
-            update={
-                "resources": config.resources.model_copy(
-                    update={"budget": 100.0}
-                )
-            }
-        )
+    def test_the_allowance_is_the_reserved_part_capped_by_the_time_left(
+        self,
+    ):
+        config = self.config()
         hold = cost.TAIL_SECONDS
-        assert summary.Audit.allowance(self.board(config, 1000.0)) == 50.0
+        assert (
+            summary.Audit.allowance(self.board(config, 1000.0, held=50.0))
+            == 50.0
+        )
         assert summary.Audit.allowance(
-            self.board(config, 20.0 + hold)
+            self.board(config, 20.0 + hold, held=50.0)
         ) == pytest.approx(20.0)
+
+    def test_a_short_remainder_is_shared_with_the_reports_before(self):
+        # 12 s held for the suite and 6 s for the reports still to run, but
+        # only 9 s left: the suite gets 12 / 18 of them, the reports the
+        # rest; once the reports have run the suite may take all that is
+        # left, up to its part.
+        config = self.config()
+        hold = cost.TAIL_SECONDS
+        board = self.board(config, 9.0 + hold, held=12.0)
+        assert summary.Audit.allowance(board, before=6.0) == pytest.approx(6.0)
+        assert summary.Audit.allowance(board) == pytest.approx(9.0)
+        roomy = self.board(config, 100.0, held=12.0)
+        assert summary.Audit.allowance(roomy, before=6.0) == 12.0
+
+    def test_a_reserve_without_a_holistic_part_allows_nothing(self):
+        board = self.board(self.config(), 1000.0)
+        board.services.governor.reserve.parts = {}
+        assert summary.Audit.allowance(board) == 0.0
+
+    def test_the_reserve_holds_the_share_before_the_first_trial(self):
+        # The holistic share is a part of the reserve, so the trial window
+        # closes that much earlier and the report diagnostics never spend
+        # it; it is elastic, so the floor (admission) holds none of it.
+        share = tasks.Assurance().budget
+        plain = budget.Shape(rows=2000, columns=10, classes=2)
+        assured = budget.Shape(rows=2000, columns=10, classes=2, assured=share)
+        held = assured.reservation(60.0)
+        assert held[budget.HOLISTIC] == pytest.approx(share * 60.0)
+        assert sum(held.values()) == pytest.approx(
+            sum(plain.reservation(60.0).values()) + share * 60.0
+        )
+        assert assured.floor(60.0) == plain.floor(60.0)
+        assert budget.HOLISTIC not in plain.reservation(60.0)
+        reserve = budget.Reserve(60.0)
+        reserve.provision(2000, 10, 2, lambda *shape: 1.0, assured=share)
+        assert reserve.parts[budget.HOLISTIC] == pytest.approx(share * 60.0)
+        tight = budget.Reserve(60.0)
+        tight.provision(2000, 10, 2, lambda *shape: 45.0, assured=share)
+        assert 0.0 <= tight.parts[budget.HOLISTIC] < share * 60.0
 
     def test_regression_serves_no_probabilities(self):
         inputs = dataclasses.replace(

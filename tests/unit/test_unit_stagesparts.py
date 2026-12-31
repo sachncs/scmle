@@ -229,6 +229,28 @@ def test_meter_times_fewer_rows_when_time_is_short(monkeypatch):
     ]
 
 
+def test_meter_leaves_the_diagnostics_and_holistic_parts(monkeypatch):
+    # 40 s left, 4 s for packaging, 12 s for the reports and 18 s for the
+    # holistic suite: the measurement may spend only the other 6 s.
+    board = context(seconds=40.0, package=4.0)
+    board.services.governor.reserve.parts.update(
+        {"diagnostics": 12.0, cost.budget.HOLISTIC: 18.0}
+    )
+    measured = []
+    ticks = iter([0.0, 1.0])
+    board.services.clock = types.SimpleNamespace(monotonic=lambda: next(ticks))
+    monkeypatch.setattr(
+        cost.resources.Usage,
+        "measure",
+        lambda pipeline, features, rows: measured.append(rows) or "usage",
+    )
+    cost.Schedule(board=board).meter(
+        Timed(0), pandas.DataFrame({"a": range(3)})
+    )
+    assert measured == [4]
+    assert "6.0 s remain" in board.recorded[0][1]
+
+
 def test_meter_times_at_least_one_row(monkeypatch):
     board = context(seconds=0.0)
     measured = []

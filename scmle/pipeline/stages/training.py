@@ -204,6 +204,7 @@ class Training(interface.Stage):
                     partition.frame, partition.task
                 ),
                 board.get(ingestion.Intake).kind.cost,
+                assured=board.services.spec.assurance.budget,
             )
         # Admission up front used the point estimate of preparation when
         # only its upper bound refused (`Reservation.execute`); now that

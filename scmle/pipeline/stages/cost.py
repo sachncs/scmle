@@ -14,6 +14,7 @@ import scmle.data.validation.target
 from scmle.evaluation import resources
 from scmle.pipeline import engine
 from scmle.pipeline.stages import profiling
+from scmle.runtime import budget
 
 logger = logging.getLogger(__name__)
 
@@ -250,7 +251,9 @@ class Schedule:
         """Measures the final pipeline, timing fewer rows if time is short.
 
         One prediction is timed first; the number of timed rows is reduced
-        (on record) so the measurement ends before the packaging reserve.
+        (on record) so the measurement ends before the reserve parts of the
+        work after it: the report diagnostics, the holistic suite
+        (`budget.HOLISTIC`) and packaging.
 
         Args:
             pipeline: The fitted final pipeline.
@@ -263,7 +266,9 @@ class Schedule:
         started = services.clock.monotonic()
         pipeline.predict(features.head(1))
         single = FIT_MARGIN * (services.clock.monotonic() - started)
-        left = services.governor.left("finish") - self.hold()
+        parts = services.governor.reserve.parts
+        later = parts.get("diagnostics", 0.0) + parts.get(budget.HOLISTIC, 0.0)
+        left = services.governor.left("finish") - self.hold() - later
         rows = resources.LATENCY_ROWS
         if single * rows > left:
             rows = max(int(left / single), 1) if single > 0 else rows
