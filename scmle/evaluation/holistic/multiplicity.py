@@ -14,6 +14,15 @@ measured family member without one is counted with p = 1, which keeps the
 correction valid (an extra hypothesis that is never rejected can only make
 Holm and BH more conservative) and is listed under `Family.missing`.
 
+A family is corrected with one procedure. When its members declare
+different corrections (an evasion family whose cheap probe declares none
+and whose attacks declare Holm, or J8-J10 and I1 sharing a family across
+modules), the strictest declared correction is used, in the order of
+`STRICTNESS`, and every declared correction is recorded in
+`Family.declared`: Holm controls the familywise error under any
+dependence, which implies FDR control, so it is valid for members that
+asked for BH or none; the converse is not.
+
 Guarantees, as stated in `scmle.assurance.ledger.multiplicity` (whose
 sources are cited there): Holm (1979) controls the familywise error rate at
 `alpha` under any dependence; Benjamini and Hochberg (1995) control the
@@ -42,6 +51,17 @@ from scmle.contracts import records
 from scmle.evaluation.holistic import verdict
 
 logger = logging.getLogger(__name__)
+
+# Corrections from the least to the most conservative. Derivation: an
+# uncorrected family controls nothing; BH controls the false discovery
+# rate; Holm controls the familywise error rate, which bounds the false
+# discovery rate too (FDR <= FWER), so a later entry is valid wherever an
+# earlier one was asked for.
+STRICTNESS = (
+    verdict.Correction.NONE,
+    verdict.Correction.BH,
+    verdict.Correction.HOLM,
+)
 
 
 class Procedure(abc.ABC):
@@ -231,6 +251,8 @@ class Family:
         expected: Expected false alarms under the global null before any
             correction, `alpha` times the measured members.
         missing: Measured members without a p-value (counted as p = 1).
+        declared: Every correction the members declared, in `STRICTNESS`
+            order; more than one means the strictest was applied.
         excluded: Members that measured nothing (skipped, unassessable or
             opted out), listed so a family is never narrowed silently;
             they hold no hypothesis to correct.
@@ -243,6 +265,7 @@ class Family:
     entries: tuple[Entry, ...]
     expected: float
     missing: tuple[str, ...] = ()
+    declared: tuple[verdict.Correction, ...] = ()
     excluded: tuple[str, ...] = ()
 
     @property
@@ -268,6 +291,7 @@ class Family:
             "entries": [entry.encode() for entry in self.entries],
             "expected": self.expected,
             "missing": list(self.missing),
+            "declared": [correction.value for correction in self.declared],
             "excluded": list(self.excluded),
             "discoveries": list(self.discoveries),
         }
@@ -292,6 +316,10 @@ class Family:
             entries=tuple(Entry.decode(e) for e in layout.get("entries", ())),
             expected=float(layout["expected"]),
             missing=tuple(str(name) for name in layout.get("missing", ())),
+            declared=tuple(
+                verdict.Verdict.pick(verdict.Correction, value)
+                for value in layout.get("declared", ())
+            ),
             excluded=tuple(str(name) for name in layout.get("excluded", ())),
         )
 
@@ -371,8 +399,7 @@ class Multiplicity:
             name; stand-alone verdicts count only toward `expected`.
 
         Raises:
-            InputError: When `alpha` is outside (0, 1), or one family's
-                members declare different corrections.
+            InputError: When `alpha` is outside (0, 1).
         """
         if not 0.0 < self.alpha < 1.0:
             logger.debug("refused: multiplicity alpha %s", self.alpha)
@@ -415,27 +442,27 @@ class Multiplicity:
                 nothing are listed as excluded, not corrected.
 
         Returns:
-            The corrected family.
-
-        Raises:
-            InputError: When the members declare different corrections.
+            The corrected family, with the strictest declared correction
+            applied and every declared one recorded.
         """
-        corrections = {pair[1].correction for pair in members}
-        if len(corrections) != 1:
-            logger.debug("refused: family %s mixes corrections", family)
-            raise errors.InputError(
-                f"family {family!r} mixes corrections "
-                f"{sorted(c.value for c in corrections)}"
+        stated = {pair[1].correction for pair in members}
+        declared = tuple(c for c in STRICTNESS if c in stated)
+        correction = declared[-1]
+        if len(declared) > 1:
+            logger.info(
+                "multiplicity family %s declares %s; applying %s",
+                family,
+                [c.value for c in declared],
+                correction.value,
             )
-        correction = corrections.pop()
         procedure = Procedure.of(correction)
         excluded = tuple(
             name for name, found in members if not found.status.available
         )
         members = [pair for pair in members if pair[1].status.available]
-        stated = [self.pvalue(pair[1]) for pair in members]
+        pvalues = [self.pvalue(pair[1]) for pair in members]
         adjusted = procedure.adjust(
-            numpy.array([1.0 if p is None else p for p in stated])
+            numpy.array([1.0 if p is None else p for p in pvalues])
         )
         entries = tuple(
             Entry(
@@ -446,7 +473,7 @@ class Multiplicity:
                 survives=None if p is None else bool(value <= self.alpha),
             )
             for (name, found), p, value in zip(
-                members, stated, adjusted, strict=True
+                members, pvalues, adjusted, strict=True
             )
         )
         return Family(
@@ -457,6 +484,7 @@ class Multiplicity:
             entries=entries,
             expected=self.alpha * len(members),
             missing=tuple(e.name for e in entries if e.pvalue is None),
+            declared=declared,
             excluded=excluded,
         )
 

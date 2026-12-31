@@ -135,13 +135,43 @@ class TestMultiplicity(Kit):
         (family,) = multiplicity.Multiplicity().review(recorded).families
         assert family.missing == ("slice0", "slice1")
 
-    def test_mixed_corrections_are_refused(self):
+    def test_mixed_corrections_apply_the_strictest_and_record_all(self):
         recorded = {
             "first": self.make(0.01),
             "second": self.make(0.02, correction=verdict.Correction.BH),
+            "third": self.make(0.03, correction=verdict.Correction.NONE),
         }
-        with pytest.raises(errors.InputError, match="mixes corrections"):
-            multiplicity.Multiplicity().review(recorded)
+        review = multiplicity.Multiplicity().review(recorded)
+        (family,) = review.families
+        assert family.correction is verdict.Correction.HOLM
+        assert family.declared == tuple(multiplicity.STRICTNESS)
+        # Holm on (0.01, 0.02, 0.03): 0.03, 0.04, 0.04.
+        adjusted = [entry.adjusted for entry in family.entries]
+        assert adjusted == pytest.approx([0.03, 0.04, 0.04])
+        back = multiplicity.Review.decode(
+            json.loads(json.dumps(review.encode()))
+        )
+        assert back == review
+
+    def test_bh_and_none_mixed_apply_bh(self):
+        recorded = {
+            "first": self.make(0.01, correction=verdict.Correction.NONE),
+            "second": self.make(0.04, correction=verdict.Correction.BH),
+        }
+        (family,) = multiplicity.Multiplicity().review(recorded).families
+        assert family.correction is verdict.Correction.BH
+        assert family.declared == (
+            verdict.Correction.NONE,
+            verdict.Correction.BH,
+        )
+
+    def test_a_single_correction_is_recorded_alone(self):
+        (family,) = (
+            multiplicity.Multiplicity()
+            .review(self.family([0.01, 0.2]))
+            .families
+        )
+        assert family.declared == (verdict.Correction.HOLM,)
 
     def test_alpha_outside_the_unit_interval_is_refused(self):
         with pytest.raises(errors.InputError, match="alpha"):
