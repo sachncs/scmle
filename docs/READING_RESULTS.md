@@ -20,7 +20,7 @@ Terms are in the [glossary](GLOSSARY.md).
 | You want to know | Open | Look for |
 | --- | --- | --- |
 | The headline | the last line of the run output | `selected ... (cv ...); test: ...` |
-| The story in one page | `report.html` | findings first, then the leaderboard; the long plan list is folded at the bottom |
+| The story in one page | `report.html` | the coverage matrix first (failures first), the axis blocks and the multiplicity summary, then findings and the leaderboard; the long plan list is folded at the bottom |
 | Every number | `evaluation.json` | `metrics`, `selected.score`, `health`, `confidence` |
 | Every model tried | `leaderboard.parquet` or `result.leaderboard()` | `score`, `deviation`, `status`, `fit_health` |
 | Why each choice was made | `diagnostics/decision_log.json` | `selection`, `outcomes` |
@@ -108,14 +108,14 @@ All live in `diagnostics/`. They describe the winner on the exam rows.
 | `metric_uncertainty.json` | the band around the exam score | narrow | very wide: too few exam rows |
 | `permutation_importance.json` | which features matter (the feature importance) | sensible features lead | an id, a date or a "result" column leads |
 | `slice_performance.json` | score for each group, such as sex = male | gaps small | a big gap; ours: male 0.727 vs overall 0.885, worth a look |
-| `robustness.json` | score when data is degraded (missing, noisy, unseen categories) | `fragile_under` empty | a scenario that collapses the score |
-| `adversarial_validation.json` | can a classifier tell practice rows from exam rows? | AUC near 0.5 | AUC far above 0.5: the exam rows differ from practice; ours 0.61 "moderate shift" |
-| `fairness.json` | gaps between groups of sensitive columns | gaps small | large gaps; `available: false` if you named none |
+| `corruption_severity.json` | score when data is degraded (missing, noisy, unseen categories) at severities 1, 3 and 5 | `status` pass | `status` fail: a corruption that drops the score past `fragile` |
+| `drift_domain.json` | can a classifier tell practice rows from exam rows? | AUC near 0.5 | AUC far above 0.5: the exam rows differ from practice |
+| `fairness_parity.json` and the other `fairness_*.json` | AIF360 gaps between groups of sensitive columns, with intervals | `status` pass | `status` fail; `unassessable` if you named none |
 | `error_analysis.json` | the kinds of rows the model gets wrong | no big pattern | a cluster of failures to investigate |
 | `recommendations.json` | advice from the profile | empty | a duplicates or group warning |
 
-The run also writes `model_card.json`, the model card: a short card with the model's intended
-use, scores and limits. Read it before you hand the model to anyone.
+The run also writes `model_card.json`, the model card: the model's intended use, limits, one
+section per evaluation axis and the release gates' rulings ([`MODEL_CARD.md`](MODEL_CARD.md)). Read it before you hand the model to anyone.
 
 Read slices carefully. In our run the model is much worse for men (0.727) than
 for women (0.884). That is a real finding: the overall 0.885 hides a weaker
@@ -166,9 +166,9 @@ with how much it kept in validation.
 | Exam score near 1.0 (or an error near 0) on real, messy data | leakage | check `permutation_importance.json`; find the feature; see below |
 | One feature dominates the importance | leakage, or an id that identifies the row | ask when that column is filled in |
 | Practice far above exam | overfitting, or duplicates in the practice rows | more data, simpler models, set a group column |
-| Exam far above practice | a lucky or unrepresentative exam set | check the band; check `adversarial_validation` |
+| Exam far above practice | a lucky or unrepresentative exam set | check the band; check `drift_domain` |
 | Exam score about equal to the baseline | no signal, or the wrong target | check the target and features; look at the data again |
-| `fragile_under` lists scenarios | the model breaks when inputs are a bit worse | expect real-life data to be messier; fix inputs or retrain on messier data |
+| `corruption_severity` fails | the model breaks when inputs are a bit worse | expect real-life data to be messier; fix inputs or retrain on messier data |
 | A large `slice_performance` gap | the model is weaker for a group | decide if it is acceptable; collect more data for that group |
 | `WARNING ... leakage suspect(s)` at the end of the last line, or entries in the "Findings" section at the top of the report | something needs a look | read the "Findings" section |
 

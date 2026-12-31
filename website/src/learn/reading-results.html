@@ -10,7 +10,7 @@
 <h2 id="which-file-to-open-first">Which file to open first</h2>
 <div class="model-table" role="region" aria-label="Which file to open first (table)" tabindex="0"><table style="min-width:560px"><thead><tr><th scope="col">You want to know</th><th scope="col">Open</th><th scope="col">Look for</th></tr></thead><tbody>
 <tr><th scope="row">The headline</th><td>the last line of the run output</td><td><code>selected ... (cv ...); test: ...</code></td></tr>
-<tr><th scope="row">The story in one page</th><td><code>report.html</code></td><td>findings first, then the leaderboard; the long plan list is folded at the bottom</td></tr>
+<tr><th scope="row">The story in one page</th><td><code>report.html</code></td><td>the coverage matrix first (failures first), the axis blocks and the multiplicity summary, then findings and the leaderboard; the long plan list is folded at the bottom</td></tr>
 <tr><th scope="row">Every number</th><td><code>evaluation.json</code></td><td><code>metrics</code>, <code>selected.score</code>, <code>health</code>, <code>confidence</code></td></tr>
 <tr><th scope="row">Every model tried</th><td><code>leaderboard.parquet</code> or <code>result.leaderboard()</code></td><td><code>score</code>, <code>deviation</code>, <code>status</code>, <code>fit_health</code></td></tr>
 <tr><th scope="row">Why each choice was made</th><td><code>diagnostics/decision_log.json</code></td><td><code>selection</code>, <code>outcomes</code></td></tr>
@@ -61,13 +61,13 @@ dummy baseline   : 0.5</code></pre>
 <tr><th scope="row"><code>metric_uncertainty.json</code></th><td>the band around the exam score</td><td>narrow</td><td>very wide: too few exam rows</td></tr>
 <tr><th scope="row"><code>permutation_importance.json</code></th><td>which features matter (the feature importance)</td><td>sensible features lead</td><td>an id, a date or a "result" column leads</td></tr>
 <tr><th scope="row"><code>slice_performance.json</code></th><td>score for each group, such as sex = male</td><td>gaps small</td><td>a big gap; ours: male 0.727 vs overall 0.885, worth a look</td></tr>
-<tr><th scope="row"><code>robustness.json</code></th><td>score when data is degraded (missing, noisy, unseen categories)</td><td><code>fragile_under</code> empty</td><td>a scenario that collapses the score</td></tr>
-<tr><th scope="row"><code>adversarial_validation.json</code></th><td>can a classifier tell practice rows from exam rows?</td><td>AUC near 0.5</td><td>AUC far above 0.5: the exam rows differ from practice; ours 0.61 "moderate shift"</td></tr>
-<tr><th scope="row"><code>fairness.json</code></th><td>gaps between groups of sensitive columns</td><td>gaps small</td><td>large gaps; <code>available: false</code> if you named none</td></tr>
+<tr><th scope="row"><code>corruption_severity.json</code></th><td>score when data is degraded (missing, noisy, unseen categories) at severities 1, 3 and 5</td><td><code>status</code> pass</td><td><code>status</code> fail: a corruption that drops the score past <code>fragile</code></td></tr>
+<tr><th scope="row"><code>drift_domain.json</code></th><td>can a classifier tell practice rows from exam rows?</td><td>AUC near 0.5</td><td>AUC far above 0.5: the exam rows differ from practice</td></tr>
+<tr><th scope="row"><code>fairness_parity.json</code> and the other <code>fairness_*.json</code></th><td>AIF360 gaps between groups of sensitive columns, with intervals</td><td><code>status</code> pass</td><td><code>status</code> fail; <code>unassessable</code> if you named none</td></tr>
 <tr><th scope="row"><code>error_analysis.json</code></th><td>the kinds of rows the model gets wrong</td><td>no big pattern</td><td>a cluster of failures to investigate</td></tr>
 <tr><th scope="row"><code>recommendations.json</code></th><td>advice from the profile</td><td>empty</td><td>a duplicates or group warning</td></tr>
 </tbody></table></div>
-<p>The run also writes <code>model_card.json</code>, the model card: a short card with the model's intended use, scores and limits. Read it before you hand the model to anyone.</p>
+<p>The run also writes <code>model_card.json</code>, the model card: the model's intended use, limits, one section per evaluation axis and the release gates' rulings (<code>MODEL_CARD.md</code>). Read it before you hand the model to anyone.</p>
 <p>Read slices carefully. In our run the model is much worse for men (0.727) than for women (0.884). That is a real finding: the overall 0.885 hides a weaker group. Whether it matters depends on how you will use the model.</p>
 <h2 id="the-decision-log">The decision log</h2>
 <p><code>diagnostics/decision_log.json</code> has three parts:</p>
@@ -97,9 +97,9 @@ dummy baseline   : 0.5</code></pre>
 <tr><th scope="row">Exam score near 1.0 (or an error near 0) on real, messy data</th><td>leakage</td><td>check <code>permutation_importance.json</code>; find the feature; see below</td></tr>
 <tr><th scope="row">One feature dominates the importance</th><td>leakage, or an id that identifies the row</td><td>ask when that column is filled in</td></tr>
 <tr><th scope="row">Practice far above exam</th><td>overfitting, or duplicates in the practice rows</td><td>more data, simpler models, set a group column</td></tr>
-<tr><th scope="row">Exam far above practice</th><td>a lucky or unrepresentative exam set</td><td>check the band; check <code>adversarial_validation</code></td></tr>
+<tr><th scope="row">Exam far above practice</th><td>a lucky or unrepresentative exam set</td><td>check the band; check <code>drift_domain</code></td></tr>
 <tr><th scope="row">Exam score about equal to the baseline</th><td>no signal, or the wrong target</td><td>check the target and features; look at the data again</td></tr>
-<tr><th scope="row"><code>fragile_under</code> lists scenarios</th><td>the model breaks when inputs are a bit worse</td><td>expect real-life data to be messier; fix inputs or retrain on messier data</td></tr>
+<tr><th scope="row"><code>corruption_severity</code> fails</th><td>the model breaks when inputs are a bit worse</td><td>expect real-life data to be messier; fix inputs or retrain on messier data</td></tr>
 <tr><th scope="row">A large <code>slice_performance</code> gap</th><td>the model is weaker for a group</td><td>decide if it is acceptable; collect more data for that group</td></tr>
 <tr><th scope="row"><code>WARNING ... leakage suspect(s)</code> at the end of the last line, or entries in the "Findings" section at the top of the report</th><td>something needs a look</td><td>read the "Findings" section</td></tr>
 </tbody></table></div>

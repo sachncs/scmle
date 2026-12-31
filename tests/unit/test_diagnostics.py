@@ -187,9 +187,6 @@ def test_suite_selects_by_task_and_isolates_failures():
         "pairwise_interaction",
         "metric_uncertainty",
         "slice_performance",
-        "fairness",
-        "robustness",
-        "adversarial_validation",
     }
     regression = suite.run(make_inputs(tasks.Task.REGRESSION))
     assert set(regression) == {
@@ -200,9 +197,6 @@ def test_suite_selects_by_task_and_isolates_failures():
         "pairwise_interaction",
         "metric_uncertainty",
         "slice_performance",
-        "fairness",
-        "robustness",
-        "adversarial_validation",
     }
 
     class Broken(diagnostics.Diagnostic):

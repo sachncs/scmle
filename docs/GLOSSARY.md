@@ -518,7 +518,7 @@ useful; one that does not is not.
 for fairness.
 **Example.** `--sensitive sex`.
 **Why it matters.** A good overall score can hide a poor one for a group.
-SCMLE reports the gap (see `fairness.json` and `slice_performance.json`).
+SCMLE reports the gap (see `fairness_parity.json` and `slice_performance.json`).
 
 ## Watching a model in use
 
