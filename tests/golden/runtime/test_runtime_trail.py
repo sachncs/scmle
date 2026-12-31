@@ -139,7 +139,7 @@ class TestTrail:
                     ({"kind": "a", "title": "A", "facts": {}, "records": {}},)
                 ),
                 "sign": chain.Chain(SAMPLE, {"analyst": "key"}).sign(
-                    "head", {"a": "1"}
+                    "key", "head", {"a": "1"}
                 ),
             }
         )

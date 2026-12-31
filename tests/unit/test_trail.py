@@ -166,7 +166,7 @@ def test_a_step_removed_and_rechained_is_a_missing_link(folder):
     )
     document["head"] = document["steps"][-1]["hash"]
     document["builder_signature"] = chain.Chain(folder, KEYS).sign(
-        document["head"], document["retained"]
+        KEYS["analyst"], document["head"], document["retained"]
     )
     records.File(path).write(document)
     report = chain.Chain(folder, KEYS).verify()

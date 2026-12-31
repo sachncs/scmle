@@ -138,17 +138,18 @@ class Chain:
             held[records.INPUTS] = records.File(inputs).checksum()
         return held
 
-    def sign(self, head: str, held: Mapping[str, str]) -> str:
+    def sign(self, key: str | bytes, head: str, held: Mapping[str, str]) -> str:
         """Signs the head and the record digests with the analyst key.
 
         Args:
+            key: The analyst key.
             head: Hash of the last step.
             held: Digest of each retained record, by path.
 
         Returns:
             The signature over the head and the digest of the record digests.
         """
-        return signing.Signer(key=self.keys["analyst"]).mac(
+        return signing.Signer(key=key).mac(
             {"head": head, "retained": signing.Signer.digest(dict(held))}
         )
 
@@ -173,7 +174,7 @@ class Chain:
         inputs = {}
         if (self.folder / records.INPUTS).is_file():
             inputs = records.File(self.folder / records.INPUTS).read()
-        analyst = self.keys.get("analyst")
+        key = self.keys.get("analyst")
         document = {
             "format": records.FORMAT,
             "model": inputs.get("model"),
@@ -182,7 +183,7 @@ class Chain:
             "steps": steps,
             "head": head,
             "retained": held,
-            "builder_signature": (self.sign(head, held) if analyst else None),
+            "builder_signature": (self.sign(key, head, held) if key else None),
         }
         records.File(self.folder / records.TRAIL_FILE).write(document)
         logger.info("sealed a trail of %d steps", len(steps))
@@ -247,13 +248,14 @@ class Chain:
             of an analyst key, or is invalid; none when it verifies.
         """
         signature = document.get("builder_signature")
+        key = self.keys.get("analyst")
         if not signature:
             detail = "trail.json is unsigned"
-        elif self.keys.get("analyst") is None:
+        elif key is None:
             detail = "no analyst key to check trail.json"
         else:
             expected = self.sign(
-                str(document.get("head")), document.get("retained", {})
+                key, str(document.get("head")), document.get("retained", {})
             )
             if hmac.compare_digest(str(signature), expected):
                 return []
