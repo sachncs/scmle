@@ -297,7 +297,7 @@ SUPPORTED_DIAGNOSTICS: Mapping[tasks.Task, frozenset[str]] = {
         }
     ),
     tasks.Task.MULTICLASS: COMMON_DIAGNOSTICS
-    | frozenset({"classification_report", "calibration"}),
+    | frozenset({"classification_report", "reliability"}),
     tasks.Task.REGRESSION: COMMON_DIAGNOSTICS
     | frozenset({"residuals", "fairness"}),
 }

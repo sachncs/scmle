@@ -34,7 +34,7 @@ def test_a_multiclass_run_reports_its_reliability(tmp_path):
         directory=tmp_path,
     ).run()
 
-    report = result.diagnostics["calibration"]
+    report = result.diagnostics["reliability"]
 
     assert 0.0 <= report["expected_calibration_error"] <= 1.0
     assert report["curve"] and report["brier_score"] > 0

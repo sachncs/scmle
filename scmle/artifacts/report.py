@@ -5,6 +5,7 @@ import logging
 
 import pandas
 
+from scmle.artifacts import coverage
 from scmle.artifacts import results
 
 logger = logging.getLogger(__name__)
@@ -21,11 +22,11 @@ class Renderer:
             leaderboard: Ranked trials, shown as a table.
 
         Returns:
-            An HTML string with the run summary, findings (the screening
-            warning first), leaderboard, test metrics, top-10 permutation
-            importance, calibration scores when present, reliability checks,
-            links to the per-method explanation pages and the execution plan
-            summary.
+            An HTML string with the run summary, the holistic assessment
+            (`coverage.Coverage`), findings (screening warning first),
+            leaderboard, test metrics, top-10 permutation importance,
+            calibration scores when present, reliability checks, links to
+            the explanation pages and the execution plan summary.
         """
         escape = html.escape
         rows = "".join(
@@ -54,7 +55,10 @@ class Renderer:
             if len(importance)
             else "<p>unavailable</p>"
         )
-        calibration = result.diagnostics.get("calibration", {})
+        # Binary runs write `calibration`, multiclass runs `reliability`.
+        calibration = result.diagnostics.get(
+            "calibration", result.diagnostics.get("reliability", {})
+        )
         calibrated = (
             f"<p>Brier score {calibration['brier_score']:.4f}, expected "
             f"calibration error {calibration['expected_calibration_error']:.4f}"
@@ -78,6 +82,7 @@ class Renderer:
             f"<title>{escape(result.identifier)}</title>"
             f"<h1>{escape(result.identifier)}</h1>"
             f"<p><b>{escape(result.summary())}</b></p>"
+            f"{coverage.Coverage(layout=result.assessment).render()}"
             f"<h2>Findings</h2><ul>{items}</ul>"
             f"<h2>Leaderboard</h2>{leaderboard.to_html(index=False, border=0)}"
             f"<h2>Final test metrics ({escape(result.model)})</h2>"
@@ -94,17 +99,18 @@ class Renderer:
     def reliability(result: results.Run) -> str:
         """Summarizes the reliability checks that have results.
 
-        The checks are fit health, learning curve, development-versus-test
-        shift, robustness, the weakest slice and flagged fairness columns.
+        The checks are fit health, learning curve and the weakest slice of
+        the slice report. Shift, corruption robustness and fairness are
+        holistic probes, shown in their axis blocks (`coverage.Block`).
 
         Args:
             result: The completed run.
 
         Returns:
-            HTML paragraphs, one per check that has results (one per flagged
-            fairness column; a learning curve whose refits raised is a
-            `skipped` record and is reported with its reason), or a single
-            paragraph saying no checks were available.
+            HTML paragraphs, one per check that has results (a learning
+            curve whose refits raised is a `skipped` record and is reported
+            with its reason), or a single paragraph saying no checks were
+            available.
         """
         escape = html.escape
         lines = []
@@ -125,19 +131,6 @@ class Renderer:
                 f"(last step {curve['gains']['last']:+.4f}, whole curve "
                 f"{curve['gains']['total']:+.4f})"
             )
-        shift = result.diagnostics.get("adversarial_validation", {})
-        if shift.get("available"):
-            lines.append(
-                f"Development versus test rows: {escape(shift['verdict'])} "
-                f"(separability AUC {shift['auc']:.2f})"
-            )
-        robust = result.diagnostics.get("robustness", {})
-        if robust.get("scenarios"):
-            fragile = robust["fragile_under"]
-            lines.append(
-                "Robustness: fragile under "
-                + (", ".join(map(escape, fragile)) if fragile else "none")
-            )
         worst = result.diagnostics.get("slice_performance", {}).get("worst")
         if worst:
             top = worst[0]
@@ -146,10 +139,6 @@ class Renderer:
                 f"{escape(top['slice'])} ({top['rows']} rows, "
                 f"{top['gap']:+.3f} versus overall)"
             )
-        fair = result.diagnostics.get("fairness", {})
-        for column in fair.get("flagged", []):
-            flags = "; ".join(fair["columns"][column]["flags"])
-            lines.append(f"Fairness ({escape(column)}): {escape(flags)}")
         return (
             "".join(f"<p>{line}</p>" for line in lines)
             or "<p>no checks were available</p>"

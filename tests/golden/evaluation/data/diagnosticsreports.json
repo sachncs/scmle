@@ -305,48 +305,6 @@
    }
   ]
  },
- "multiclass_classification/calibration": {
-  "brier_score": 0.269059994515,
-  "curve": [
-   {
-    "accuracy": 0.4,
-    "bin": 4,
-    "count": 5,
-    "mean_confidence": 0.490983947427
-   },
-   {
-    "accuracy": 0.481481481481,
-    "bin": 5,
-    "count": 27,
-    "mean_confidence": 0.536420529203
-   },
-   {
-    "accuracy": 0.774193548387,
-    "bin": 6,
-    "count": 31,
-    "mean_confidence": 0.652379604571
-   },
-   {
-    "accuracy": 0.777777777778,
-    "bin": 7,
-    "count": 27,
-    "mean_confidence": 0.751860797057
-   },
-   {
-    "accuracy": 0.941176470588,
-    "bin": 8,
-    "count": 17,
-    "mean_confidence": 0.851709053895
-   },
-   {
-    "accuracy": 1.0,
-    "bin": 9,
-    "count": 43,
-    "mean_confidence": 0.956564736124
-   }
-  ],
-  "expected_calibration_error": 0.0653528479587
- },
  "multiclass_classification/classification_report": {
   "confusion_matrix": [
    [
@@ -542,6 +500,48 @@
    }
   ],
   "task": "multiclass_classification"
+ },
+ "multiclass_classification/reliability": {
+  "brier_score": 0.269059994515,
+  "curve": [
+   {
+    "accuracy": 0.4,
+    "bin": 4,
+    "count": 5,
+    "mean_confidence": 0.490983947427
+   },
+   {
+    "accuracy": 0.481481481481,
+    "bin": 5,
+    "count": 27,
+    "mean_confidence": 0.536420529203
+   },
+   {
+    "accuracy": 0.774193548387,
+    "bin": 6,
+    "count": 31,
+    "mean_confidence": 0.652379604571
+   },
+   {
+    "accuracy": 0.777777777778,
+    "bin": 7,
+    "count": 27,
+    "mean_confidence": 0.751860797057
+   },
+   {
+    "accuracy": 0.941176470588,
+    "bin": 8,
+    "count": 17,
+    "mean_confidence": 0.851709053895
+   },
+   {
+    "accuracy": 1.0,
+    "bin": 9,
+    "count": 43,
+    "mean_confidence": 0.956564736124
+   }
+  ],
+  "expected_calibration_error": 0.0653528479587
  },
  "regression/error_analysis": {
   "limitations": [

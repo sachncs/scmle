@@ -348,11 +348,15 @@ class Calibration(Diagnostic):
 
 
 class Reliability(Diagnostic):
-    """Top-label reliability curve, Brier score and calibration error."""
+    """Top-label reliability curve, Brier score and calibration error.
 
-    name = "calibration"
+    The multiclass report, written to `reliability.json`; the binary one is
+    `Calibration`'s `calibration.json`, so the two never share a file.
+    """
+
+    name = "reliability"
     tasks = frozenset({tasks.Task.MULTICLASS})
-    # Same fit as `Calibration` (the report shares its name and runs).
+    # Same fit as `Calibration` (the two reports run the same prediction).
     rowcost = 3.4e-7
 
     def compute(self, inputs: Input) -> dict[str, Any]:

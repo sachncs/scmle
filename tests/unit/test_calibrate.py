@@ -43,7 +43,8 @@ def test_suite_runs_calibration_with_a_generous_deadline(task, diagnostic):
         members=(diagnostic, Heavy()), total=30.0
     ).run(test_diagnostics.make_inputs(task, rows=4000))
 
-    assert "brier_score" in reports["calibration"], reports["calibration"]
+    found = reports[diagnostic.name]
+    assert "brier_score" in found, found
 
 
 @pytest.mark.parametrize(("task", "diagnostic"), PAIRS)

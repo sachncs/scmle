@@ -18,6 +18,10 @@
    0.0002115,
    1.5752115
   ],
+  "reliability": [
+   7.65e-05,
+   0.7500765
+  ],
   "residuals": [
    0.00014625,
    0.75014625
@@ -36,6 +40,7 @@
   "calibration": 0.7500765,
   "classification_report": 0.75108,
   "error_analysis": 1.5752115,
+  "reliability": 0.7500765,
   "residuals": 0.75014625,
   "threshold_analysis": 0.75
  },
@@ -46,7 +51,7 @@
  ],
  "names": {
   "calibration": [
-   "multiclass_classification"
+   "binary_classification"
   ],
   "classification_report": [
    "binary_classification",
@@ -56,6 +61,9 @@
    "binary_classification",
    "multiclass_classification",
    "regression"
+  ],
+  "reliability": [
+   "multiclass_classification"
   ],
   "residuals": [
    "regression"
