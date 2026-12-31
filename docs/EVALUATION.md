@@ -57,9 +57,9 @@ Every test reads exactly one status. None is ever left out.
 | Status | Meaning |
 | --- | --- |
 | `fail` | The interval lies wholly on the failing side of the threshold. |
-| `truncated` | The deadline cut the work short. The partial statistic is reported, measured on fewer units. |
-| `skipped` | The test did not start. The reason says why: `budget:` (the allowance was spent before it started), `opt-in:` (its group was not declared under `assurance.extended`), or that it is a package test run in CI, not per project. |
-| `unassessable` | The data cannot decide it. The reason names why: a task the method does not cover, a group too small for the power rule, too few scorable resamples for an interval, an interval that straddles the bar of a three-way rule, a missing dependency, `sensitive not declared`, or `error: <type>` when the test raised. |
+| `truncated` | The deadline cut the work short. The partial statistic is reported, measured on fewer units. A gate reads it only with an interval: a partial point estimate without one is read as nothing measured. |
+| `skipped` | The test reached no reading. The reason says why: `budget:` (the allowance was spent before it started), `opt-in:` (its group was not declared under `assurance.extended`), that it is a package test run in CI, not per project, or `error: <type>` when the test raised. A required test that raised blocks release through the coverage gate. |
+| `unassessable` | The data cannot decide it. The reason names why: a task the method does not cover, a group too small for the power rule, too few scorable resamples for an interval, an interval that straddles the bar of a three-way rule, a missing dependency, or `sensitive not declared`. |
 | `optout` | Declared out of scope, with the reason (`declared: <reason>`). |
 | `pass` | The interval does not lie wholly on the failing side. Under a three-way rule (the fairness gaps, A1) it must lie wholly on the passing side, and every power rule must be met. |
 
@@ -125,9 +125,23 @@ fail on a certified suspect of their screen mechanisms and read
 `unassessable` on an uncertified suspect, an untested column or a missed
 planted leak. K2 fails when the label-noise check flags the labels and
 reads `skipped` when that check was skipped for its budget. K1 reads
-`unassessable`: the pipeline runs no `data.store.quality.Gate`, so there
-is no stored schema and constraint result, and the leakage gate stays
-unassessable (not blocking) until one runs.
+`unassessable`: the pipeline runs no `data.store.quality.Gate` and a
+project declares no column constraints, so there is no stored schema and
+constraint result. The profile's quality notes, the run's refusals of
+unusable data and the admission checks are not those rules, so K1 does
+not read them.
+
+K2 cannot tell a mislabelled row from an outcome that is random given the
+features: it flags labels the features contradict. The golden project's
+labels are drawn as `1[a + e > 0]` with `e` as large as `a`, the
+construction the planted tests call label noise: 52 of its 200 labels
+(0.26) disagree with the rule `1[a > 0]`. K2 flags 31 of its 160
+development rows (0.194, interval [0.136, 0.264]) and fails, and the
+coverage gate blocks its release. That fail is correct, not a false
+alarm, and is left as it is. Confident learning reads this kind of noise
+low: over 20 seeded draws of 160 such rows the flagged share averaged
+0.18 against the 0.25 drawn. The 0.05 bar does not decide the fail
+either: 31 of 160 against 0.05 has a one-sided binomial p of 9e-11.
 
 ## The coverage matrix (N1)
 
@@ -144,9 +158,14 @@ come back truncated or skipped by design and are not required.
 
 The matrix refuses a claim of release readiness while any required cell
 is neither a pass nor opted out. It also answers, per axis, whether a
-claim about that axis is supported: an axis whose cells are all passes or
-opt-outs supports one; an unassessable fairness cell refuses the fairness
-claim even where it does not block release.
+claim about that axis is supported. The claim rests on the axis's
+required cells and its measured ones (`pass`, `fail`, `truncated`); an
+opt-in test not declared, a package test run in CI and a test whose
+method does not cover the task leave it alone. It is supported when it
+rests on at least one cell and each such cell passed. An opt-out exempts a
+cell from blocking release, not from the claim: a waived failure or a
+required cell declared out refuses it, and an unassessable fairness cell
+refuses the fairness claim even where it does not block release.
 
 Cells are listed failures first, in the order `fail`, `truncated`,
 `skipped`, `unassessable`, `optout`, `pass` (`holistic.verdict.ORDER`), in
@@ -194,16 +213,24 @@ published.
 | `coverage` | N1 | A required cell is `fail`, or `skipped` without an opt-out. A truncated cell is reported, not blocked. | none (exact) |
 | `performance` | A1 | The held-out metric's interval lies wholly on the wrong side of `floor` (upper bound below it for a maximised metric, lower bound above it for a loss). | `floor` |
 | `baseline` | A2 | The lower bound of the improvement over the simple baseline does not exceed `margin`. | `margin` |
-| `leakage` | K1, K5, K6, K7 | The existing leakage and data-quality refusals, read as decided inside each test. | none |
+| `leakage` | K5, K6, K7 | The existing leakage refusals, read as decided inside each test. Section 3.2 also names K1; it is left out (below). | none |
 | `calibration` | J1 | The consistency p-value is below `alpha` and the ECE interval's lower bound exceeds `ece`. Only when probabilities are served. | `ece`, `alpha` |
 | `intervals` | J9, J10 | Marginal coverage's interval lies below `cover`, or a declared group's coverage lies below 1 - `alpha` - `slack`. | `cover`, `alpha`, `slack` |
 | `corruption` | I6 | The worst declared corruption at severity 1 drops the metric by more than `fragile`, or any cell is mis-predicted silently (non-finite output without a refusal). | `fragile` |
 | `fairness` | C1, C2, C3, C4, C10, C19 | The lower bound of \|SPD\| (C1) or of the equalized odds difference (C4) exceeds `parity`; that of the equal opportunity difference (C3) exceeds `opportunity`; the disparate impact interval lies below `impact` or above 1 / `impact` (C2); differential fairness exceeds log(1 / `impact`) (C10); or the power rule (C19) fails. | `fairness.parity`, `fairness.opportunity`, `fairness.impact` |
-| `privacy` | G1, G6 | The loss attack's AUC lower bound exceeds `leak` (G1), or the quantile attack's TPR lower bound at 1% FPR exceeds 10 times the achieved FPR (G6). | `leak` |
+| `privacy` | G1, G6 | The loss attack's AUC lower bound exceeds `leak` (G1), or the TPR lower bound at 1% FPR of either attack exceeds 10 times the achieved FPR (G1, G6). | `leak` |
 | `identifiers` | G20 | The worst unit's personal-data hit rate has a lower bound above `pii`. | `pii` |
 | `differential` | G13, G14 | An audited epsilon lower bound exceeds the claimed epsilon. Only when DP is advertised. | `beta` |
 | `explanations` | H1, H7 | The largest additivity residual exceeds 1e-6 (H1), or the randomization check fails (H7). Only when explanations are published. | none |
 | `card` | N2 | Any number the card states differs from its verdict, or a required card section is missing. Strict. | none (exact) |
+
+Deviation from section 3.2: the research lists K1 and K5-K7 for the
+leakage gate. K1 is left out because nothing the pipeline runs can decide
+it (above), so it reads `unassessable` on every run, and kept in the gate
+it would hold the gate `unassessable` whatever K5-K7 decide. K1 is still
+a cell of the matrix and a statement of the card. It can rejoin the gate
+when the pipeline runs a quality gate on declared column constraints and
+passes its report to the assessment.
 
 ### Gate variables
 
@@ -214,7 +241,7 @@ Set under `assurance.gates` (and the three fairness bars under
 | --- | --- | --- |
 | `floor` | none | Declared by you; with none the performance gate is exempt. The interval level is 1 - `alpha`. |
 | `margin` | 0.0 | Any improvement the interval shows counts. |
-| `alpha` | 0.05 | The per-test size of the test catalogue; every interval is at level 0.95. It also sets J1's p-value bar, the J10 gate's group floor 1 - `alpha` - `slack`, and the size of the multiplicity review. The coverage tests request fixed 95 percent regions, so it does not change what J9 and J10 measure. |
+| `alpha` | 0.05 | The per-test size of the test catalogue; every interval is at level 0.95. It also sets J1's p-value bar, the J10 gate's group floor 1 - `alpha` - `slack`, and the size of the multiplicity review. J10 builds its group regions at nominal coverage 1 - `alpha` and fails below the same floor, so the test and the gate agree; J9 requests fixed 95 percent regions held to `cover`. |
 | `ece` | 0.02 | The practical floor above the ECE estimator's bias at 1000 or more rows. |
 | `cover` | 0.93 | The conformal coverage floor of claim C3, reused. |
 | `slack` | 0.05 | A declared group may fall 5 points below nominal coverage. |
@@ -243,16 +270,20 @@ unless a project declares another value.
 Each test a gate judges reads the same value as the gate. The holistic
 lineup builds every probe from the `assurance.gates` section
 (`diagnostics.Diagnostic.variables`): A1 reads `floor`, A2 `margin`, J1
-`ece` and `alpha`, J9 `cover`, J10 `slack`, I6 `fragile`, G1 and G6
+`ece` and `alpha`, J9 `cover`, J10 `alpha` and `slack`, I6 `fragile`, G1 and G6
 `leak`, G20 `pii`, and G13 and G14 `beta`. The fairness tests read the
 `fairness` section, and the summary passes the same three fairness bars to
 the gates as the release does. A declared value is therefore the bar the
 verdict, the card and the gate all state.
 
 The release facts come from the run, not the configuration:
-probabilities are `served` for classification tasks, explanations are
-`published` when the run wrote explanation evidence, and no epsilon is
-`claimed`, since no SCMLE learner trains with differential privacy.
+probabilities are `served` when a classification model has
+`predict_proba`, explanations are `published` with every release (the
+packaging stage writes `explanations/` on each run), and no epsilon is
+`claimed`, since no SCMLE learner trains with differential privacy. The
+summary stage sets them once and records them with the assessment; the
+release reads them back from it, so the card's assessment and the release
+verdict rule on the same facts.
 
 ### Opting out of a gate
 
@@ -288,8 +319,8 @@ seconds (`--extended GROUP=SECONDS`). A test of an undeclared group reads
 
 - C23 needs a causal graph (`fairness.graph`); without one it reads
   unassessable with that reason.
-- K1 has no stored result to read (above); A6, H2, H3 and H29 have no
-  registered test.
+- K1 has no stored result to read and is outside the leakage gate
+  (above); A6, H2, H3 and H29 have no registered test.
 - I4 and M5 are benchmark timings: they read `skipped`, deferred to the
   baseline-last phase, and never pass in a project.
 - K3's power on its planted design (test labels pulled toward a memorising

@@ -2215,6 +2215,17 @@ marked `Breaking:` and listed first in their group.
 
 ### Changed
 
+- The holistic `leakage` release gate reads K5, K6 and K7 only. K1
+  (`quality_schema`) reads `unassessable` on every run, because the
+  pipeline runs no `data.store.quality.Gate` and a project declares no
+  column constraints, so with K1 the gate was `unassessable` whatever
+  K5-K7 decided. This deviates from section 3.2 of the research, which
+  lists K1 for the gate; `docs/EVALUATION.md` states it. K2's fail on
+  the golden project was investigated and kept: that project's labels are
+  drawn with the noise the planted tests call label noise (52 of 200, or
+  0.26, off the noiseless rule), and K2 flags 0.194 [0.136, 0.264] of the
+  development rows.
+
 - `scmle.models.survival.estimators.kaplan_meier` is vectorised (one sort
   and a cumulative product instead of a pass over the rows per event time);
   its values are unchanged.

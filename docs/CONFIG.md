@@ -123,7 +123,7 @@ describes each.
 | --- | --- | --- | --- | --- |
 | `floor` | null | finite | performance (A1) | Declared by you; with none the gate is exempt. |
 | `margin` | 0.0 | finite | baseline (A2) | Any improvement the interval shows counts. |
-| `alpha` | 0.05 | (0, 1) | calibration (J1), intervals (J9, J10) | The per-test size; intervals are at level 1 - `alpha`. Also sets the size of the multiplicity review. |
+| `alpha` | 0.05 | (0, 1) | calibration (J1), intervals (J9, J10) | The per-test size; J1's p-value bar, and J10's nominal group coverage 1 - `alpha` (floor 1 - `alpha` - `slack`, test and gate alike). Other intervals are at the fixed level 0.95. Also sets the size of the multiplicity review. |
 | `ece` | 0.02 | [0, 1) | calibration (J1) | The practical floor above the ECE estimator's bias at 1000 or more rows. |
 | `cover` | 0.93 | (0, 1] | intervals (J9) | The conformal coverage floor of claim C3. |
 | `slack` | 0.05 | [0, 1) | intervals (J10) | A declared group may fall this far below nominal coverage. |

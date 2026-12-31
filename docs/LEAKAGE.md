@@ -486,6 +486,8 @@ no suspicion of the kind passes.
 
 Beside them, `quality_labels` (K2) reads the label-noise check of the same
 profile, and `quality_schema` (K1) reads `unassessable`: the pipeline runs
-no schema and constraint gate, so there is nothing stored to read. K7 does
+no schema and constraint gate, so there is nothing stored to read, and
+the leakage release gate reads K5-K7 without it
+([`EVALUATION.md`](EVALUATION.md#the-default-release-gates)). K7 does
 not claim that the pipeline fits its own steps inside the folds; no stored
 check records that.
