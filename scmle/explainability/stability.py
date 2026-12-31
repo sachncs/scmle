@@ -14,6 +14,8 @@ put when nothing that matters changes. The probes here test both sides
   keep each row's top feature.
 - `Rashomon` (H27): equally good refits must agree on the top features,
   or the features they swap are reported as interchangeable.
+- `Sensitivity` (H6): the attributions must beat random explainers on
+  infidelity and stay put inside a small ball (max-sensitivity).
 """
 
 import dataclasses
@@ -573,3 +575,198 @@ class Rashomon(surrogate.Examiner):
                 found = stats.kendalltau(matrix[first], matrix[second])
                 taus.append(float(numpy.nan_to_num(found.statistic)))
         return float(numpy.mean(overlaps)), float(numpy.mean(taus))
+
+
+class Sensitivity(surrogate.Examiner):
+    """H6: infidelity and max-sensitivity of the attributions, jointly.
+
+    Infidelity (Yeh et al. [143]) with subset-removal perturbations: for
+    each explained row, `draws` random subsets of the numeric columns are
+    occluded (replaced by each background row, averaged, as the occlusion
+    attribution does), and the attribution summed over each subset is
+    compared with the score change, after the least-squares scale and
+    offset that best fit them (the normalised infidelity; the offset keeps
+    an explainer from scoring by the subset size alone, since removal
+    subsets are never centred). The explainer's mean
+    infidelity is ranked among `nulls` random explainers of the same
+    norm; it fails unless it beats all but a `quantile` share of them.
+    Max-sensitivity: the largest relative change of a row's attribution
+    over `draws` perturbations uniform in an L-infinity ball of `radius`
+    standard deviations; its bootstrap mean is held to `bound`. Both must
+    pass (ml_testing.md section 2.8, H6).
+
+    Attributes:
+        draws: Subsets, and ball perturbations, per row, 20 and 5.
+        nulls: Random explainers, 99, so the rank p-value moves in steps
+            of 0.01.
+        quantile: Ceiling on the explainer's rank p-value, 0.05 (section
+            0, `alpha`): it must beat 95% of random explainers.
+        radius: Ball radius in standard deviations, 0.1, the evasion
+            budget `epsilon` of section 2.4.
+        bound: Ceiling on the mean relative max-sensitivity, 1.0.
+            Derivation: an attribution that moves by its own norm under a
+            perturbation inside measurement noise can reverse its ranking,
+            so it explains nothing about the row.
+        count: Rows explained, 20.
+        inclusion: Chance a column is in a removed subset, 0.5, so every
+            subset size is drawn (Yeh et al.'s random subsets).
+    """
+
+    name = "sensitivity"
+    ids = ("H6",)
+    cost = verdict.Cost.OPTIN
+    citations = ("[143]",)
+    count = 20
+    draws: ClassVar[tuple[int, int]] = (20, 5)
+    nulls: ClassVar[int] = 99
+    quantile: ClassVar[float] = 0.05
+    radius: ClassVar[float] = 0.1
+    bound: ClassVar[float] = 1.0
+    inclusion: ClassVar[float] = 0.5
+
+    def assess(self, inputs: diagnostics.Input) -> verdict.Verdict:
+        """Measures infidelity against random explainers, then sensitivity.
+
+        Args:
+            inputs: The fitted candidate and evaluation data.
+
+        Returns:
+            Fail on either measure; unassessable without numeric columns.
+        """
+        columns = self.columns(inputs)
+        if not columns:
+            return self.refuse("no numeric column to perturb")
+        narrowed = self.narrow(inputs, self.positions(inputs, self.count))
+        rows = narrowed.features
+        background = self.background(inputs)
+        table = self.attribute(inputs, rows, background)
+        rng = numpy.random.default_rng(inputs.seed)
+        shape = (len(rows), self.draws[0], len(columns))
+        masks = rng.random(shape) < self.inclusion
+        change = self.removal(inputs, rows, background, masks, columns)
+        own = float(numpy.mean(self.infidelity(table, masks, change)))
+        norms = numpy.linalg.norm(table, axis=1, keepdims=True)
+        nulls = []
+        for draw in range(self.nulls):  # noqa: B007 -- one null per draw
+            noise = rng.normal(size=table.shape)
+            noise *= norms / numpy.linalg.norm(noise, axis=1, keepdims=True)
+            nulls.append(
+                float(numpy.mean(self.infidelity(noise, masks, change)))
+            )
+        rank = (1 + sum(value <= own for value in nulls)) / (self.nulls + 1)
+        moved = self.sensitivity(inputs, rows, background, table, rng)
+        detail = {"infidelity": own, "rank": rank, "rows": len(rows)}
+        if rank > self.quantile:
+            exact = probe.Interval(estimate=rank, low=rank, high=rank)
+            ceiling = verdict.Ceiling(name="quantile", value=self.quantile)
+            return self.decide(exact, ceiling, detail)
+        interval = probe.Interval.resample(
+            narrowed, lambda positions: self.average(moved, positions)
+        )
+        ceiling = verdict.Ceiling(name="sensitivity", value=self.bound)
+        return self.decide(interval, ceiling, detail)
+
+    def removal(
+        self,
+        inputs: diagnostics.Input,
+        rows: pandas.DataFrame,
+        background: pandas.DataFrame,
+        masks: numpy.ndarray,
+        columns: list[str],
+    ) -> numpy.ndarray:
+        """The score change when each subset is occluded.
+
+        Args:
+            inputs: The diagnostic input holding the estimator.
+            rows: The explained rows.
+            background: The occluding rows.
+            masks: rows x draws x columns, True where a column is occluded.
+            columns: The numeric columns.
+
+        Returns:
+            rows x draws: the score minus the mean occluded score.
+        """
+        base = self.score(inputs, rows)
+        width, draws = len(background), masks.shape[1]
+        copies = rows.loc[rows.index.repeat(draws * width)].reset_index(
+            drop=True
+        )
+        copies = copies.astype(dict.fromkeys(columns, float))
+        fill = numpy.tile(
+            background[columns].to_numpy(float), (len(rows) * draws, 1)
+        )
+        chosen = numpy.repeat(masks.reshape(-1, len(columns)), width, axis=0)
+        values = copies[columns].to_numpy(float)
+        copies[columns] = numpy.where(chosen, fill, values)
+        occluded = self.score(inputs, copies).reshape(len(rows), draws, width)
+        return base[:, None] - occluded.mean(axis=2)
+
+    @staticmethod
+    def infidelity(
+        table: numpy.ndarray, masks: numpy.ndarray, change: numpy.ndarray
+    ) -> numpy.ndarray:
+        """The normalised infidelity of each row.
+
+        Args:
+            table: rows x columns attributions.
+            masks: rows x draws x columns occluded subsets.
+            change: rows x draws score changes.
+
+        Returns:
+            Per row, the mean squared gap between the subset sums under
+            the least-squares scale and offset and the changes, over the
+            changes' variance: one minus their squared correlation (0 for
+            a perfect explainer, 1 for one unrelated to the changes).
+        """
+        sums = (masks * table[:, None, :]).sum(axis=2)
+        sums = sums - sums.mean(axis=1, keepdims=True)
+        change = change - change.mean(axis=1, keepdims=True)
+        cross = (sums * change).mean(axis=1)
+        power = (sums**2).mean(axis=1)
+        energy = (change**2).mean(axis=1)
+        explained = numpy.divide(
+            cross**2, power, out=numpy.zeros_like(cross), where=power > 0
+        )
+        return numpy.divide(
+            energy - explained,
+            energy,
+            out=numpy.zeros_like(energy),
+            where=energy > 0,
+        )
+
+    def sensitivity(
+        self,
+        inputs: diagnostics.Input,
+        rows: pandas.DataFrame,
+        background: pandas.DataFrame,
+        table: numpy.ndarray,
+        rng: numpy.random.Generator,
+    ) -> numpy.ndarray:
+        """Each row's largest relative attribution change inside the ball.
+
+        Args:
+            inputs: The diagnostic input holding the estimator.
+            rows: The explained rows.
+            background: The occluding rows.
+            table: Their attributions.
+            rng: The seeded generator.
+
+        Returns:
+            One value per row, NaN where the attribution is all zero.
+        """
+        columns = self.columns(inputs)
+        draws = self.draws[1]
+        spread = background[columns].astype(float).std().to_numpy()
+        copies = rows.loc[rows.index.repeat(draws)].reset_index(drop=True)
+        copies = copies.astype(dict.fromkeys(columns, float))
+        steps = rng.uniform(-1.0, 1.0, (len(copies), len(columns)))
+        copies[columns] = copies[columns].to_numpy(float) + (
+            steps * spread * self.radius
+        )
+        moved = self.attribute(inputs, copies, background)
+        moved = moved.reshape(len(rows), draws, len(columns))
+        gaps = numpy.linalg.norm(moved - table[:, None, :], axis=2).max(axis=1)
+        norms = numpy.linalg.norm(table, axis=1)
+        return numpy.divide(
+            gaps, norms, out=numpy.full_like(gaps, numpy.nan), where=norms > 0
+        )

@@ -11,7 +11,7 @@ rules on fresh evaluation rows.
 existing `counterfactual.Recourse` search: re-scored by the serialised
 model with immutable columns untouched, and re-scored by refits on
 bootstrap resamples of the development rows (plan/research/ml_testing.md
-section 2.8).
+section 2.8). `recourse.Manipulable` (H25) reuses the same search.
 """
 
 from collections.abc import Callable
@@ -402,6 +402,40 @@ class Searching(surrogate.Examiner):
             return "the model rejects no evaluation row"
         return ""
 
+    def rejected(self, inputs: diagnostics.Input) -> numpy.ndarray:
+        """A seeded sample of the evaluation rows the model rejects.
+
+        Args:
+            inputs: The fitted candidate and evaluation data.
+
+        Returns:
+            At most `count` positions, sorted.
+        """
+        predicted = numpy.asarray(inputs.estimator.predict(inputs.features))
+        rejected = numpy.flatnonzero(predicted != inputs.positive)
+        rng = numpy.random.default_rng(inputs.seed)
+        return numpy.sort(
+            rng.choice(rejected, min(self.count, len(rejected)), replace=False)
+        )
+
+    def engine(self, inputs: diagnostics.Input) -> counterfactual.Recourse:
+        """The greedy recourse search over the actionable columns.
+
+        Args:
+            inputs: The fitted candidate and development data.
+
+        Returns:
+            The search, its candidate values drawn from the development
+            rows.
+        """
+        return counterfactual.Recourse(
+            functools.partial(self.progress, inputs),
+            functools.partial(self.reached, inputs),
+            inputs.estimator.predict,
+            inputs.reference,
+            self.actionable(inputs),
+        )
+
     def gather(self, inputs: diagnostics.Input) -> "Harvest":
         """Searches a counterfactual for each sampled rejected row.
 
@@ -415,20 +449,8 @@ class Searching(surrogate.Examiner):
         blocked = self.blocker(inputs)
         if blocked:
             return Harvest(stop=self.refuse(blocked))
-        predicted = numpy.asarray(inputs.estimator.predict(inputs.features))
-        rejected = numpy.flatnonzero(predicted != inputs.positive)
-        actionable = self.actionable(inputs)
-        rng = numpy.random.default_rng(inputs.seed)
-        chosen = numpy.sort(
-            rng.choice(rejected, min(self.count, len(rejected)), replace=False)
-        )
-        search = counterfactual.Recourse(
-            functools.partial(self.progress, inputs),
-            functools.partial(self.reached, inputs),
-            inputs.estimator.predict,
-            inputs.reference,
-            actionable,
-        )
+        chosen = self.rejected(inputs)
+        search = self.engine(inputs)
         found, positions = [], []
         for done, position in enumerate(chosen):
             cut = self.cutoff(inputs, done=done, planned=len(chosen))

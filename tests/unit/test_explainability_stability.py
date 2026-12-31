@@ -1,4 +1,4 @@
-"""Tests for the explanation-stability probes (H8, H9, H10, H11, H27)."""
+"""Tests for the explanation-stability probes (H6, H8, H9, H10, H11, H27)."""
 
 import dataclasses
 import itertools
@@ -291,6 +291,84 @@ class TestRashomon:
         assert (found.detail["done"], found.detail["planned"]) == (2, 6)
 
 
+class Constant(stability.Sensitivity):
+    """H6's planted defect: the same attribution for every row.
+
+    It credits only the columns the label does not read (`noise`,
+    `group`), whatever the row or the model.
+    """
+
+    def attribute(
+        self,
+        inputs: diagnostics.Input,
+        rows: pandas.DataFrame,
+        background: pandas.DataFrame,
+    ) -> numpy.ndarray:
+        """One fixed attribution, whatever the row or the model.
+
+        Args:
+            inputs: The diagnostic input (only its columns are read).
+            rows: Rows explained.
+            background: Typical rows (unused).
+
+        Returns:
+            One per column other than `signal`, for every row.
+        """
+        del background
+        columns = self.columns(inputs)
+        fixed = numpy.array([float(c != "signal") for c in columns])
+        return numpy.tile(fixed, (len(rows), 1))
+
+
+class Jittery(stability.Sensitivity):
+    """A faithful explainer plus noise as large as itself on every call."""
+
+    def attribute(
+        self,
+        inputs: diagnostics.Input,
+        rows: pandas.DataFrame,
+        background: pandas.DataFrame,
+    ) -> numpy.ndarray:
+        """The occlusion attribution with fresh noise of its own scale.
+
+        Args:
+            inputs: The diagnostic input.
+            rows: Rows explained.
+            background: Typical rows.
+
+        Returns:
+            The noisy attributions.
+        """
+        table = super().attribute(inputs, rows, background)
+        rng = numpy.random.default_rng(len(rows))
+        scale = numpy.abs(table).mean()
+        return table + rng.normal(0, 3 * scale, table.shape)
+
+
+class TestSensitivity:
+    def test_occlusion_of_a_logistic_model_passes(self):
+        found = stability.Sensitivity().compute(
+            planted.Planted.binary(0).inputs()
+        )
+        assert found["status"] == "pass"
+        assert found["detail"]["rank"] <= stability.Sensitivity.quantile
+
+    def test_a_constant_explainer_fails_on_infidelity(self):
+        found = Constant().compute(planted.Planted.binary(0).inputs())
+        assert found["status"] == "fail"
+        assert found["threshold"]["name"] == "quantile"
+
+    def test_an_unstable_explainer_fails(self):
+        found = Jittery().compute(planted.Planted.binary(0).inputs())
+        assert found["status"] == "fail"
+
+    def test_regression_runs(self):
+        found = stability.Sensitivity().compute(
+            planted.Planted.regression(0).inputs()
+        )
+        assert found["status"] == "pass"
+
+
 class TestRegistry:
     """Every stability probe is registered under its catalogue id."""
 
@@ -301,6 +379,7 @@ class TestRegistry:
             ("H10", stability.Neighbours),
             ("H11", stability.Convergence),
             ("H27", stability.Rashomon),
+            ("H6", stability.Sensitivity),
         ):
             assert member in probe.Probe.registry[name]
             assert member.axis is verdict.Axis.EXPLAINABILITY

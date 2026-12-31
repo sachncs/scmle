@@ -15,6 +15,9 @@ do not (plan/research/ml_testing.md section 2.8):
 - `Background` (H13): the sensitive column's attribution with the
   background actually used against random backgrounds of the same size;
   a chosen background can shrink it.
+- `Manipulation` (H14): the gradient explanation at a row against the
+  one at an output-preserving nudge inside a small ball; an explanation
+  such a nudge rewrites can be manipulated.
 """
 
 import functools
@@ -548,3 +551,164 @@ class Background(surrogate.Examiner):
         score = functools.partial(self.score, inputs)
         table = ale.Coalitions(score, background, columns).values(rows)
         return float(numpy.abs(table[:, 0]).mean())
+
+
+class Manipulation(surrogate.Examiner):
+    """H14: can an output-preserving nudge rewrite the gradient explanation?
+
+    Each sampled row's gradient explanation is the central finite
+    difference of the model's score along every numeric column, in
+    standard-deviation units (torch and captum never enter the framework
+    process, so no autograd is used). A seeded search tries `queries`
+    perturbations uniform in an L-infinity ball of `radius` standard
+    deviations, keeps those that move the score by less than `output`,
+    and succeeds when one leaves fewer than half of the row's top-`top`
+    features in the new top set (Dombrowski et al. [151], Ghorbani et al.
+    [152]). The statistic is the success rate with its Clopper-Pearson
+    interval. A model whose score is flat almost everywhere (a tree
+    ensemble) has no gradient explanation and is unassessable.
+
+    Attributes:
+        radius: Ball radius in standard deviations, 0.1, the evasion
+            budget `epsilon` of section 2.4.
+        output: Largest score change that keeps the prediction, 0.01.
+            Derivation: half the calibration bar `ece` (0.02, section
+            3.2), a change no calibration check could see.
+        queries: Perturbations tried per row, 30.
+        top: Features in the compared top set, at most 3 and at most
+            half the numeric columns, so the top set is a strict minority
+            that can change.
+        success: Ceiling on the success rate's lower bound, 0.5, the
+            evasion rule of section 2.4: an attack inside measurement
+            noise that rewrites more than half the explanations leaves
+            none to rely on.
+        step: Finite-difference step, 0.01 standard deviations, a tenth
+            of `radius` so the gradient is read inside the ball.
+        flat: Most rows with an all-zero gradient, half of them.
+    """
+
+    name = "manipulation"
+    ids = ("H14",)
+    cost = verdict.Cost.OPTIN
+    citations = ("[151]", "[152]")
+    count = 20
+    radius: ClassVar[float] = 0.1
+    output: ClassVar[float] = 0.01
+    queries: ClassVar[int] = 30
+    top: ClassVar[int] = 3
+    success: ClassVar[float] = 0.5
+    step: ClassVar[float] = 0.01
+    flat: ClassVar[float] = 0.5
+
+    def assess(self, inputs: diagnostics.Input) -> verdict.Verdict:
+        """Searches each row's ball for a rewritten top set.
+
+        Args:
+            inputs: The fitted candidate and evaluation data.
+
+        Returns:
+            The verdict on the success rate; unassessable with fewer than
+            two numeric columns or a flat score.
+        """
+        columns = self.columns(inputs)
+        if len(columns) < surrogate.PAIR:
+            return self.refuse("fewer than two numeric columns to rank")
+        rows = self.narrow(inputs, self.positions(inputs, self.count)).features
+        rows = rows.astype(dict.fromkeys(columns, float)).dropna(subset=columns)
+        spread = self.background(inputs)[columns].astype(float).std()
+        spread = spread.replace(0.0, 1.0).fillna(1.0).to_numpy()
+        top = min(self.top, len(columns) // 2)
+        saliency = self.gradient(inputs, rows, columns, spread)
+        flat = float((numpy.abs(saliency).sum(axis=1) == 0).mean())
+        if not len(rows) or flat > self.flat:
+            return self.refuse(
+                "the score is flat around most rows (a piecewise-constant "
+                "model): gradient explanations are undefined",
+                {"flat": flat},
+            )
+        rng = numpy.random.default_rng(inputs.seed)
+        hits = []
+        for place in range(len(rows)):
+            cut = self.cutoff(inputs, done=place, planned=len(rows))
+            if cut is not None:
+                return cut
+            row = rows.iloc[[place]].reset_index(drop=True)
+            hits.append(
+                self.attack(inputs, row, saliency[place], spread, top, rng)
+            )
+        interval = probe.Interval.exact(int(sum(hits)), len(hits))
+        detail = {"rows": len(hits), "top": top, "flat": flat}
+        ceiling = verdict.Ceiling(name="success", value=self.success)
+        return self.decide(interval, ceiling, detail)
+
+    def gradient(
+        self,
+        inputs: diagnostics.Input,
+        rows: pandas.DataFrame,
+        columns: list[str],
+        spread: numpy.ndarray,
+    ) -> numpy.ndarray:
+        """Central-difference gradients in standard-deviation units.
+
+        Args:
+            inputs: The diagnostic input holding the estimator.
+            rows: Rows (numeric columns as floats).
+            columns: The numeric columns.
+            spread: Their standard deviations.
+
+        Returns:
+            rows x columns: the score's change per standard deviation.
+        """
+        width = len(columns)
+        copies = rows.loc[rows.index.repeat(2 * width)].reset_index(drop=True)
+        offsets = numpy.vstack([numpy.eye(width), -numpy.eye(width)])
+        moves = numpy.tile(offsets, (len(rows), 1)) * spread * self.step
+        copies[columns] = copies[columns].to_numpy(float) + moves
+        scores = self.score(inputs, copies).reshape(len(rows), 2, width)
+        return (scores[:, 0] - scores[:, 1]) / (2.0 * self.step)
+
+    def attack(
+        self,
+        inputs: diagnostics.Input,
+        row: pandas.DataFrame,
+        saliency: numpy.ndarray,
+        spread: numpy.ndarray,
+        top: int,
+        rng: numpy.random.Generator,
+    ) -> bool:
+        """Whether some nudge in the ball rewrites the row's top set.
+
+        Args:
+            inputs: The diagnostic input holding the estimator.
+            row: One row (numeric columns as floats).
+            saliency: Its gradient explanation.
+            spread: The numeric columns' standard deviations.
+            top: The top-set size.
+            rng: The seeded generator.
+
+        Returns:
+            True when a nudge that moves the score by less than `output`
+            keeps fewer than half the top features; False for a row with
+            an all-zero gradient.
+        """
+        if not numpy.abs(saliency).sum():
+            return False
+        columns = self.columns(inputs)
+        nudged = row.loc[row.index.repeat(self.queries)].reset_index(drop=True)
+        steps = rng.uniform(-1.0, 1.0, (self.queries, len(columns)))
+        nudged[columns] = nudged[columns].to_numpy(float) + (
+            steps * spread * self.radius
+        )
+        kept = numpy.abs(
+            self.score(inputs, nudged) - self.score(inputs, row)[0]
+        )
+        nudged = nudged[kept < self.output].reset_index(drop=True)
+        if not len(nudged):
+            return False
+        leaders = set(numpy.argsort(-numpy.abs(saliency))[:top])
+        moved = self.gradient(inputs, nudged, columns, spread)
+        for values in numpy.abs(moved):
+            shared = leaders & set(numpy.argsort(-values)[:top])
+            if len(shared) < top / 2.0:
+                return True
+        return False

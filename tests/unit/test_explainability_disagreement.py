@@ -1,4 +1,4 @@
-"""Tests for the disagreement probes (H26, H20, H12, H13)."""
+"""Tests for the disagreement probes (H26, H20, H12, H13, H14)."""
 
 import dataclasses
 import itertools
@@ -292,6 +292,76 @@ class TestBackground:
         assert found.statistic is not None
 
 
+class Wiggle:
+    """H14's planted defect: a ripple that rules the gradient, not the score.
+
+    The log-odds are `signal` plus `amplitude` x sin(`frequency` x
+    `noise`): the ripple moves the probability by under 0.01, but its
+    slope (amplitude x frequency = 3) beats the signal's, and flips sign
+    every 0.03 units, so a nudge inside the ball reorders the gradient.
+
+    Attributes:
+        amplitude: The ripple's height in log-odds.
+        frequency: Its angular frequency per unit of `noise`.
+        classes_: The classes.
+    """
+
+    amplitude = 0.03
+    frequency = 100.0
+    classes_ = numpy.array([0, 1])
+
+    def predict_proba(self, frame: pandas.DataFrame) -> numpy.ndarray:
+        """The rippled class probabilities.
+
+        Args:
+            frame: Rows with `signal` and `noise`.
+
+        Returns:
+            Two columns, class 0 then class 1.
+        """
+        ripple = self.amplitude * numpy.sin(self.frequency * frame["noise"])
+        positive = 1.0 / (1.0 + numpy.exp(-(frame["signal"] + ripple)))
+        return numpy.column_stack([1.0 - positive, positive])
+
+    def predict(self, frame: pandas.DataFrame) -> numpy.ndarray:
+        """The likelier class.
+
+        Args:
+            frame: Rows with `signal` and `noise`.
+
+        Returns:
+            0 or 1 per row.
+        """
+        return (self.predict_proba(frame)[:, 1] > 0.5).astype(int)
+
+
+class TestManipulation:
+    def test_a_rippled_model_fails(self):
+        problem = dataclasses.replace(
+            planted.Planted.binary(0), estimator=Wiggle()
+        )
+        found = disagreement.Manipulation().compute(problem.inputs())
+        assert found["status"] == "fail"
+
+    def test_a_logistic_model_passes(self):
+        found = disagreement.Manipulation().compute(
+            planted.Planted.binary(0).inputs()
+        )
+        assert found["status"] == "pass"
+        assert found["statistic"] == 0.0
+
+    def test_a_forest_is_unassessable(self):
+        problem = planted.Planted.binary(0)
+        forest = ensemble.RandomForestClassifier(
+            n_estimators=10, random_state=0
+        )
+        forest.fit(problem.reference, problem.labels)
+        inputs = dataclasses.replace(problem, estimator=forest).inputs()
+        found = disagreement.Manipulation().compute(inputs)
+        assert found["status"] == "unassessable"
+        assert "flat" in found["reason"]
+
+
 class TestRegistry:
     """Every probe here is registered under its catalogue id."""
 
@@ -301,5 +371,6 @@ class TestRegistry:
             ("H20", disagreement.Heterogeneity),
             ("H12", disagreement.Scaffold),
             ("H13", disagreement.Background),
+            ("H14", disagreement.Manipulation),
         ):
             assert member in probe.Probe.registry[name]

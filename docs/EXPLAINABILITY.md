@@ -53,15 +53,18 @@ constant shift) is a package test run in CI.
 | --- | --- | --- |
 | `deletion` | H4 | Deletion and insertion curves in the explainer's order against random orders (one-sided Wilcoxon over rows), with the off-manifold share of the filled rows. |
 | `removal` | H5 | Remove and retrain (ROAR): the top-ranked features replaced by their development mean and the model refitted, against removing random features. |
+| `sensitivity` | H6 | Infidelity and max-sensitivity together: the occlusion attribution summed over random removed subsets must track the score changes (one minus their squared correlation) better than 95 of 99 random explainers of the same norm, and the mean relative change of a row's attribution inside a 0.1 SD ball must stay at or under 1.0 (bootstrap lower bound). |
 | `randomization` | H8 | Whether, retrained on permuted labels, the model's attributions stop resembling the trained model's. |
 | `neighbours` | H10 | Whether close in-distribution rows get the same top features from LIME. |
 | `convergence` | H11 | Whether LIME, rerun with other seeds, keeps each row's top feature. |
 | `scaffold` | H12 | A sensitive column visible to occlusion on real rows but hidden from LIME's off-manifold perturbations (scaffolding). |
 | `background` | H13 | The sensitive column's attribution with the background used, against random backgrounds of the same size. |
+| `manipulation` | H14 | Finite-difference gradient explanations (no autograd: torch never enters the process) at a row and at 30 nudges inside a 0.1 SD ball that move the score by less than 0.01; a nudge that keeps fewer than half the top features (at most 3, at most half the columns) is a success. Fails when the success rate's Clopper-Pearson lower bound exceeds 0.5; a model whose score is flat around most rows (trees) reads unassessable. |
 | `divergence` | H16 | Interventional against observational Shapley values. |
 | `conditional` | H18 | Marginal against conditional permutation importance (Watson-Wright paired test). |
 | `anchors` | H22 | Anchor precision on fresh evaluation rows. |
 | `retraining` | H24 | Counterfactuals re-scored by refits on bootstrap resamples. |
+| `recourse_manipulation` | H25 | The greedy recourse cost from each rejected row against the cheapest from 3 starts nudged inside a 0.1 SD ball, as a log ratio; a permutation test (999) of the spread of group mean log ratios over the first sensitive column fails at p < 0.05 (Slack et al.'s manipulable recourse). Binary only. |
 | `rashomon` | H27 | Whether equally good refits agree on the top features; the swapped features are reported as interchangeable. |
 | `faithfulness` | H28 | The gap in LIME's local fidelity between protected groups. |
 
