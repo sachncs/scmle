@@ -13,6 +13,7 @@ from scmle.assurance.ingest.synthesize import evaluation
 from scmle.assurance.ingest.synthesize import grammar
 from scmle.contracts import errors
 from scmle.data import relational
+from scmle.data.relational import aggregation
 from scmle.data.relational import engine
 from scmle.data.relational import schema
 from scmle.data.relational import stores
@@ -75,7 +76,7 @@ def asked(*pairs):
 
 def test_a_row_recorded_after_the_cutoff_is_not_visible():
     aggregates = relational.Aggregate.grid(
-        "orders", ["amount"], windows=(None,), primitives=engine.PRIMITIVES
+        "orders", ["amount"], windows=(None,), primitives=aggregation.PRIMITIVES
     )
     frame = built().features(asked((1, 10)), "moment", aggregates)
     assert frame.iloc[0].to_dict() == {
@@ -309,7 +310,7 @@ def test_keys_of_different_kinds_are_refused():
 
 
 def test_a_reserved_column_is_refused():
-    rows = ORDERS.assign(**{engine.ROW: 0})
+    rows = ORDERS.assign(**{aggregation.ROW: 0})
     with pytest.raises(errors.InputError, match="reserved"):
         relational.Engine(declared(), {"orders": rows, "customers": CUSTOMERS})
 
@@ -442,7 +443,7 @@ NAIVE = {"trend": "slope"}
 
 
 @pytest.mark.parametrize("seed", [0, 1, 2])
-@pytest.mark.parametrize("primitive", engine.PRIMITIVES)
+@pytest.mark.parametrize("primitive", aggregation.PRIMITIVES)
 @pytest.mark.parametrize("window", [None, 7.0, 30.0])
 def test_every_primitive_matches_the_naive_reference_and_the_synthesizer(
     seed, primitive, window

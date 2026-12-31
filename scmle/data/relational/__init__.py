@@ -15,10 +15,10 @@ them as of each target row's cutoff, never reading a row from its future.
 
 import logging
 
-from scmle.data.relational.engine import Aggregate
+from scmle.data.relational.aggregation import Aggregate
+from scmle.data.relational.aggregation import PRIMITIVES
+from scmle.data.relational.aggregation import WINDOWS
 from scmle.data.relational.engine import Engine
-from scmle.data.relational.engine import PRIMITIVES
-from scmle.data.relational.engine import WINDOWS
 from scmle.data.relational.schema import Gather
 from scmle.data.relational.schema import Link
 from scmle.data.relational.schema import Lookup

@@ -6,6 +6,7 @@ import numpy
 import pandas
 
 from scmle.data import relational
+from scmle.data.relational import aggregation
 from scmle.data.relational import engine
 from scmle.data.relational import schema
 from scmle.data.relational import stores
@@ -135,11 +136,11 @@ class TestEngine:
             declared, {"orders": ORDERS, "customers": CUSTOMERS}
         )
         everything = relational.Aggregate.grid(
-            "orders", ["amount"], primitives=engine.PRIMITIVES
+            "orders", ["amount"], primitives=aggregation.PRIMITIVES
         )
         prepared = engine.Engine.prepare(ORDERS, declared.table("orders"))
         asked = engine.Engine.ask(Declared.asked(), "moment", 0.0)
-        pairs = engine.Pairs.join(asked, prepared, declared.link("orders"))
+        pairs = aggregation.Pairs.join(asked, prepared, declared.link("orders"))
         observed = {
             "days": [
                 engine.Engine.days(pandas.Series(values))
@@ -159,7 +160,7 @@ class TestEngine:
             "ask": asked,
             "visible": pairs.frame,
             "latest": pairs.latest(),
-            "trend": engine.Trend().fold(pairs, "amount"),
+            "trend": aggregation.Trend().fold(pairs, "amount"),
             "compute": {
                 item.name: item.compute(pairs, len(asked))
                 for item in everything[:7]

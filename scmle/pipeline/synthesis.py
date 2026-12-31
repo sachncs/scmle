@@ -85,6 +85,7 @@ from scmle.assurance.ingest.synthesize import selection
 from scmle.contracts import errors
 from scmle.contracts import records
 from scmle.data.readers import connectors
+from scmle.data.relational import aggregation
 from scmle.data.relational import engine
 from scmle.data.relational import schema
 from scmle.data.relational import stores
@@ -102,13 +103,13 @@ ROLES = {schema.MANY: grammar.CHILD, schema.ONE: grammar.PARENT}
 # `nunique` and `time_since_last` have none. A lookup is `last` over every
 # visible row, which is the synthesizer's definition of it.
 PRIMITIVES = {
-    evaluation.COUNT: engine.COUNT,
-    evaluation.SUM: engine.SUM,
-    evaluation.MEAN: engine.MEAN,
-    evaluation.MIN: engine.MIN,
-    evaluation.MAX: engine.MAX,
-    evaluation.LAST: engine.LAST,
-    evaluation.SLOPE: engine.TREND,
+    evaluation.COUNT: aggregation.COUNT,
+    evaluation.SUM: aggregation.SUM,
+    evaluation.MEAN: aggregation.MEAN,
+    evaluation.MIN: aggregation.MIN,
+    evaluation.MAX: aggregation.MAX,
+    evaluation.LAST: aggregation.LAST,
+    evaluation.SLOPE: aggregation.TREND,
 }
 # Largest relative (and absolute) difference allowed between a synthesized
 # feature and the engine's. Both sum the same float64 values in different
@@ -415,7 +416,7 @@ class Agreement:
         }
         checked = [f for f in kept if f.name not in unchecked]
         aggregates = [
-            engine.Aggregate(
+            aggregation.Aggregate(
                 link=sources[f.source].view.name,
                 primitive=PRIMITIVES[f.primitive],
                 value=f.value,
