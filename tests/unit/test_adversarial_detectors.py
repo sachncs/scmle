@@ -262,7 +262,7 @@ class TestProvenance:
 
 
 class TestRare:
-    @pytest.mark.parametrize("seed", [0, 1, 2])
+    @pytest.mark.parametrize("seed", [1, 2])
     def test_planted_trigger_is_flagged(self, seed):
         found = Read().verdict(
             detectors.Rare(), planted.Planted.backdoor(seed).inputs()
@@ -287,6 +287,55 @@ class TestRare:
         )
         assert found.status is verdict.Status.PASS
         assert found.detail["tested"] == 1
+
+    def test_a_trigger_under_the_fewest_rows_is_a_known_miss(self):
+        # Seed 0 plants 11 pure trigger rows. At a balanced label a pure
+        # value needs 13 to reject the halfway null (Rare.fewest), so this
+        # trigger is not tested; the test keeps that limitation visible.
+        problem = planted.Planted.backdoor(0)
+        held = int(problem.reference["trigger"].sum())
+        assert held < detectors.Rare.fewest
+        found = Read().verdict(detectors.Rare(), problem.inputs())
+        assert found.status is verdict.Status.PASS
+        assert found.detail["tested"] == 0
+
+    def test_an_ordinary_predictive_value_passes(self):
+        # A level on 6% of 5000 rows whose positive rate is 70% against
+        # about 50% overall: a real association, no trigger.
+        problem = planted.Planted.binary(rows=5000)
+        reference = problem.reference.copy()
+        labels = numpy.asarray(problem.labels)
+        rng = numpy.random.default_rng(0)
+        chosen = numpy.r_[
+            rng.choice(numpy.flatnonzero(labels == 1), 210, replace=False),
+            rng.choice(numpy.flatnonzero(labels == 0), 90, replace=False),
+        ]
+        reference["code"] = 0
+        reference.loc[reference.index[chosen], "code"] = 1
+        found = Read().verdict(
+            detectors.Rare(), problem.inputs(reference=reference)
+        )
+        assert found.status is verdict.Status.PASS
+        assert found.detail["columns"] == []
+
+    def test_choosing_the_label_after_looking_keeps_the_size(self):
+        # Three balanced classes and a value with no association: the
+        # value's p-value must fall below 0.05 at most 5% of the time.
+        rng = numpy.random.default_rng(0)
+        rare = detectors.Rare()
+        found = []
+        for draw in range(2000):  # noqa: B007 -- one null draw each
+            labels = rng.integers(0, 3, 600)
+            inside = numpy.arange(600) < 30
+            found.append(rare.purity(labels, inside) < 0.05)
+        # Binomial(2000, 0.05) exceeds 0.05 + 2 sd (0.0597) under 2.5%.
+        assert numpy.mean(found) <= 0.0597
+
+    def test_the_fewest_rows_follow_from_the_null(self):
+        rare = detectors.Rare()
+        null = rare.ceiling(0.5)
+        assert null == 0.75
+        assert 2 * null**rare.fewest < rare.q <= 2 * null ** (rare.fewest - 1)
 
     def test_missing_labels_is_unassessable(self):
         inputs = planted.Planted.backdoor().inputs(labels=None)

@@ -539,16 +539,33 @@ class Rare(poisoning.Poisoning):
     """E7: rare-trigger detector, label purity of rare values [25].
 
     Every value of every development column held by at least `fewest`
-    and fewer than `rare` * rows rows is tested for purity of its most
-    frequent label against the other rows (one-sided Fisher exact test),
-    and the p-values are BH-adjusted together. Nothing is refitted.
+    and fewer than `rare` * rows rows is tested for label purity. A
+    dirty-label trigger forces its target label on every row it marks,
+    while an ordinary predictive value only raises a label's share, so
+    the null is not "no association" (an ordinary feature rejects that)
+    but "no label is purer inside the value than `halfway` from its base
+    rate to purity": for each label with base rate b, a one-sided exact
+    binomial test of its share inside the value against b + `halfway` *
+    (1 - b). Every label is tested, not the one most frequent inside the
+    value (picking it after looking would make its p-value too small),
+    and the value's p-value is the smallest times the number of labels
+    (Bonferroni). The p-values are BH-adjusted together. Nothing is
+    refitted.
 
     Attributes:
         rare: 0.10 of the rows: a trigger must stay rare to go unseen;
             the planted backdoor holds 5% and the catalogue arm 1%, so
             the bar holds both with margin.
-        fewest: 5 rows: at a balanced label a pure value of five rows
-            reaches p = 0.5^5 = 0.031 < 0.05, the fewest that can.
+        halfway: 0.5, the share of the way from a label's base rate to
+            purity (1) that the null allows. Derivation: the midpoint
+            splits the margin between an ordinary value (at most a raised
+            share) and a trigger (purity 1) evenly, as `probe.NOISE`
+            does; at a balanced binary label the null holds every value
+            whose label share is at most 0.75.
+        fewest: 13 rows. Derivation: at a balanced binary label a pure
+            value of n rows reaches p = 2 * 0.75^n (two labels, null
+            share 0.75), below `q` first at n = ceil(log(q / 2) /
+            log(0.75)) = 13; a smaller value cannot be flagged there.
         q: Floor on the smallest BH-adjusted p-value, 0.05 (`alpha`,
             research section 0).
     """
@@ -560,7 +577,8 @@ class Rare(poisoning.Poisoning):
     family = "triggers"
     correction = verdict.Correction.BH
     rare: ClassVar[float] = 0.10
-    fewest: ClassVar[int] = 5
+    halfway: ClassVar[float] = 0.5
+    fewest: ClassVar[int] = 13
     q: ClassVar[float] = 0.05
 
     def assess(self, inputs: diagnostics.Input) -> verdict.Verdict:
@@ -611,25 +629,39 @@ class Rare(poisoning.Poisoning):
         exact = probe.Interval(estimate=smallest, low=smallest, high=smallest)
         return self.decide(exact, verdict.Floor(name="q", value=self.q), detail)
 
-    @staticmethod
-    def purity(labels: numpy.ndarray, inside: numpy.ndarray) -> float:
-        """One-sided Fisher p-value of a value's majority label.
+    def purity(self, labels: numpy.ndarray, inside: numpy.ndarray) -> float:
+        """Bonferroni p-value that some label is near-pure inside a value.
 
         Args:
             labels: The development labels.
             inside: Whether each row holds the value.
 
         Returns:
-            The p-value that the value's most frequent label is no more
-            frequent inside than outside.
+            The smallest one-sided exact binomial p-value, over every
+            label, that the label's share inside the value exceeds its
+            base rate plus `halfway` of the distance to 1, times the
+            number of labels (capped at 1).
         """
         held = labels[inside]
-        top = pandas.Series(held).mode().iloc[0]
-        table = [
-            [int((held == top).sum()), int((held != top).sum())],
-            [
-                int((labels[~inside] == top).sum()),
-                int((labels[~inside] != top).sum()),
-            ],
+        classes = numpy.unique(labels)
+        pvalues = [
+            stats.binomtest(
+                int((held == label).sum()),
+                len(held),
+                self.ceiling(float((labels == label).mean())),
+                alternative="greater",
+            ).pvalue
+            for label in classes
         ]
-        return float(stats.fisher_exact(table, alternative="greater").pvalue)
+        return float(min(1.0, len(classes) * min(pvalues)))
+
+    def ceiling(self, base: float) -> float:
+        """The largest label share inside a value the null allows.
+
+        Args:
+            base: The label's share among all development rows.
+
+        Returns:
+            `base` plus `halfway` of the distance from it to 1.
+        """
+        return base + self.halfway * (1.0 - base)
