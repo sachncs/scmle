@@ -5718,31 +5718,19 @@
       "correction": "str",
       "cost": "str",
       "detail": {
-       "features": [
-        {
-         "feature": "str",
-         "importance": "float",
-         "pvalue": "float",
-         "valuable": "bool"
-        }
-       ],
        "repeats": "int",
-       "shadow": "float"
+       "shadows": "int"
       },
       "family": "str",
-      "high": "float",
+      "high": "NoneType",
       "ids": [
        "str"
       ],
-      "low": "float",
+      "low": "NoneType",
       "reason": "str",
-      "statistic": "float",
+      "statistic": "NoneType",
       "status": "str",
-      "threshold": {
-       "kind": "str",
-       "name": "str",
-       "value": "float"
-      }
+      "threshold": "NoneType"
      },
      "verbatim": {
       "available": "bool",
@@ -9784,31 +9772,19 @@
     "correction": "str",
     "cost": "str",
     "detail": {
-     "features": [
-      {
-       "feature": "str",
-       "importance": "float",
-       "pvalue": "float",
-       "valuable": "bool"
-      }
-     ],
      "repeats": "int",
-     "shadow": "float"
+     "shadows": "int"
     },
     "family": "str",
-    "high": "float",
+    "high": "NoneType",
     "ids": [
      "str"
     ],
-    "low": "float",
+    "low": "NoneType",
     "reason": "str",
-    "statistic": "float",
+    "statistic": "NoneType",
     "status": "str",
-    "threshold": {
-     "kind": "str",
-     "name": "str",
-     "value": "float"
-    }
+    "threshold": "NoneType"
    },
    "diagnostics/verbatim.json": {
     "available": "bool",
@@ -9972,6 +9948,7 @@
        "answers": {
         "generalization": "str",
         "leakage": "str",
+        "metrics": "str",
         "modeling": "str",
         "preprocessing": "str",
         "quality": "str",
@@ -11683,6 +11660,7 @@
       "answers": {
        "generalization": "str",
        "leakage": "str",
+       "metrics": "str",
        "modeling": "str",
        "preprocessing": "str",
        "quality": "str",
@@ -18412,31 +18390,19 @@
       "correction": "str",
       "cost": "str",
       "detail": {
-       "features": [
-        {
-         "feature": "str",
-         "importance": "float",
-         "pvalue": "float",
-         "valuable": "bool"
-        }
-       ],
        "repeats": "int",
-       "shadow": "float"
+       "shadows": "int"
       },
       "family": "str",
-      "high": "float",
+      "high": "NoneType",
       "ids": [
        "str"
       ],
-      "low": "float",
+      "low": "NoneType",
       "reason": "str",
-      "statistic": "float",
+      "statistic": "NoneType",
       "status": "str",
-      "threshold": {
-       "kind": "str",
-       "name": "str",
-       "value": "float"
-      }
+      "threshold": "NoneType"
      },
      "verbatim": {
       "available": "bool",
@@ -22430,31 +22396,19 @@
     "correction": "str",
     "cost": "str",
     "detail": {
-     "features": [
-      {
-       "feature": "str",
-       "importance": "float",
-       "pvalue": "float",
-       "valuable": "bool"
-      }
-     ],
      "repeats": "int",
-     "shadow": "float"
+     "shadows": "int"
     },
     "family": "str",
-    "high": "float",
+    "high": "NoneType",
     "ids": [
      "str"
     ],
-    "low": "float",
+    "low": "NoneType",
     "reason": "str",
-    "statistic": "float",
+    "statistic": "NoneType",
     "status": "str",
-    "threshold": {
-     "kind": "str",
-     "name": "str",
-     "value": "float"
-    }
+    "threshold": "NoneType"
    },
    "diagnostics/verbatim.json": {
     "available": "bool",
@@ -22618,6 +22572,7 @@
        "answers": {
         "generalization": "str",
         "leakage": "str",
+        "metrics": "str",
         "modeling": "str",
         "preprocessing": "str",
         "quality": "str",
@@ -24293,6 +24248,7 @@
       "answers": {
        "generalization": "str",
        "leakage": "str",
+       "metrics": "str",
        "modeling": "str",
        "preprocessing": "str",
        "quality": "str",
@@ -30676,31 +30632,19 @@
       "correction": "str",
       "cost": "str",
       "detail": {
-       "features": [
-        {
-         "feature": "str",
-         "importance": "float",
-         "pvalue": "float",
-         "valuable": "bool"
-        }
-       ],
        "repeats": "int",
-       "shadow": "float"
+       "shadows": "int"
       },
       "family": "str",
-      "high": "float",
+      "high": "NoneType",
       "ids": [
        "str"
       ],
-      "low": "float",
+      "low": "NoneType",
       "reason": "str",
-      "statistic": "float",
+      "statistic": "NoneType",
       "status": "str",
-      "threshold": {
-       "kind": "str",
-       "name": "str",
-       "value": "float"
-      }
+      "threshold": "NoneType"
      },
      "verbatim": {
       "available": "bool",
@@ -34648,31 +34592,19 @@
     "correction": "str",
     "cost": "str",
     "detail": {
-     "features": [
-      {
-       "feature": "str",
-       "importance": "float",
-       "pvalue": "float",
-       "valuable": "bool"
-      }
-     ],
      "repeats": "int",
-     "shadow": "float"
+     "shadows": "int"
     },
     "family": "str",
-    "high": "float",
+    "high": "NoneType",
     "ids": [
      "str"
     ],
-    "low": "float",
+    "low": "NoneType",
     "reason": "str",
-    "statistic": "float",
+    "statistic": "NoneType",
     "status": "str",
-    "threshold": {
-     "kind": "str",
-     "name": "str",
-     "value": "float"
-    }
+    "threshold": "NoneType"
    },
    "diagnostics/verbatim.json": {
     "available": "bool",
@@ -34836,6 +34768,7 @@
        "answers": {
         "generalization": "str",
         "leakage": "str",
+        "metrics": "str",
         "modeling": "str",
         "preprocessing": "str",
         "quality": "str",
@@ -36396,6 +36329,7 @@
       "answers": {
        "generalization": "str",
        "leakage": "str",
+       "metrics": "str",
        "modeling": "str",
        "preprocessing": "str",
        "quality": "str",
