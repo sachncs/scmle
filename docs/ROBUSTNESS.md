@@ -73,9 +73,9 @@ standing).
 | `evasion_conformance` | D0 | The ART bridge must reproduce the native predictions within 1e-5. |
 | `evasion_clique` | D2 | Clique verification of a tree ensemble, checked against HopSkipJump. |
 | `evasion_hopskipjump` | D3 | HopSkipJump, hard-label, any estimator (20 iterations, 500 queries per gradient estimate). |
-| `evasion_boundary` | D4 | The Boundary attack, a cross-check of HopSkipJump. |
-| `evasion_zoo` | D5 | ZOO, score-based. |
-| `evasion_signopt` | D6 | Sign-OPT at a query budget (multiclass). |
+| `evasion_boundary` | D4 | The Boundary attack, a cross-check of HopSkipJump (`blackbox.Boundary`). Its starting points are drawn from the seeded generator, as HopSkipJump's are, so two runs with one seed agree; a row no seeded draw changes counts as a failed attack. |
+| `evasion_zoo` | D5 | ZOO, score-based (`blackbox.Zoo`). |
+| `evasion_signopt` | D6 | Sign-OPT at a query budget, multiclass (`blackbox.Budget`). |
 | `evasion_lowprofool` | D7 | LowProFool, importance-weighted. Needs gradients. |
 | `evasion_fgsm` | D9 | FGSM at its minimal budget. Needs gradients. |
 | `evasion_pgd` | D10 | PGD, checked against FGSM. Needs gradients. |
@@ -86,6 +86,7 @@ standing).
 | `evasion_masking` | D15 | The gradient-masking battery. |
 | `evasion_transfer` | D16 | PGD on a logistic surrogate, replayed on the model. |
 | `evasion_smoothing` | D18 | Randomized-smoothing certificates (in-house, on the decision, for any estimator) and their soundness. |
+| `evasion_hardening` | D19 | Refits the candidate on its development rows plus ART Gaussian-augmented copies (0.1 SD, immutable columns kept) and attacks baseline and hardened model with the same HopSkipJump on the same rows (at most 50, those both decide correctly). Fails unless the paired drop in feasible success has a bootstrap lower bound above zero, then fails when the hardened model's clean accuracy is inferior by more than 0.02 (lower bound of the paired change). A failing hardening says augmentation does not buy robustness for this model; it is not evidence that the model is fragile. |
 
 The gradient attacks run only on a scikit-learn logistic regression on
 numeric columns; on any other model they read `unassessable` with the
@@ -145,6 +146,11 @@ This test is the default release gate `corruption`, configured by
 | `shift_estimate` | I10 | Opt-in (`shift`): label-free expected accuracy against the realised one; fails when optimistic by more than 0.05. |
 | `calibration_kernel` | J3 | Opt-in (`shift`): squared kernel calibration error and its p-value. |
 | `calibration_shift` | J5 | Opt-in (`shift`): calibration error under growing input noise; fails when ECE rises by more than 0.02. |
+| `shift_concept` | I3 | Opt-in (`shift`): the loss change from development to evaluation rows split into a covariate part (importance-weighted source loss) and a concept part; fails when the concept part's interval lies above 0. Needs the evaluation labels and refuses without them. |
+| `shift_benchmarks` | I4 | Opt-in (`shift`): the natural-shift benchmarks are a benchmark timing, deferred to the baseline-last phase; the cell reads `skipped` with that reason. |
+| `shift_domains` | I5 | Opt-in (`shift`): each domain (declared groups, or five periods of a series) held out in turn; fails when the worst domain's out-of-domain loss exceeds its in-domain loss at the Bonferroni level. |
+| `shift_spurious` | I7 | Opt-in (`shift`, binary): columns whose label association decays from development to evaluation rows; fails when the model loses accuracy (McNemar) once such a column is decorrelated. |
+| `shift_underspecification` | I12 | Opt-in (`shift`): 20 seed refits scored clean and under 0.3 SD noise; fails when the stressed seed variance exceeds the clean one (F-test, p < 0.05). |
 
 No shift test is a release gate.
 

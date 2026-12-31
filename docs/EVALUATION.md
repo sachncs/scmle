@@ -81,8 +81,11 @@ distance-to-closest-record check) is stated as weak evidence in the detail.
   in a run.
 
 The default suite runs first and shares one allowance: `assurance.budget`
-(0.20) times the run's time budget, capped by the time left before
-packaging's reserve. Each opt-in group then spends its own budget. Within
+(0.20) times the run's time budget, held back from the trial window with
+the rest of the post-training reserve before the first trial (shrunk with
+its other elastic parts when the budget is tight), so the report
+diagnostics never spend it, and capped by the time left before packaging's
+reserve. Each opt-in group then spends its own budget. Within
 a phase, cheap tests run before mid-cost ones, and each may run until the
 phase's deadline, cutting itself short (`truncated`) when it reaches it.
 When no time is left the allowance is the smallest positive number, so
@@ -111,15 +114,20 @@ sensitive not declared` until `fairness.sensitive` names a column.
 | Fairness | `fairness_parity` (C1), `fairness_impact` (C2), `fairness_opportunity` (C3), `fairness_odds` (C4), `fairness_family` (C5), `fairness_differential` (C10), `fairness_prevalence` (C14), `fairness_residual` (C15, regression), `fairness_simultaneous` (C18), `fairness_adequacy` (C19), `fairness_calibration` (C27), `fairness_concordance` and `fairness_horizon` (C28, survival), `mitigation_reranking` (C29, ranking), `fairness_proxy` (C30) |
 | Privacy | `membership` (G1), `quantile_membership` (G6), `reconstruction` (G12, linear models), `closest` (G19), `pii` (G20), `anonymity` and `diversity` (G21), `subgroup_membership` (G22); G19 and G21 need a released table and read `unassessable` without one |
 | Explainability | `shapley` (H0), `additivity` (H1), `scrambling` (H7), `agreement` (H15), `accumulated` (H19), `heterogeneity` (H20), `surrogate` (H21), `validity` (H23, binary), `shortcut` (H26, binary) |
-| Data | `splits` (K8) |
+| Data | `quality_schema` (K1), `quality_labels` (K2, classification), `leakage_contamination` (K5), `leakage_target` (K6), `leakage_preprocessing` (K7), `splits` (K8) |
 | Reproducibility | `determinism` (M1), `footprint` and `latency` (M3) |
 
-The leakage and data-quality ids K1, K2 and K5-K7 are the business of the
-run's existing leakage screen and data-quality checks (see
-[`LEAKAGE.md`](LEAKAGE.md)). No holistic test is registered for them yet,
-so their cells read `unassessable: no probe is registered for this
-catalogue id`, and the leakage gate reads them as unassessable without
-blocking.
+The leakage and data-quality tests K1, K2 and K5-K7 check nothing again:
+each reads the stored result of the run's existing leakage screen or
+label-noise check from the dataset profile (see
+[`LEAKAGE.md`](LEAKAGE.md#the-holistic-leakage-tests)). K5, K6 and K7
+fail on a certified suspect of their screen mechanisms and read
+`unassessable` on an uncertified suspect, an untested column or a missed
+planted leak. K2 fails when the label-noise check flags the labels and
+reads `skipped` when that check was skipped for its budget. K1 reads
+`unassessable`: the pipeline runs no `data.store.quality.Gate`, so there
+is no stored schema and constraint result, and the leakage gate stays
+unassessable (not blocking) until one runs.
 
 ## The coverage matrix (N1)
 
@@ -206,13 +214,13 @@ Set under `assurance.gates` (and the three fairness bars under
 | --- | --- | --- |
 | `floor` | none | Declared by you; with none the performance gate is exempt. The interval level is 1 - `alpha`. |
 | `margin` | 0.0 | Any improvement the interval shows counts. |
-| `alpha` | 0.05 | The per-test size of the test catalogue; every interval is at level 0.95. It also sets J1's p-value bar, the nominal coverage of J9 and J10, and the size of the multiplicity review. |
+| `alpha` | 0.05 | The per-test size of the test catalogue; every interval is at level 0.95. It also sets J1's p-value bar, the J10 gate's group floor 1 - `alpha` - `slack`, and the size of the multiplicity review. The coverage tests request fixed 95 percent regions, so it does not change what J9 and J10 measure. |
 | `ece` | 0.02 | The practical floor above the ECE estimator's bias at 1000 or more rows. |
 | `cover` | 0.93 | The conformal coverage floor of claim C3, reused. |
 | `slack` | 0.05 | A declared group may fall 5 points below nominal coverage. |
 | `fragile` | 0.10 | The existing corruption-robustness tolerance. |
 | `leak` | 0.60 | An AUC of 0.6 is a membership advantage of about 0.2 under equal-variance Gaussian scores, where Yeom's bound says the generalization gap is non-trivial. Weak as a derivation; the planted-defect study is to set it. |
-| `pii` | 0.005 | Half the planted row rate 0.01 of the personal-data study. See the note below. |
+| `pii` | 0.005465 | The midpoint between the measured clean false-hit bound 0.00093 and the planted row rate 0.01 of the personal-data study. See the note below. |
 | `beta` | 0.05 | One minus the confidence of the audited epsilon lower bound. |
 | `fairness.parity` | 0.10 | The conventional parity tolerance, kept as a variable. |
 | `fairness.opportunity` | 0.10 | As `parity`, applied to the true positive rate. |
@@ -223,12 +231,23 @@ point `fpr` = 0.01 (resolved by 300 non-members) and its multiple 10 (an
 attack that finds members ten times as often as it accuses non-members
 leaks beyond chance), and the additivity tolerance 1e-6 for TreeSHAP.
 
-`pii`: the configuration default is 0.005, the same as the gate's own
-default (`holistic.probe.NOISE`, half the planted rate 0.01), because a
+`pii`: the configuration default is 0.005465, the same as the gate's own
+default (`holistic.probe.NOISE`, the midpoint between the clean false-hit
+bound 0.00093 that a unit test measures, `holistic.probe.CLEAN`, and the
+planted rate 0.01), because a
 ceiling at the planted rate itself can never flag a unit whose rate is
 exactly that rate: its lower bound lies below its rate. The PII test
-holds its own verdict to 0.005 as well, so the gate and the test agree
+holds its own verdict to 0.005465 as well, so the gate and the test agree
 unless a project declares another value.
+
+Each test a gate judges reads the same value as the gate. The holistic
+lineup builds every probe from the `assurance.gates` section
+(`diagnostics.Diagnostic.variables`): A1 reads `floor`, A2 `margin`, J1
+`ece` and `alpha`, J9 `cover`, J10 `slack`, I6 `fragile`, G1 and G6
+`leak`, G20 `pii`, and G13 and G14 `beta`. The fairness tests read the
+`fairness` section, and the summary passes the same three fairness bars to
+the gates as the release does. A declared value is therefore the bar the
+verdict, the card and the gate all state.
 
 The release facts come from the run, not the configuration:
 probabilities are `served` for classification tasks, explanations are
@@ -259,22 +278,23 @@ seconds (`--extended GROUP=SECONDS`). A test of an undeclared group reads
 | `evasion` | D0 conformance, D2 clique, D3 HopSkipJump, D4 Boundary, D5 ZOO, D6 Sign-OPT, D7 LowProFool, D9 FGSM, D10 PGD, D11 Carlini-Wagner, D12 AutoAttack, D13 DeepFool, D14 CLEVER, D15 gradient masking, D16 transfer, D18 randomized smoothing |
 | `poisoning` | E1 label flips, E2 backdoor, E3 clean-label trigger, E4 activation clustering, E5 spectral signatures, E6 leave-one-source-out, E7 rare triggers, F1 extraction fidelity, F2 output defences |
 | `privacy` | G2 difficulty calibration, G3 ART black-box attack, G4 LiRA, G5 RMIA, G7 label-only, G8 canaries, G10 attribute inference, G13 multi-run DP audit, G14 one-run DP audit, G15 memorization |
-| `fairness` | C6, C7, C8, C9, C11, C12, C13, C16, C20, C21, C24 and the mitigations CM2-CM13 (CM3, CM4 and CM6 are refused with their reasons) |
+| `fairness` | C6, C7, C8, C9, C11, C12, C13, C16, C17, C20-C26 and the mitigations CM2-CM13 (CM3, CM4 and CM6 are refused with their reasons; C23 needs a declared graph) |
 | `explanations` | H4 deletion, H5 ROAR, H8 label randomization, H10 LIME neighbours, H11 LIME convergence, H12 scaffolding, H13 background, H16 interventional against observational, H18 conditional importance, H22 anchors, H24 counterfactual retraining, H27 Rashomon, H28 LIME fidelity by group |
-| `shift` | I10 label-free accuracy, J3 kernel calibration, J5 calibration under noise |
-| `labels` | K3, K4, L3 (no test registered yet) |
-| `comparison` | A4 one-step tuning, M2 seed variance |
+| `shift` | I3 concept shift (needs target labels), I4 natural-shift benchmarks (skipped: deferred to the baseline-last phase), I5 domain-held-out gap, I7 decayed shortcut, I10 label-free accuracy, I12 seed spread under stress, J3 kernel calibration, J5 calibration under noise |
+| `labels` | K3 test-label errors re-ranking the candidates, K4 hidden subclass, L3 embedding region wrong beyond its confidence |
+| `comparison` | A4 one-step tuning, M2 seed variance, M5 benchmark placement (skipped: deferred to the baseline-last phase) |
 
 ## Limits
 
-- The fairness tests do not yet receive `fairness.privileged` or the
-  fairness bars: they compare each column's majority group with the rest,
-  record that rule, and use their own constants (0.10, 0.80 and power
-  0.80), which equal the defaults. The release gate does read your
-  `fairness.parity`, `fairness.opportunity` and `fairness.impact`.
-  `fairness.power` is not read yet.
-- K1, K2, K5-K7 (above), the `labels` group and A6, H2, H3 and H29 have no
+- C23 needs a causal graph (`fairness.graph`); without one it reads
+  unassessable with that reason.
+- K1 has no stored result to read (above); A6, H2, H3 and H29 have no
   registered test.
+- I4 and M5 are benchmark timings: they read `skipped`, deferred to the
+  baseline-last phase, and never pass in a project.
+- K3's power on its planted design (test labels pulled toward a memorising
+  model) is low: 7 of 20 seeds fell below `tau` = 0.7, against 1 of 20 on
+  the clean twin; a pass is weak evidence that the ranking is stable.
 - The tests run under cooperative deadlines in the framework process; a
   test that ignores its deadline can overrun the stage, which the stage
   watch notes.

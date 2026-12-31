@@ -52,12 +52,12 @@ command-line pair (`--optout card`, with no `=`) raises `InputError` itself.
 | `parity` | number in (0, 1) | 0.10 | Bar on the interval's lower bound of \|statistical parity difference\| (C1) and of the equalized odds difference (C4). The conventional tolerance, kept as a variable. |
 | `opportunity` | number in (0, 1) | 0.10 | Bar on the interval's lower bound of the equal opportunity difference (C3). As `parity`. |
 | `impact` | number in (0, 1] | 0.80 | Floor on the interval's upper bound of the disparate impact ratio (C2); 1 / `impact` is its ceiling. The EEOC four-fifths rule. |
-| `power` | number in (0, 1) | 0.80 | The power the C19 sample-size rule asks of each group, to detect a gap of `parity`. The conventional power. Not read yet: the tests use their own 0.80. |
+| `power` | number in (0, 1) | 0.80 | The power the C19 sample-size rule asks of each group, to detect a gap of `parity`. The conventional power. |
+| `graph` | node to a list of its parents | `{}` | The causal graph over the features that counterfactual fairness (C23, opt-in) fits its linear structural model on. With none, C23 reads `unassessable: no causal graph declared (fairness.graph)`. |
 
 `parity`, `opportunity` and `impact` configure the default release gate
-`fairness`. The tests do not yet read `privileged`, these bars or `power`:
-they use the majority group and their own constants, which equal the
-defaults (see [`FAIRNESS.md`](FAIRNESS.md)).
+`fairness` and the fairness tests alike; the tests also read `privileged`,
+`power` and `graph` (see [`FAIRNESS.md`](FAIRNESS.md)).
 
 ### Refused fairness keys
 
@@ -87,7 +87,7 @@ naming the replacement:
     "extended": {"evasion": 120, "privacy": 300},
     "gates": {"floor": 0.80, "margin": 0.0, "alpha": 0.05, "ece": 0.02,
               "cover": 0.93, "slack": 0.05, "fragile": 0.10,
-              "leak": 0.60, "pii": 0.005, "beta": 0.05},
+              "leak": 0.60, "pii": 0.005465, "beta": 0.05},
     "optout": {"calibration": "scores are thresholded, never served"},
     "budget": 0.20
   }
@@ -108,11 +108,11 @@ naming the replacement:
 | `evasion` | ART evasion attacks and certificates, D0-D16, D18 |
 | `poisoning` | Poisoning and extraction, E1-E7, F1, F2 |
 | `privacy` | Strong privacy over a shared reference pool, G2-G5, G7, G8, G10, G13-G15 |
-| `fairness` | Advanced fairness, C6-C9, C11-C13, C16, C20, C21, C24, and the mitigations CM2-CM13 |
+| `fairness` | Advanced fairness, C6-C9, C11-C13, C16, C17, C20-C26, and the mitigations CM2-CM13 |
 | `explanations` | Explanation robustness, H4, H5, H8, H10-H13, H16, H18, H22, H24, H27, H28 |
-| `shift` | Shift and stress, I10, J3, J5 |
-| `labels` | K3, K4, L3 (no test registered yet) |
-| `comparison` | A4, M2 |
+| `shift` | Shift and stress, I3, I4 (skipped: baseline-last), I5, I7, I10, I12, J3, J5 |
+| `labels` | Labels and slices, K3, K4, L3 |
+| `comparison` | A4, M2, M5 (skipped: baseline-last) |
 
 The lists name the tests registered today; [`EVALUATION.md`](EVALUATION.md#opt-in-groups)
 describes each.
@@ -129,7 +129,7 @@ describes each.
 | `slack` | 0.05 | [0, 1) | intervals (J10) | A declared group may fall this far below nominal coverage. |
 | `fragile` | 0.10 | (0, 1] | corruption (I6) | The existing corruption tolerance. |
 | `leak` | 0.60 | (0.5, 1] | privacy (G1) | A membership advantage of about 0.2 under equal-variance Gaussian scores. |
-| `pii` | 0.005 | [0, 1) | identifiers (G20) | Half the planted row rate 0.01 of the personal-data study, the gate's own default; see [`EVALUATION.md`](EVALUATION.md#gate-variables). |
+| `pii` | 0.005465 | [0, 1) | identifiers (G20) | The midpoint between the measured clean false-hit bound 0.00093 and the planted row rate 0.01 of the personal-data study, the gate's own default; see [`EVALUATION.md`](EVALUATION.md#gate-variables). |
 | `beta` | 0.05 | (0, 1) | differential (G13, G14) | One minus the confidence of the audited epsilon lower bound. |
 
 ### assurance.optout

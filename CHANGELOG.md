@@ -21,8 +21,12 @@ marked `Breaking:` and listed first in their group.
   `scmle.evaluation.equity` is renamed `scmle.evaluation.fairness` and its
   tests `equity_*` are renamed `fairness_*`; the modules
   `evaluation/fairness.py`, `evaluation/mitigation.py` and
-  `evaluation/reweighing.py` are removed (the report is
-  `fairness.report.Report`, the weights `fairness.weights.Weights`).
+  `evaluation/reweighing.py` are removed (the weights are
+  `fairness.weights.Weights`; the fairness report is removed too, as its
+  spreads restated AIF360's parity difference and disparate impact, and
+  the `fairness_*` verdicts replace it). The fairness tests read the
+  config's `fairness` section (bars, `power`, `privileged`), and the
+  opt-in group gains C17, C22, C23, C25 and C26.
   `fairness.mitigation` names an AIF360 class (`Reweighing`,
   `RejectOptionClassification`, ...); LFR, PrejudiceRemover and
   OptimPreproc are now refused with their reasons. The group-thresholds
@@ -2616,6 +2620,13 @@ marked `Breaking:` and listed first in their group.
 
 ### Fixed
 
+- A declared release gate variable now reaches the test the gate judges.
+  The holistic tests held their own constants, so a project declaring
+  `assurance.gates.floor` still saw A1 read "no floor declared", and a
+  declared `pii`, `leak`, `ece` or `fragile` changed the gate but not the
+  verdict or the card. Each judged test now reads its variable from
+  `assurance.gates` (`diagnostics.Diagnostic.variables`), and the card's
+  gate decision reads the three `fairness` bars, as the release does.
 - A request whose scoring hangs no longer wedges a replica. The server kept
   refusing every request with 503 while one timed-out call was still running,
   and a call that never returned kept it unready and alive forever. Now the

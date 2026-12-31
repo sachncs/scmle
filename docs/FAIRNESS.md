@@ -43,10 +43,15 @@ privileged level: the declared one, or the majority level, and records
 which rule it used. A missing value is a group of its own, never dropped.
 Levels never leave the bridge; only codes, sizes and the rule do.
 
-The tests do not yet receive `fairness.privileged`: today they always use
-the majority level and record `majority` as the rule. Every gap is
-symmetric (absolute differences, the smaller of a ratio and its inverse),
-so the verdict does not depend on which level is privileged.
+Every fairness test reads the `fairness` section of the config
+(`settings.Settings`, handed to each probe by the holistic lineup): the
+bars `parity`, `opportunity` and `impact`, the C19 `power`, and
+`privileged`. Several privileged values of one column form one privileged
+group and share one code. Every gap is symmetric (absolute differences,
+the smaller of a ratio and its inverse), so the verdict does not depend
+on which level is privileged; the privileged rule still decides which
+groups a one-against-the-rest comparison pools, and each verdict records
+it (`declared` or `majority`).
 
 ## How a gap is decided
 
@@ -57,8 +62,9 @@ arithmetic stays AIF360's. With several sensitive columns, several classes
 (one-vs-rest) or several cells, the statistic is the worst comparison, so
 the interval is simultaneous over them.
 
-The decision is three-way (C27, a detection test held to a practical
-floor, is the exception: it passes unless the bar is breached):
+The decision is three-way (C22, C25 and C27, detection tests, are the
+exception: each passes unless the bar is breached; C22 fails on a single
+counterexample found):
 
 - **fail** when the interval lies wholly on the failing side of the bar;
 - **pass** only when it lies wholly on the passing side and every compared
@@ -68,8 +74,9 @@ floor, is the exception: it passes unless the bar is breached):
 
 The sample-size rule (`dataset.Power`, an AIF360 gap) asks each group for
 n = (z(1 - a/2) + z(power))^2 [p1(1 - p1) + p2(1 - p2)] / delta^2 rows,
-with a = 0.05 divided by the number of comparisons, power 0.80, delta the
-parity bar 0.10 and rates smoothed as (x + 2) / (n + 4). An under-powered
+with a = 0.05 divided by the number of comparisons, power `fairness.power`
+(0.80), delta the parity bar `fairness.parity` (0.10) and rates smoothed
+as (x + 2) / (n + 4). An under-powered
 comparison never passes. A gap whose interval already excludes the bar
 still fails.
 
@@ -84,7 +91,7 @@ Advanced tests run when you opt into the `fairness` group
 | `fairness_parity` | C1 | \|statistical parity difference\| of the predictions | AIF360 `ClassificationMetric` | 0.10 |
 | `fairness_impact` | C2 | disparate impact, as min(DI, 1/DI) | AIF360 | 0.80 floor |
 | `fairness_opportunity` | C3 | equal opportunity difference (true positive rate gap) | AIF360 | 0.10 |
-| `fairness_odds` | C4 | equalized odds difference | AIF360 | 0.10 |
+| `fairness_odds` | C4 | equalized odds difference | AIF360 | 0.10 (`fairness.parity`) |
 | `fairness_family` | C5 | every confusion rate as a difference, Holm step-down | AIF360 | 0.10 |
 | `fairness_differential` | C10 | smoothed empirical differential fairness over intersections | AIF360 | log(1/0.80) = 0.223 |
 | `fairness_prevalence` | C14 | base-rate gap of the development labels | AIF360 dataset metrics | 0.10 |
@@ -103,9 +110,14 @@ Advanced tests run when you opt into the `fairness` group
 | `fairness_subgroup` | C12 | GerryFair gamma against a permutation null | AIF360 auditor | opt-in |
 | `fairness_scan` | C13 | MDSS subgroup scan with a parametric-bootstrap p-value | AIF360 `bias_scan` | opt-in |
 | `fairness_transport` | C16 | group spread of the optimal-transport distance | AIF360 `ot_distance` | opt-in |
+| `fairness_projection` | C17 | least transport cost that closes the true positive rate gap, with a centred-bootstrap p-value | in-house `linprog` (AIF360 gap: no projection test) | opt-in; p-value floor 0.05 |
 | `fairness_shift` | C20 | parity under a grid of base-rate moves | AIF360 instance weights | opt-in |
 | `fairness_counterfactual` | C21 | share of decisions that flip when only a sensitive column changes | in-house (AIF360 gap) | opt-in |
+| `fairness_search` | C22 | Aequitas global-then-local search for inputs whose decision changes with the sensitive column alone | in-house (AIF360 gap: no input search) | opt-in; 0 counterexamples |
+| `fairness_structural` | C23 | share of decisions that change under do(sensitive = other level) through a linear structural model over `fairness.graph` | in-house (AIF360 gap: no counterfactual fairness) | opt-in; 0.05 |
 | `fairness_situation` | C24 | situation testing by optimal-transport matching (FlipTest) | in-house matching | opt-in |
+| `fairness_subspace` | C25 | worst log loss along the directions that predict a sensitive column, over the same along random orthogonal directions | in-house (AIF360 gap: SenSR and SenSeI need torch) | opt-in; ratio 1.0 |
+| `fairness_tokens` | C26 | counterfactual token fairness: mean score change when an identity term in a text column is swapped | in-house (AIF360 gap: no text support) | opt-in; 0.05 |
 
 `fairness_compatibility` (C0) runs every AIF360 metric the audits call
 once and lists the algorithms pinned as broken on this platform; it is a
@@ -125,6 +137,11 @@ C28 and C30, and a ranking run C29 and C30.
 | Survival | `survival.Concordance` and `survival.Horizon`, on SCMLE's censoring estimators; every verdict says `inhouse` in its detail. |
 | Proxy leakage | `admission.Proxy`, a forest predicting the sensitive column. |
 | Counterfactual flips | `individual.Counterfactual`. |
+| Transport projection (C17) | `projection.Projection`: the linear programme of [52] on `scipy.optimize.linprog`, calibrated by a centred bootstrap. |
+| Discriminatory-input search (C22) | `search.Search`, the black-box Aequitas search; ADF needs gradients, so it is not run. |
+| Counterfactual fairness (C23) | `structural.Structural`: a linear additive-noise structural model over the declared graph. The graph is `fairness.graph` (each node with its parents); without one C23 reads `unassessable: no causal graph declared (fairness.graph)`. |
+| Sensitive-subspace robustness (C25) | `subspace.Subspace`, a grid search along the sensitive directions in place of SenSR's gradient attack. |
+| Counterfactual token fairness (C26) | `tokens.Tokens`, over a fixed list of identity-term sets. |
 | Mitigation compared with the candidate | `harm.Harm` (CM13): the paired bootstrap of the gap reduction, the accuracy cost, and a Holm test that no other gap got worse; every gap and the accuracy are AIF360's. |
 | Reweighing a regression | `weights.Bands` cuts the outcome into equal-count bands (Sturges' rule, at most 10) that AIF360's Reweighing then balances. A multiclass target needs nothing of SCMLE's: `aif360.sklearn` Reweighing takes any number of classes. |
 
@@ -196,23 +213,15 @@ outcome recorded. A fairness gate declared in a release evaluation policy
 is refused; the default gate replaces it. See
 [`EVALUATION.md`](EVALUATION.md#the-default-release-gates).
 
-The release gate reads your `fairness.parity`, `fairness.opportunity`
-and `fairness.impact`. The tests themselves still hold their verdicts to
-their own constants (0.10, 0.10, 0.80 and power 0.80, equal to the
-defaults), and `fairness.power` is not read yet.
-
-## The fairness report
-
-The report diagnostic `fairness` (`fairness.report.Report`, with
-`Selection` for classification and `Bias` for regression) describes each
-group's selection, true positive and false positive rates and accuracy,
-each AIF360's, and flags spreads past 0.10 or a ratio below 0.80. It
-describes; the tests above decide. It is no longer in the run's diagnostic
-lineup, which writes the `fairness_*.json` verdicts instead.
+The release gate and the tests read the same `fairness.parity`,
+`fairness.opportunity` and `fairness.impact`, so a changed value moves
+both the verdicts and the gate. `fairness.power` sets the C19 rule of
+every test; the gate reads the resulting `unassessable` verdicts.
 
 ## What a result does not say
 
-A gap is a decision-support signal, not a causal conclusion. A base-rate
-gap (C14) is a property of the labels. Check the group sizes, the label
-process and the domain policy before deciding whether to mitigate or block
-promotion.
+A failed gap is a measured disparity, not a causal conclusion. Its
+verdict carries the interval and the group sizes the power rule checked,
+and a base-rate gap (C14, `fairness_prevalence.json`) is a property of the
+labels. Check them, the label process and the domain policy before
+deciding whether to mitigate.
