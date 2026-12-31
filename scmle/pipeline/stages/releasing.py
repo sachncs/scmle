@@ -5,16 +5,21 @@ plan/research/ml_testing.md section 3.2 rules beside the criteria: it reads
 the run's holistic assessment from the evaluation record (`ASSESSMENT`),
 configured from `assurance.gates`, the fairness bars and the release facts,
 with the opt-outs of `assurance.optout`, which the release verdict records
-with their reasons.
+with their reasons. A diagnostic gate may name only a diagnostic the run
+produces (`Catalogue`), and it reads the report suite's reports and the
+holistic probes' verdicts alike.
 """
 
+from collections.abc import Mapping
 import dataclasses
 import logging
 from typing import Any
+from typing import Self
 
 import scmle.artifacts.bundle
 from scmle.contracts import records
 from scmle.contracts import signing
+from scmle.contracts import tasks
 import scmle.contracts.evaluation
 import scmle.contracts.evidence
 from scmle.evaluation import policies
@@ -25,6 +30,7 @@ from scmle.evaluation.release import guard
 import scmle.evaluation.release.verdict
 from scmle.governance import attestation
 from scmle.pipeline import engine
+from scmle.pipeline import suite
 from scmle.pipeline.stages import examination
 from scmle.pipeline.stages import ingestion
 from scmle.pipeline.stages import interface
@@ -45,6 +51,106 @@ REQUIRED = False
 # scmle learner trains with differential privacy, so none is claimed and
 # the DP gate (G13, G14) is exempt.
 CLAIMED = None
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Catalogue:
+    """The diagnostics a run produces for its task, derived from what runs.
+
+    Nothing is listed by hand: the names are the report diagnostics of the
+    suite (`suite.Suite.lineup`) and the holistic probes the lineup runs
+    (`holistic.assessment.Lineup`: the default suite and the opt-in groups
+    declared), each defined for the task. A probe registered under its
+    catalogue id is therefore a diagnostic a release gate may name, and a
+    retired diagnostic no longer is.
+
+    Attributes:
+        task: The run's task.
+        extended: The opt-in groups declared, by name, with their budgets
+            (`assurance.extended.chosen()`).
+    """
+
+    task: tasks.Task
+    extended: Mapping[str, float | None] = dataclasses.field(
+        default_factory=dict
+    )
+
+    def reports(self) -> frozenset[str]:
+        """The report diagnostics the suite runs for the task.
+
+        Returns:
+            Their names.
+        """
+        return frozenset(
+            member.name
+            for member in suite.Suite.lineup().members
+            if self.task in member.tasks
+        )
+
+    def probes(self) -> frozenset[str]:
+        """The holistic probes the lineup runs for the task.
+
+        A probe whose opt-in group is not declared, a package test and a
+        probe that no row of the catalogue names are left out: their
+        verdicts are recorded, but they never run.
+
+        Returns:
+            Their names (each one's diagnostics file stem).
+        """
+        lineup = scmle.evaluation.holistic.assessment.Lineup.choose(
+            self.extended
+        )
+        lineup.load()
+        return frozenset(
+            slot.name
+            for slot in lineup.slots()
+            if not slot.reason and self.task in slot.kind.tasks
+        )
+
+    def names(self) -> frozenset[str]:
+        """Every diagnostic produced for the task.
+
+        Returns:
+            The report diagnostics and the probes.
+        """
+        return self.reports() | self.probes()
+
+    @classmethod
+    def declared(cls, board: engine.Board) -> Self:
+        """The catalogue of a run.
+
+        Args:
+            board: The run's board, holding the task and `assurance`.
+
+        Returns:
+            The catalogue of the run's task and declared opt-in groups.
+        """
+        return cls(
+            task=board.get(profiling.Partition).task,
+            extended=board.services.spec.assurance.extended.chosen(),
+        )
+
+    @staticmethod
+    def verdicts(evaluation: records.Layout) -> dict[str, records.Layout]:
+        """The holistic probes' verdicts, as diagnostic reports.
+
+        Each verdict layout carries `status` and `available`, which a
+        diagnostic gate reads (`release.assessment.Diagnostics.adjudge`).
+        No probe shares a name with a report (`summary.Audit.write`).
+
+        Args:
+            evaluation: The evaluation document; its `ASSESSMENT` entry is
+                the encoded holistic assessment.
+
+        Returns:
+            Probe name to its encoded verdict; empty when the record holds
+            no assessment.
+        """
+        layout = evaluation.get(ASSESSMENT)
+        if layout is None:
+            return {}
+        found = scmle.evaluation.holistic.assessment.Assessment.decode(layout)
+        return found.layouts()
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
@@ -156,6 +262,11 @@ class Releasing(interface.Stage):
     ) -> None:
         """Records the release verdict (`judge`) in the evaluation document.
 
+        The holistic assessment the verdict rules on is the one the card
+        reconciled (`ASSESSMENT`), so it is written again to
+        `diagnostics/assessment.json` first: the file and the result's
+        assessment are the same record.
+
         Args:
             board: The run's board, holding the task, metric and diagnostics.
             store: The run store receiving the files.
@@ -163,6 +274,9 @@ class Releasing(interface.Stage):
                 test metrics; the release policy, evaluation and evidence
                 entries are added to it.
         """
+        reconciled = evaluation.get(ASSESSMENT)
+        if reconciled is not None:
+            store.write("diagnostics/assessment.json", reconciled)
         evaluation.update(self.judge(board, store, evaluation).entries())
 
     def judge(
@@ -181,7 +295,8 @@ class Releasing(interface.Stage):
         assessment beside the criteria, a missing assessment blocks, and the
         outcome is also gated by the reliability plan, the release
         attestation and the evidence index, which is signed when a signing
-        key is configured.
+        key is configured. A diagnostic gate reads the reports and the
+        probes' verdicts the run produces (`Catalogue`).
 
         Args:
             board: The run's board, holding the task, metric and diagnostics.
@@ -191,19 +306,21 @@ class Releasing(interface.Stage):
 
         Returns:
             The verdict.
+
+        Raises:
+            UnsupportedError: If a diagnostic gate names a diagnostic the
+                run does not produce for its task.
         """
-        partition = board.get(profiling.Partition)
-        task = partition.task
-        metric = partition.metric
+        metric = board.get(profiling.Partition).metric
         policy = policies.Policy(
-            task=task,
+            task=board.get(profiling.Partition).task,
             metric=metric.name,
             greater=metric.maximize,
             criteria=board.services.spec.problem.criteria,
         ).derive()
         if policy is None:
             return self.abstain(store)
-
+        policy.confine(Catalogue.declared(board).names())
         index = self.index(board, store, policy)
         key = signing.Signer.keying(None)
         if key is not None:
@@ -216,8 +333,9 @@ class Releasing(interface.Stage):
         }
         readings = board.get(examination.Readings)
         gates = self.gate(board, evaluation)
+        reports = {**readings.diagnostics, **Catalogue.verdicts(evaluation)}
         outcome = scmle.evaluation.release.verdict.Verdict.assess(
-            policy, measured, readings.diagnostics, index, gating=gates
+            policy, measured, reports, index, gating=gates
         )
         outcome = guard.Holistic(assessed=gates is not None).check(outcome)
         outcome = guard.Faults(plan=evaluation.get("reliability_plan")).check(

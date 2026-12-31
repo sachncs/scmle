@@ -196,7 +196,9 @@ def test_a_failed_attestation_check_keeps_its_reason(monkeypatch, caplog):
     from scmle.evaluation.release import verdict
     from scmle.pipeline import stages
 
-    policy = types.SimpleNamespace(metrics=(), model_dump=lambda mode: {})
+    policy = types.SimpleNamespace(
+        metrics=(), model_dump=lambda mode: {}, confine=lambda produced: None
+    )
     index = types.SimpleNamespace(
         sign=lambda key: None, verify=lambda key: False, encode=dict
     )
@@ -219,7 +221,8 @@ def test_a_failed_attestation_check_keeps_its_reason(monkeypatch, caplog):
         get=held.__getitem__,
         services=types.SimpleNamespace(
             spec=types.SimpleNamespace(
-                problem=types.SimpleNamespace(criteria={"rmse": 1.0})
+                problem=types.SimpleNamespace(criteria={"rmse": 1.0}),
+                assurance=tasks.Assurance(),
             )
         ),
     )

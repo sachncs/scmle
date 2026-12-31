@@ -17,6 +17,7 @@ from scmle.evaluation.holistic import verdict
 from scmle.evaluation.release import finding
 from scmle.evaluation.release import gating
 from scmle.evaluation.release import guard
+import scmle.evaluation.release.assessment
 from scmle.evaluation.release.finding import Kind
 from scmle.evaluation.release.verdict import Verdict
 from scmle.pipeline.stages import examination
@@ -247,6 +248,81 @@ class TestStage(Kit):
         assert gated.rules.optouts == {"privacy": "no member data"}
         # parity 0.3 holds the C1 interval [0.2, 0.4]: not breached.
         assert not any(item.name == "fairness.C1" for item in gated.findings())
+
+
+class TestCatalogue(Kit):
+    """The diagnostics a release gate may name, derived from what runs."""
+
+    def test_the_retired_diagnostics_are_not_produced(self):
+        names = releasing.Catalogue(task=tasks.Task.BINARY).names()
+        # The report suite's and the holistic probes' diagnostics: the
+        # probes replaced the robustness, adversarial validation and
+        # fairness reports (I6, I1, C1-C4), which no longer run.
+        assert {
+            "metric_uncertainty",
+            "slice_performance",
+            "permutation_importance",
+            "corruption_severity",
+            "drift_domain",
+            "fairness_parity",
+        } <= names
+        assert not {"robustness", "adversarial_validation", "fairness"} & names
+
+    def test_the_names_follow_the_task(self):
+        binary = releasing.Catalogue(task=tasks.Task.BINARY).names()
+        regression = releasing.Catalogue(task=tasks.Task.REGRESSION).names()
+        assert "classification_report" in binary
+        assert "classification_report" not in regression
+        assert "residuals" in regression
+        assert "residuals" not in binary
+
+    def test_an_opt_in_probe_runs_only_when_its_group_is_declared(self):
+        task = tasks.Task.BINARY
+        assert "triggers" not in releasing.Catalogue(task=task).names()
+        declared = releasing.Catalogue(task=task, extended={"poisoning": 5.0})
+        assert "triggers" in declared.names()
+
+    def test_a_gate_on_a_probe_reads_its_verdict(self, monkeypatch):
+        failed = self.make("I1", status=verdict.Status.FAIL)
+        table = self.table(monkeypatch, self.recorded(drift_domain=failed))
+        stored = assessment.Assessment(
+            verdicts={"drift_domain": failed},
+            table=table,
+            review=multiplicity.Multiplicity().review({}),
+            decision=gates.Gates.default().rule(table),
+        ).encode()
+        reports = releasing.Catalogue.verdicts({releasing.ASSESSMENT: stored})
+        assert reports == {"drift_domain": failed.encode()}
+        assert releasing.Catalogue.verdicts({}) == {}
+        gate = evaluation.Requirement(
+            name="drift_domain",
+            action=evaluation.Remedy.BLOCK,
+            evidence=("diagnostics/drift_domain.json",),
+        )
+        found = scmle.evaluation.release.assessment.Diagnostics(
+            reports=reports
+        ).adjudge(gate)
+        assert not found.passed
+        assert found.blocking
+        assert found.reason == "diagnostic 'drift_domain' reported failure"
+
+    def test_the_release_writes_the_reconciled_assessment(self, monkeypatch):
+        written: dict[str, object] = {}
+        store = types.SimpleNamespace(write=written.__setitem__)
+        verdict_record = releasing.Verdict(policy=None, outcome={}, evidence={})
+        monkeypatch.setattr(
+            packaging.Packaging,
+            "judge",
+            lambda self, board, store, evaluation: verdict_record,
+        )
+        reconciled = {"verdicts": {}, "reconciliation": {"passed": True}}
+        evaluation_record = {releasing.ASSESSMENT: reconciled}
+        packaging.Packaging().release(object(), store, evaluation_record)
+        assert written == {"diagnostics/assessment.json": reconciled}
+        assert evaluation_record[releasing.ASSESSMENT] is reconciled
+        written.clear()
+        packaging.Packaging().release(object(), store, {})
+        assert written == {}
 
 
 class TestInterval:
