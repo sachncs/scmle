@@ -29,6 +29,7 @@ from typing import ClassVar
 import numpy
 import pandas
 
+from scmle.contracts import errors
 from scmle.contracts import tasks
 from scmle.evaluation import diagnostics
 from scmle.evaluation.holistic import probe
@@ -263,6 +264,8 @@ class Tally(probe.Probe):
         if trials == 0:
             return self.refuse("no cases to count", detail)
         interval = probe.Interval.exact(count, trials, level)
+        if interval.low is None or interval.high is None:
+            raise errors.ScmleError("an exact interval came without bounds")
         low, high = float(interval.low), float(interval.high)
         if threshold.breached(low, high):
             status = verdict.Status.FAIL

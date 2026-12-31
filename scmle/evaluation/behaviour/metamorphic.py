@@ -34,6 +34,7 @@ from collections.abc import Mapping
 import dataclasses
 import logging
 from typing import Any
+from typing import cast
 from typing import ClassVar
 
 import numpy
@@ -46,6 +47,8 @@ from sklearn import naive_bayes
 from sklearn import neighbors
 from sklearn import tree
 
+from scmle.contracts import errors
+from scmle.contracts import models
 from scmle.contracts import tasks
 from scmle.evaluation import diagnostics
 from scmle.evaluation.behaviour import invariance
@@ -116,7 +119,9 @@ class Sample:
         Returns:
             The clone's predictions for the evaluation rows.
         """
-        model = base.clone(estimator).fit(self.reference, self.labels)
+        model = cast("models.Estimator", base.clone(estimator)).fit(
+            self.reference, self.labels
+        )
         return numpy.asarray(model.predict(self.features))
 
 
@@ -573,7 +578,9 @@ class Metamorphic(probe.Probe):
         }
         if not moved:
             return None
-        return base.clone(inputs.estimator).set_params(**moved)
+        return cast(
+            "models.Estimator", base.clone(inputs.estimator)
+        ).set_params(**moved)
 
     def assess(self, inputs: diagnostics.Input) -> verdict.Verdict:
         """Refits under every relation and counts disagreeing rows.
@@ -671,6 +678,8 @@ class Metamorphic(probe.Probe):
                 "low": interval.low,
                 "high": interval.high,
             }
+            if interval.low is None or interval.high is None:
+                raise errors.ScmleError("an exact interval came without bounds")
             margin = float(interval.low) - bar.value
             if worst is None or margin > worst[0]:
                 worst = (margin, label, interval)
@@ -683,6 +692,8 @@ class Metamorphic(probe.Probe):
         if worst is None:
             return self.refuse("no relation could be refitted", detail)
         interval = worst[2]
+        if interval.low is None or interval.high is None:
+            raise errors.ScmleError("an exact interval came without bounds")
         breached = bar.breached(float(interval.low), float(interval.high))
         raised = sorted(k for k, outcome in found.items() if outcome.error)
         logger.info("metamorphic: deciding relation %s", worst[1])
