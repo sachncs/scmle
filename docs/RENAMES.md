@@ -6637,3 +6637,8 @@ module (no aliases are kept).
 - `scmle.evaluation.calibration.groups.Horizon` (J7) -> `scmle.evaluation.calibration.survival.Horizon`
 - `scmle.explainability.faithfulness.Value` (A3/H17) -> `scmle.explainability.shadows.Value`
 - `scmle.evaluation.privacy.membership.Membership` -> `scmle.evaluation.privacy.separation.Membership`
+
+## Typing repairs (B6)
+
+- `scmle.contracts.errors.ScmleError.reason(error)` -> `ScmleError.disclose(error)`, so the `reason` attribute of `TokenError`, `DeniedError`, `RefusedError` and `TornError` no longer shadows it
+- `scmle.deploy.release_state.STATE_FILE`, `STATE_FORMAT` (and `status.STATE_FILE`, `status.STATE_FORMAT`) -> `scmle.contracts.releases.FILE`, `releases.FORMAT`, so `scmle.trail` reads the release-state format without importing `scmle.deploy`
