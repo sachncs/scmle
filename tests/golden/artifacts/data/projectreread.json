@@ -22,7 +22,7 @@
      "fragile": 0.1,
      "leak": 0.6,
      "margin": 0.0,
-     "pii": 0.005,
+     "pii": 0.005465,
      "slack": 0.05
     },
     "optout": {}
@@ -89,6 +89,7 @@
    },
    "failure": "unconfirmed",
    "fairness": {
+    "graph": {},
     "impact": 0.8,
     "mitigation": null,
     "opportunity": 0.1,

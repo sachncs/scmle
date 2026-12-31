@@ -50,6 +50,9 @@ class Fairness(sections.Section):
         power: Power a group must reach to detect a gap of `parity`; a
             smaller group is `not_assessable` (C19). Derivation: 0.80, the
             conventional power of section 3.2.
+        graph: Causal graph over the features for counterfactual fairness
+            (C23), as each node with the list of its parents; empty when
+            none is declared, and C23 is then unassessable.
     """
 
     closed: ClassVar[bool] = True
@@ -78,6 +81,7 @@ class Fairness(sections.Section):
     opportunity: float = pydantic.Field(default=0.10, gt=0.0, lt=1.0)
     impact: float = pydantic.Field(default=0.80, gt=0.0, le=1.0)
     power: float = pydantic.Field(default=0.80, gt=0.0, lt=1.0)
+    graph: dict[str, list[str]] = pydantic.Field(default_factory=dict)
 
     @pydantic.field_validator("mitigation")
     @classmethod
