@@ -689,13 +689,19 @@ class Decomposition(Consistency):
         Returns:
             The interval shifted down by `bias` (unchanged when it is NaN).
         """
-        if not math.isfinite(bias) or not interval.bounded:
+        estimate, low, high = interval.estimate, interval.low, interval.high
+        if (
+            not math.isfinite(bias)
+            or estimate is None
+            or low is None
+            or high is None
+        ):
             return interval
         return dataclasses.replace(
             interval,
-            estimate=interval.estimate - bias,
-            low=interval.low - bias,
-            high=interval.high - bias,
+            estimate=estimate - bias,
+            low=low - bias,
+            high=high - bias,
         )
 
 

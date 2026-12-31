@@ -137,7 +137,7 @@ class Band(Region):
         predicted = self.predictions(inputs)
         observed = numpy.asarray(inputs.target, dtype=float)
         calibrator = conformal.Regression.calibrate(
-            observed[calibration], predicted[calibration]
+            observed[calibration].tolist(), predicted[calibration].tolist()
         )
         low, high = calibrator.interval(predicted[scored], nominal)
         return (observed[scored] >= low) & (observed[scored] <= high)
@@ -319,7 +319,7 @@ class Coverage(probe.Probabilistic):
 
     def split(
         self, inputs: diagnostics.Input
-    ) -> tuple[Split | None, verdict.Verdict | None]:
+    ) -> tuple[Split, None] | tuple[None, verdict.Verdict]:
         """The covered flags, or the refusal when no region can be built.
 
         Args:
@@ -362,9 +362,10 @@ class Marginal(Coverage):
         Returns:
             The verdict against `cover`.
         """
-        split, refusal = self.split(inputs)
-        if split is None:
-            return refusal
+        attempt = self.split(inputs)
+        if attempt[1] is not None:
+            return attempt[1]
+        split = attempt[0]
         hits, rows = int(split.flags.sum()), len(split.flags)
         count = coverage.Binomial(covered=hits, rows=rows)
         detail = {
@@ -432,9 +433,10 @@ class Groupwise(Coverage):
         columns = [c for c in inputs.sensitive if c in inputs.features]
         if not columns:
             return self.refuse("no declared group column")
-        split, refusal = self.split(inputs)
-        if split is None:
-            return refusal
+        attempt = self.split(inputs)
+        if attempt[1] is not None:
+            return attempt[1]
+        split = attempt[0]
         nominal = self.level()
         measured = coverage.Coverage(covered=split.flags, nominal=nominal)
         slices: list[Slice] = []
@@ -549,9 +551,10 @@ class Intervals(Coverage):
         Returns:
             The verdict on the combined p-value against `alpha`.
         """
-        split, refusal = self.split(inputs)
-        if split is None:
-            return refusal
+        attempt = self.split(inputs)
+        if attempt[1] is not None:
+            return attempt[1]
+        split = attempt[0]
         hits, rows = int(split.flags.sum()), len(split.flags)
         deficit = coverage.Binomial(covered=hits, rows=rows).deficit(
             self.nominal, len(split.calibration)
