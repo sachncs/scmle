@@ -16,6 +16,12 @@ its catalogue ids (plan/research/ml_testing.md section 2.7, G1 to G22):
 - `release`: k-anonymity and l-diversity (G21) and distance to the
   closest record (G19) of a released table.
 - `pii`: personal data in feature columns, names and outputs (G20).
+- `entity`: membership inference at the level of an entity (G9).
+- `inversion`: model inversion of classes that stand for individuals
+  (G11).
+- `exposure`: the exposure of secret canaries (G16).
+- `synthetic`: verbatim extraction against duplication (G17) and the
+  singling-out, linkability and inference risk (G18) of a released table.
 """
 
 import logging

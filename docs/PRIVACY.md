@@ -41,6 +41,8 @@ per unit of 1 / FPR); with fewer the attack reads unassessable.
 | `rmia` | G5 | opt-in | RMIA, the target's likelihood relative to the references'. |
 | `canary` | G8 | opt-in | 20 mislabelled canaries refitted in; their TPR at 1% FPR of the controls. |
 | `memorization` | G15 | opt-in | Feldman-Zhang memorization: the share of development rows memorised above 0.5. |
+| `entity_membership` | G9 | opt-in | Entity-level attack under dependent rows: the signal averaged over each entity of the run's group column (members in the development rows, non-members only in the evaluation rows), bootstrapped over entities and held to the shared decision. Needs at least 10 entities a side and the group column in the development rows. |
+| `exposure` | G16 | opt-in | Secret-sharer exposure: 10 random canaries with wrong targets are written 10 times each into the training rows and the model is refitted; their signals are ranked against 100 never-inserted canaries. Fails when a one-sided Mann-Whitney test gives p < 0.05; the mean exposure in bits (at most log2(101) = 6.7) is reported. |
 
 G2, G4, G5 and G15 share one pool of 16 reference models, each refitted on
 a random half of the pooled rows, so the pool is paid for once per fitted
@@ -59,6 +61,7 @@ as a variable for the planted-defect study to revisit.
 | --- | --- | --- | --- |
 | `reconstruction` | G12 | every project (linear models) | Given every other training row and the released coefficients of a generalised linear model, is the missing row rebuilt in closed form? Fails when more than one target in ten (100 targets) is rebuilt closer than any other row. |
 | `attribute` | G10 | opt-in | Does querying the model reveal a training row's sensitive attribute better than imputing it from the population? The statistic is the lift over an imputation baseline; a lift whose interval excludes 0 is a leak. |
+| `model_inversion` | G11 | opt-in | Model inversion for classes that stand for individuals: each class's probability is maximised (ART's MIFace on a logistic regression, a seeded black-box hill climb otherwise) and the result's distance to the nearest training row of its class is compared with its distance to the nearest held-out row, the two sets cut to one size. Fails when a one-sided Wilcoxon signed-rank test across classes (at most 50, at least 5) gives p < 0.05. |
 
 Black-box attribute inference on its own often only rediscovers the
 population correlation, which is why G10 is measured against imputation.
@@ -94,8 +97,12 @@ with every verdict.
 
 Each unit's hit rate gets a Clopper-Pearson interval at a
 Bonferroni-adjusted level over the units, and the worst unit's lower
-bound is held to 0.005 (`holistic.probe.NOISE`, half the 1% rate to
-detect). The sample of cells per unit is derived from that rate: the fewest
+bound is held to 0.005465 (`holistic.probe.NOISE`, the midpoint between
+the measured clean false-hit bound 0.00093, `holistic.probe.CLEAN`, and
+the 1% rate to detect). The clean bound is measured by a unit test on a
+generated corpus of 22 clean column kinds at 4000 cells each, none of
+which the recognizers misread; a four-part version number is still read
+as an IPv4 address, a systematic false hit no rate covers. The sample of cells per unit is derived from that rate: the fewest
 cells whose adjusted lower bound exceeds the ceiling with probability 0.80
 when a unit's true rate is 1% (about 3900 cells for 10 units). A unit with
 fewer strings is scanned whole and listed as underpowered. A text or
@@ -104,11 +111,11 @@ rows), or an integer column that is a near-dense row number, is a direct
 identifier and fails on its own.
 
 The default release gate `identifiers` reads G20 with
-`assurance.gates.pii`, whose default is 0.005, half the planted rate;
+`assurance.gates.pii`, whose default is 0.005465, the same ceiling;
 see [`EVALUATION.md`](EVALUATION.md#gate-variables) for why it sits
 below the rate it is meant to flag.
 
-## Released tables (G19, G21)
+## Released tables (G17, G18, G19, G21)
 
 These read a table the run releases (raw, aggregated or synthetic) and its
 quasi-identifiers. The pipeline releases no table and declares none, so in
@@ -119,6 +126,8 @@ a run they read `unassessable: no released table declared`.
 | `anonymity` | G21 | k-anonymity: the smallest class of rows sharing every quasi-identifier must hold at least 5 rows (re-identification risk at most 20%). Exact. |
 | `diversity` | G21 | l-diversity: every class must hold at least 2 distinct sensitive values; entropy-l and t-closeness are reported. |
 | `closest` | G19 | Distance to the closest record: the share of released rows closer to training rows than to held-out rows must not exceed 0.5 (Clopper-Pearson lower bound). A pass is weak evidence: attacks can succeed where this check passes. |
+| `disclosure` | G18 | Anonymeter's singling-out, linkability and inference attacks, written in-house (anonymeter does not install on the supported Python): each risk is (training success - control success) / (1 - control success), with conservative Clopper-Pearson bounds at a Bonferroni level over the three attacks. Fails when any risk's lower bound exceeds 0; every attack is listed, failing first. Opt-in (`privacy`). |
+| `verbatim` | G17 | Verbatim extraction against duplication: each distinct training row's copies in the release are regressed on how often it occurs in training (Poisson); fails when the slope is positive at p < 0.01. Every row occurring once leaves the slope undefined, so it reads unassessable. Opt-in (`privacy`). |
 
 ## What a pass does not prove
 
