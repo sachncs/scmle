@@ -6504,3 +6504,122 @@ unless noted. Nothing keeps an alias: replace the old name to migrate.
 - `command.main`, `run`, `verify` -> the `command.Action` subclasses (`Prepare`, `Run`, `Verify`) and `Action.main`
 - `fixture.now`, `sanction`, `train` -> `fixture.Fixture.now`, `Fixture().sanction`, `.train`
 - `stages.prepare`, `package`, `compare`, `drill`, `rollback` -> `stages.Rehearsal.prepare`, `.package`, `.compare`, `.drill`, `.rollback`; `serve`, `score`, `mirror`, `instrument`, `corroborate`, `reject`, `tamper` -> `stages.Live.serve`, `.score`, `.mirror`, `.instrument`, `.corroborate`, `.reject`, `.tamper`
+
+## Responsible ML configuration (R2)
+
+The keys below are refused with a message naming their replacement; stored
+configurations are not migrated, and a configuration of version 1 is
+refused (`CONFIG_VERSION` is 2).
+
+### `scmle.contracts.tasks`
+
+- `sections.Parity` -> `equity.Fairness` (`tasks.Fairness`); its `column`, `criterion`, `trigger`, `reduction` and `cost` are removed (`column` -> `sensitive`, `criterion` and `trigger` -> the gate variables `parity` and `opportunity`, `reduction` and `cost` -> the AIF360 `mitigation` and its CM13 cost check); new fields `privileged`, `parity`, `opportunity`, `impact`, `power`
+- `fairness.mitigation` values `none`, `reweighing`, `group_thresholds` -> None, `Reweighing` (`tasks.REWEIGHING`), `RejectOptionClassification` (any AIF360 mitigation class name)
+- `Dataset.sensitive` (stored `data.sensitive`, long name `sensitive_columns`) -> `Fairness.sensitive` (stored `fairness.sensitive`)
+- new section `holistic.Assurance` (`tasks.Assurance`, stored `assurance`) with `extended` (`holistic.Extended`), `gates` (`holistic.Gates`), `optout` and `budget`
+
+### `scmle.api.project` and `scmle.cli`
+
+- `Project(sensitive=...)` -> `Project(fairness=tasks.Fairness(sensitive=...))`; new keyword `assurance`
+- `--mitigation {none,reweighing,group_thresholds}` -> `--mitigation NAME` (an AIF360 class name); new flags `--privileged COLUMN=VALUE`, `--extended GROUP=SECONDS`, `--optout GATE=REASON`
+
+## Responsible ML fairness (R2)
+
+Every fairness metric and mitigation AIF360 supports now comes from AIF360;
+the in-house rate, threshold-search and reweighing code is deleted, not
+kept behind an alias.
+
+### `scmle.evaluation`
+
+- package `evaluation.equity` -> `evaluation.fairness`; probe names `equity_*` -> `fairness_*`
+- `fairness.Fairness`, `fairness.Selection`, `fairness.Bias` (the module `evaluation/fairness.py`) -> `fairness.report.Report`, `report.Selection`, `report.Bias` (each group's rates are AIF360's `ClassificationMetric`)
+- `mitigation.Mitigation.judge`, `mitigation.Rate` (`Parity`, `Opportunity`), `mitigation.CRITERIA`, `mitigation.MIN_POSITIVES` (group thresholds) -> removed; the remedy stage runs the AIF360 mitigation `fairness.mitigation` names (`fairness.mitigation.Mitigation.lookup`, `Mitigation.names`)
+- `reweighing.Reweighing.weigh` -> `fairness.weights.Weights.weigh` (AIF360's Reweighing); `Reweighing.bins`, `Reweighing.discretise`, `reweighing.MAX_BINS` -> `weights.Bands.count`, `Bands.cut`, `weights.BANDS`
+- `fairness.harm.Harm.method` (the class it checks) -> `Harm(chosen)` (the mitigation instance that ran; `method` stays the default)
+
+### `scmle.pipeline.stages`
+
+- `examination.Examination.corroborate` -> removed (no group thresholds to corroborate on the released rows)
+- `remedy.Remedy.outfold` -> `remedy.Remedy.bench`; `Remedy.mitigate(board, selected, pipeline, decision)` -> `Remedy.mitigate(board, selected, pipeline)`; the stored mitigation record holds `mitigation`, `probe`, `verdict` and `harm`
+
+### `scmle.decision.constraints`
+
+- `rates.Cohort.tabulate` and `rates.Prevalence.count` read AIF360's counts (`rates.Cohort.metrics`, `rates.Rate.count`); `Rate.parts` stays for the cluster bootstrap
+
+## Responsible ML holistic assessment (R2)
+
+### `scmle.evaluation`
+
+- diagnostic `diagnostics.Reliability` (multiclass) writes `reliability.json`, no longer `calibration.json`, which stays the binary `diagnostics.Calibration` report; a multiclass release diagnostic gate names `reliability`
+- `holistic.multiplicity.Multiplicity.review` no longer raises on a family that mixes corrections: it applies the strictest (`multiplicity.STRICTNESS`) and records every declared one in `Family.declared`
+- `holistic.matrix.Matrix.place`, `Matrix.settle` -> `matrix.Cell.place`, `Cell.settle(needs, optout, covered=...)`; new `Matrix.record`
+- `holistic.gates.Privacy` holds G6 to `bars.Operating` (`probe.MULTIPLE` x the achieved FPR, the probe's own bar); `Identifiers.pii` defaults to `probe.NOISE`; new `Gates.configure(variables, optouts)`, `Gates.waived`, `Differential.beta`
+- `privacy.pii.Scan.cells` -> `Scan.size(units)`, derived from `Scan.rate` (`probe.PII`) and `Scan.power`; `Scan.pii` is `probe.NOISE`
+- new `holistic.assessment` (`Lineup`, `Assessment.conduct`, `Assessment.reconcile`, `Assessment.layouts`) and `holistic.probe.Stored.reload`, the one model round trip of A7 and H23
+
+## Responsible ML release gates (R2)
+
+The default release gate set (plan/research/ml_testing.md section 3.2)
+decides release whenever `problem.criteria` is declared. A release fairness
+gate a policy declares is refused, never applied: the default fairness gate
+holds AIF360's audited gaps to `fairness.parity`, `fairness.opportunity` and
+`fairness.impact`.
+
+### `scmle.evaluation.release`
+
+- `verdict.Verdict.assess(policy, metrics, diagnostics, fairness, index)` -> `Verdict.assess(policy, metrics, diagnostics, index, *, gating=None)`; new `Verdict.assurance` (`gating.Assurance`: the rulings, opt-outs and claims), written under `assurance` in `release_evaluation.json`
+- `assessment.Fairness` (`disparities`, `audit`) and `assessment.Assessment.fairness` -> removed; a declared `Criteria.release.fairness` gate reads as a failed blocking `fairness` finding (`Assessment.retire`) and its evidence is no longer cited
+- new `gating.Gating` (`configure`, `findings`, `assurance`), `finding.Kind.GATE`, `finding.Finding.interval`, `guard.Holistic`
+
+### `scmle.pipeline.stages`
+
+- `releasing.Releasing.judge` no longer feeds the `fairness` diagnostic to the release policy; it rules the default gates on the holistic assessment in the evaluation record (`releasing.ASSESSMENT`) through `Releasing.gate`, and blocks without one
+
+## Responsible ML model card v3 (R2)
+
+The model card is version 3, filled from the holistic assessment. A card
+of another version (or with no version) is refused on read, never
+migrated.
+
+### `scmle.governance`
+
+- `model_card.Card.assemble(manifest, profile, bundle, evaluation, model_fingerprint)` -> `Card.assemble(*, manifest, profile, bundle, fingerprint, assessed)`; `assessed` is the run's `holistic.assessment.Assessment` (None states that the release status is unknown)
+- `model_card.Card.evaluation` and `Card.resources` -> removed (every number the card states now reconciles with the assessment; the evaluation numbers stay in `evaluation.json`); new `Card.evidence` (`findings.Findings`), written as `sections`, `coverage`, `gates`, `waivers`, `optouts` and `reconciliation`
+- `model_card.Card.caveat(release)` -> `Card.caveat(findings.Findings)`; the release limitation comes from the default gates' rulings (`findings.Findings.caveat`), no longer from `release_evaluation`
+- new `model_card.Card.decode`, `Card.read`, `Card.reconcile`, `model_card.KEYS`, and the module `findings` (`Entry`, `Row`, `Judgement`, `Findings`, `MEASURED`, `HOMES`, `MOVED`)
+
+### `scmle.pipeline.stages`
+
+- `packaging.Packaging.certify` fills the card from the assessment in the evaluation record (`releasing.ASSESSMENT`) and writes it back with the card reconciliation (N2), which the card gate reads
+
+## Responsible ML wiring, diagnostics and report (R2)
+
+The report diagnostics that the holistic suite now runs as tests are no
+longer computed as reports, so no number is computed twice. Old files are
+not rewritten; read the new ones.
+
+### Diagnostics files
+
+- `diagnostics/robustness.json` (`robustness.Robustness`) -> `diagnostics/corruption_severity.json` (`stress.corruption.Severity`, I6)
+- `diagnostics/adversarial_validation.json` (`shift.Adversary`) -> `diagnostics/drift_domain.json` (`stress.drift.Domain`, I1)
+- `diagnostics/fairness.json` (`fairness.Selection`, `fairness.Bias`) -> `diagnostics/fairness_parity.json`, `fairness_impact.json`, `fairness_opportunity.json`, `fairness_odds.json`, `fairness_residual.json` and the other `fairness_*.json` verdicts
+- multiclass `diagnostics/calibration.json` -> `diagnostics/reliability.json`
+- new `diagnostics/<name>.json` for every holistic test, `diagnostics/assessment.json` (`holistic.assessment.Assessment.encode`) and `diagnostics/attribution.json` (`explainability.suite.Attribution`)
+
+### `scmle.pipeline`
+
+- `suite.Suite.lineup` no longer holds `fairness.Selection`, `fairness.Bias`, `robustness.Robustness` or `shift.Adversary`
+- `stages.summary.Summary` (the report diagnostics) -> `summary.Inspection`, with `summary.Summary` its subclass; new `summary.Audit` (`conduct`, `register`, `allowance`, `facts`, `write`), which runs `holistic.assessment.Assessment.conduct` and writes the files above
+- `stages.assessment.Exam` gains `audit` (`summary.Audit`); `remedy.Remedy.mitigate` loses its `decision` argument (see the fairness section above)
+
+### `scmle.artifacts`
+
+- new `results.Run.assessment` (the encoded holistic assessment, or None) and the module `coverage` (`Coverage`, `Block` and one block per axis, `ORDER`); `report.html` opens with the coverage matrix, then the axis blocks and the multiplicity summary
+
+### `scmle.explainability`
+
+- new `suite.Attribution` (`pair`, `encode`, `decode`) and `suite.TOP`
+
+### docs
+
+- new pages `docs/EVALUATION.md`, `docs/FAIRNESS.md`, `docs/ROBUSTNESS.md`, `docs/PRIVACY.md`, `docs/EXPLAINABILITY.md`, `docs/CONFIG.md` and `docs/MODEL_CARD.md`
