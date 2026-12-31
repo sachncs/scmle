@@ -30,8 +30,10 @@ import numpy
 import pandas
 import shap
 
+from scmle.contracts import errors
 from scmle.contracts import tasks
 from scmle.evaluation import diagnostics
+from scmle.explainability import codec
 
 logger = logging.getLogger(__name__)
 
@@ -68,14 +70,14 @@ class Link(abc.ABC):
     Attributes:
         name: The stored name of the link.
         output: shap's `tree_output` for this space ("" when none).
-        tasks: The tasks the space is defined for.
+        kinds: The tasks the space is defined for.
         natural: Whether a model-agnostic explainer explains this space.
         registry: Every concrete subclass, in definition order.
     """
 
     name: ClassVar[str]
     output: ClassVar[str] = ""
-    tasks: ClassVar[frozenset[tasks.Task]]
+    kinds: ClassVar[frozenset[tasks.Task]]
     natural: ClassVar[bool] = False
     registry: ClassVar[list[type["Link"]]] = []
 
@@ -101,7 +103,7 @@ class Link(abc.ABC):
             An instance of the matching link, None when none matches.
         """
         for kind in Link.registry:
-            if kind.output == output and task in kind.tasks:
+            if kind.output == output and task in kind.kinds:
                 return kind()
         return None
 
@@ -116,9 +118,31 @@ class Link(abc.ABC):
             An instance of the natural link, None when the task has none.
         """
         for kind in Link.registry:
-            if kind.natural and task in kind.tasks:
+            if kind.natural and task in kind.kinds:
                 return kind()
         return None
+
+    @classmethod
+    def require(cls, task: tasks.Task) -> "Link":
+        """The natural link of a task that must have one.
+
+        Args:
+            task: The task type.
+
+        Returns:
+            An instance of the natural link.
+
+        Raises:
+            ScmleError: If the task has no natural link, which the caller
+                refuses before asking.
+        """
+        link = cls.default(task)
+        if link is None:
+            logger.error("a per-row loss was asked of a task with no link")
+            raise errors.ScmleError(
+                f"no natural link space for the {task.value} task"
+            )
+        return link
 
     @abc.abstractmethod
     def apply(self, estimator: Any, frame: pandas.DataFrame) -> numpy.ndarray:
@@ -169,7 +193,7 @@ class Probability(Link):
 
     name = "probability"
     output = "probability"
-    tasks = diagnostics.CLASSIFICATION
+    kinds = diagnostics.CLASSIFICATION
     natural = True
 
     def apply(self, estimator: Any, frame: pandas.DataFrame) -> numpy.ndarray:
@@ -231,7 +255,7 @@ class Logit(Link):
 
     name = "logit"
     output = "log_odds"
-    tasks = diagnostics.BINARY_ONLY
+    kinds = diagnostics.BINARY_ONLY
 
     def apply(self, estimator: Any, frame: pandas.DataFrame) -> numpy.ndarray:
         """The log-odds of the predicted positive-class probability.
@@ -272,7 +296,7 @@ class Value(Link):
 
     name = "value"
     output = "raw_value"
-    tasks = diagnostics.REGRESSION_ONLY
+    kinds = diagnostics.REGRESSION_ONLY
     natural = True
 
     def apply(self, estimator: Any, frame: pandas.DataFrame) -> numpy.ndarray:
@@ -349,6 +373,47 @@ class Attribution:
             base=link.select(numpy.array(base)),
             link=link,
             **fields,
+        )
+
+    @classmethod
+    def read(
+        cls,
+        found: shap.Explanation | list[shap.Explanation],
+        link: Link | None,
+        *,
+        features: tuple[str, ...],
+        method: str,
+        mode: Mode,
+    ) -> Self:
+        """Shapes the explanation shap returned for one input.
+
+        Args:
+            found: What the shap explainer returned.
+            link: The space the values add up in.
+            features: The feature names, in column order.
+            method: The explainer's name.
+            mode: What the values are true to.
+
+        Returns:
+            The attribution.
+
+        Raises:
+            ScmleError: If shap returned one explanation per input, which
+                it does only for several inputs, or the task has no link,
+                which the explainer's `refusal` refuses first.
+        """
+        if link is None or isinstance(found, list):
+            logger.error("shap gave no single explanation in a link space")
+            raise errors.ScmleError(
+                "shap gave no single explanation in a link space"
+            )
+        return cls.shape(
+            found.values,
+            found.base_values,
+            link,
+            features=features,
+            method=method,
+            mode=mode,
         )
 
     @classmethod
@@ -603,9 +668,8 @@ class Tree(Explainer):
         )
         link = Link.find(str(explainer.model.tree_output), task)
         found = explainer(frame, check_additivity=False)
-        return Attribution.shape(
-            found.values,
-            found.base_values,
+        return Attribution.read(
+            found,
             link,
             features=tuple(frame.columns),
             method=self.name,
@@ -687,98 +751,33 @@ class Permutation(Explainer):
 
         Returns:
             The attribution, in the task's natural link.
+
+        Raises:
+            ScmleError: If the task has no natural link, which `refusal`
+                refuses first.
         """
-        link = Link.default(task)
-        codec = Codec.fit(pandas.concat([frame, background]))
+        link = Link.require(task)
+        coder = codec.Codec.fit(pandas.concat([frame, background]))
         masker = shap.maskers.Independent(
-            codec.encode(background), max_samples=len(background)
+            coder.encode(background), max_samples=len(background)
         )
         evaluations = self.permutations * (2 * frame.shape[1] + 1)
         state = numpy.random.get_state()  # noqa: NPY002 -- shap reseeds the global generator
         try:
             explainer = shap.PermutationExplainer(
-                lambda rows: link.apply(estimator, codec.decode(rows)),
+                lambda rows: link.apply(estimator, coder.decode(rows)),
                 masker,
                 seed=self.seed,
             )
             found = explainer(
-                codec.encode(frame), max_evals=evaluations, silent=True
+                coder.encode(frame), max_evals=evaluations, silent=True
             )
         finally:
             numpy.random.set_state(state)  # noqa: NPY002 -- undo shap's reseed
-        return Attribution.shape(
-            found.values,
-            found.base_values,
+        return Attribution.read(
+            found,
             link,
             features=tuple(frame.columns),
             method=self.name,
             mode=self.mode,
         )
-
-
-@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
-class Codec:
-    """Maps a frame to a float array and back, for shap's maskers.
-
-    Attributes:
-        columns: The column names, in order.
-        dtypes: The original dtype of each column.
-        levels: For each non-numeric column, its values in code order.
-    """
-
-    columns: tuple[str, ...]
-    dtypes: pandas.Series
-    levels: dict[str, numpy.ndarray]
-
-    @classmethod
-    def fit(cls, frame: pandas.DataFrame) -> Self:
-        """Learns the codes of every non-numeric column.
-
-        Args:
-            frame: Every row the codec will see.
-
-        Returns:
-            The codec.
-        """
-        levels = {
-            str(name): pandas.unique(frame[name].to_numpy())
-            for name in frame.columns
-            if not pandas.api.types.is_numeric_dtype(frame[name])
-        }
-        return cls(
-            columns=tuple(frame.columns), dtypes=frame.dtypes, levels=levels
-        )
-
-    def encode(self, frame: pandas.DataFrame) -> numpy.ndarray:
-        """The frame as floats, non-numeric columns as their codes.
-
-        Args:
-            frame: Rows with the codec's columns.
-
-        Returns:
-            A float array, one column per column.
-        """
-        coded = frame.copy()
-        for name, values in self.levels.items():
-            lookup = pandas.Index(values)
-            coded[name] = lookup.get_indexer(frame[name].to_numpy())
-        return coded.to_numpy(dtype=float)
-
-    def decode(self, rows: numpy.ndarray) -> pandas.DataFrame:
-        """The frame a float array encodes.
-
-        Args:
-            rows: An array from `encode` (or a masked mix of such rows).
-
-        Returns:
-            The rows with the original columns and dtypes.
-        """
-        frame = pandas.DataFrame(rows, columns=list(self.columns))
-        for name, values in self.levels.items():
-            frame[name] = values[frame[name].to_numpy().astype(int)]
-        cast = {
-            name: kind
-            for name, kind in self.dtypes.items()
-            if kind != frame[name].dtype
-        }
-        return frame.astype(cast) if cast else frame

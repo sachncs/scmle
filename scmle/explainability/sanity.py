@@ -23,6 +23,7 @@ import dataclasses
 import itertools
 import logging
 from typing import Any
+from typing import cast
 from typing import ClassVar
 
 import numpy
@@ -30,6 +31,8 @@ import pandas
 from scipy import stats
 from sklearn import base
 
+from scmle.contracts import errors
+from scmle.contracts import models
 from scmle.evaluation import diagnostics
 from scmle.evaluation.holistic import probe
 from scmle.evaluation.holistic import verdict
@@ -576,12 +579,12 @@ class Relabel(Scrambler):
         Returns:
             The fitted clone.
         """
-        columns = list(inputs.features.columns)
-        labels = inputs.labels.to_numpy()
+        reference, labels = inputs.development()
         shuffled = pandas.Series(
-            rng.permutation(labels), name=inputs.labels.name
+            rng.permutation(labels.to_numpy()), name=labels.name
         )
-        return base.clone(estimator).fit(inputs.reference[columns], shuffled)
+        fresh = cast("models.Estimator", base.clone(estimator))
+        return fresh.fit(reference[list(inputs.features.columns)], shuffled)
 
 
 class Randomization(Explained):
@@ -634,6 +637,9 @@ class Randomization(Explained):
             Fail when the median similarity reaches the null quantile;
             truncated when the deadline cut an explanation; unassessable
             when the explainer refuses or no twin can be built.
+
+        Raises:
+            ScmleError: If an uncut explanation holds no attribution.
         """
         explainer = self.pick(inputs)
         scrambler = Scrambler.find(inputs.estimator, inputs)
@@ -643,7 +649,7 @@ class Randomization(Explained):
                 "no parameter randomization or refit is defined for "
                 f"{type(inputs.estimator).__name__}"
             )
-        if reason:
+        if reason or scrambler is None:
             return self.refuse(reason)
         sampled = self.sample(inputs)
         planned = self.twins + 1
@@ -656,6 +662,9 @@ class Randomization(Explained):
             found = self.run(sampled, explainer, model)
             if found.cut:
                 return self.truncate(done=done, planned=planned)
+            if found.attribution is None:
+                logger.error("an uncut explanation holds no attribution")
+                raise errors.ScmleError("no evaluation row was explained")
             flats.append(found.attribution.phi.ravel())
         similar = [self.similarity(flats[0], item) for item in flats[1:]]
         null = [

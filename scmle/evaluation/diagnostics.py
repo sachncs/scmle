@@ -21,6 +21,7 @@ import pandas
 from sklearn import metrics
 
 from scmle.contracts import data
+from scmle.contracts import errors
 from scmle.contracts import tasks
 import scmle.contracts.metrics
 import scmle.contracts.tasks
@@ -158,6 +159,23 @@ class Input:
         if self.task is tasks.Task.BINARY and classes is not None:
             return classes[1]
         return None
+
+    def development(self) -> tuple[pandas.DataFrame, pandas.Series]:
+        """The development rows and their labels, for a refit.
+
+        Returns:
+            The development features and the target aligned with them.
+
+        Raises:
+            ScmleError: If either is missing, which a diagnostic that
+                refits refuses before asking.
+        """
+        if self.reference is None or self.labels is None:
+            logger.error("a refit asked for development rows not passed")
+            raise errors.ScmleError(
+                "no development rows and labels to refit the model on"
+            )
+        return self.reference, self.labels
 
 
 class Diagnostic(abc.ABC):

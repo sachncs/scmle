@@ -22,6 +22,7 @@ import dataclasses
 import functools
 import logging
 from typing import Any
+from typing import cast
 from typing import ClassVar
 
 import numpy
@@ -177,8 +178,9 @@ class Route:
         """
         columns = list(inputs.features.columns)
         copied = rng.choice(columns, min(count, len(columns)), replace=False)
-        development = Route.shadowed(inputs.reference[columns], copied, rng)
-        model = base.clone(self.estimator).fit(development, inputs.labels)
+        reference, labels = inputs.development()
+        development = Route.shadowed(reference[columns], copied, rng)
+        model = cast("Any", base.clone(self.estimator)).fit(development, labels)
         frame = Route.shadowed(sampled.features[columns], copied, rng)
         return model, frame
 
@@ -266,7 +268,8 @@ class Staged(Route):
         """
         columns = list(inputs.features.columns)
         front, final = self.estimator[:-1], self.estimator.steps[-1][1]
-        development = front.transform(inputs.reference[columns])
+        reference, labels = inputs.development()
+        development = front.transform(reference[columns])
         evaluation = front.transform(sampled.features[columns])
         width = development.shape[1]
         chosen = rng.choice(width, min(count, width), replace=False)
@@ -275,7 +278,7 @@ class Staged(Route):
         )
         model = Shadowed(
             front=front,
-            model=base.clone(final).fit(matrix, inputs.labels),
+            model=cast("Any", base.clone(final)).fit(matrix, labels),
             columns=tuple(columns),
         )
         copies = Staged.copies(evaluation, chosen, rng)
@@ -387,7 +390,7 @@ class Value(faithfulness.Refitted):
             sampled,
             model,
             frame,
-            shapley.Link.default(inputs.task),
+            shapley.Link.require(inputs.task),
             self.repeats,
         )
         if permuted.cut:

@@ -24,6 +24,7 @@ import dataclasses
 import functools
 import logging
 from typing import Any
+from typing import cast
 from typing import ClassVar
 from typing import Self
 
@@ -410,7 +411,7 @@ class Deletion(sanity.Explained):
         values = numpy.asarray(gains)
         if not numpy.any(values != 0.0):
             return 1.0
-        return float(stats.wilcoxon(values, alternative="greater").pvalue)
+        return float(stats.wilcoxon(values, alternative="greater").pvalue)  # pyright: ignore[reportAttributeAccessIssue]  # scipy.stats result types are untyped tuples
 
     def offmanifold(
         self, inputs: diagnostics.Input, hybrids: list[pandas.DataFrame]
@@ -482,7 +483,8 @@ class Refitted(sanity.Explained):
         Returns:
             The fitted clone.
         """
-        return base.clone(inputs.estimator).fit(frame, inputs.labels)
+        labels = inputs.development()[1]
+        return cast("Any", base.clone(inputs.estimator)).fit(frame, labels)
 
 
 class Removal(Refitted):
@@ -582,7 +584,7 @@ class Removal(Refitted):
             One loss per evaluation row.
         """
         columns = list(inputs.features.columns)
-        development = inputs.reference[columns]
+        development = inputs.development()[0][columns]
         filler = Filler.fit(development)
         mask = numpy.zeros(len(columns), dtype=bool)
         mask[chosen] = True
@@ -593,7 +595,7 @@ class Removal(Refitted):
         held = filler.apply(
             inputs.features, numpy.tile(mask, (len(inputs.features), 1))
         )
-        return shapley.Link.default(inputs.task).loss(
+        return shapley.Link.require(inputs.task).loss(
             model, held, inputs.target
         )
 

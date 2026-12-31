@@ -17,6 +17,7 @@ from sklearn import pipeline
 from sklearn import preprocessing
 
 from scmle.contracts import tasks
+from scmle.explainability import codec
 from scmle.explainability import shapley
 from tests import planted
 
@@ -189,8 +190,8 @@ class TestCodec:
         frame = problem.features.assign(
             colour=numpy.where(problem.features.signal > 0, "red", "blue")
         ).iloc[:8]
-        codec = shapley.Codec.fit(pandas.concat([frame, reference]))
-        decoded = codec.decode(codec.encode(frame))
+        coder = codec.Codec.fit(pandas.concat([frame, reference]))
+        decoded = coder.decode(coder.encode(frame))
         pandas.testing.assert_frame_equal(decoded, frame.reset_index(drop=True))
         model = pipeline.make_pipeline(
             compose.make_column_transformer(
