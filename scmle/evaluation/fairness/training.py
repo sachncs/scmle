@@ -257,7 +257,7 @@ class Bounded(Grid):
         cut = self.cutoff(inputs, done=1, planned=2)
         if cut is not None:
             return cut
-        found = regression.Residual().assess(
+        found = regression.Residual(declared=self.declared).assess(
             dataclasses.replace(inputs, estimator=model)
         )
         return self.issue(

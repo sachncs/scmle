@@ -168,7 +168,9 @@ class Transport(audit.Audit):
 
         Returns:
             The inputs over at most `rows` rows, in their order, keeping
-            their original index (positions in the full frame).
+            their original index (positions in the full frame), with the
+            kept rows' entity groups and the temporal flag carried over, so
+            the bootstrap still draws whole groups or circular blocks.
         """
         count = len(inputs.features)
         if count <= self.rows:
@@ -180,8 +182,11 @@ class Transport(audit.Audit):
             inputs,
             features=inputs.features.reset_index(drop=True).iloc[kept],
             target=inputs.target.reset_index(drop=True).iloc[kept],
-            groups=None,
-            temporal=False,
+            groups=(
+                None
+                if inputs.groups is None
+                else inputs.groups.reset_index(drop=True).iloc[kept]
+            ),
         )
 
     def null(

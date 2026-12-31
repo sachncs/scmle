@@ -272,3 +272,15 @@ class TestRefused:
     def test_registered_under_catalogue_ids(self):
         for name in ("CM3", "CM4", "CM5", "CM6", "CM7", "CM8", "CM9"):
             assert name in training.Gerry.registry
+
+
+class TestBoundedDeclared:
+    def test_residual_audit_reads_the_configured_fairness_variables(self):
+        pytest.importorskip("fairlearn")
+        problem = planted_regression.Regression.biased(0)
+        default = training.Bounded().compute(problem.inputs())
+        assert verdict.Verdict.decode(default).status is verdict.Status.PASS
+        demanding = training.Bounded.configure({"fairness": {"power": 0.9999}})
+        found = verdict.Verdict.decode(demanding.compute(problem.inputs()))
+        assert found.status is verdict.Status.UNASSESSABLE
+        assert "0.9999" in found.reason

@@ -9,6 +9,7 @@ classifier without probabilities and reports a deadline cut as truncated.
 import itertools
 
 import numpy
+import pandas
 import pytest
 
 from scmle.evaluation import diagnostics
@@ -74,3 +75,21 @@ class TestMasses:
         assert masses.measure(numpy.arange(4)) is None
         swapped = numpy.array([0.0, 1.0, 0.0, 1.0])
         assert numpy.isfinite(masses.spread(numpy.arange(4), swapped))
+
+
+class TestSampled:
+    def test_kept_rows_carry_their_groups_and_temporal_flag(self, monkeypatch):
+        monkeypatch.setattr(transport.Transport, "rows", 100)
+        problem = planted.Planted.biased()
+        count = len(problem.target)
+        labels = pandas.Series(numpy.arange(count) // 4, dtype=int)
+        sampled = transport.Transport().sampled(
+            problem.inputs(groups=labels, temporal=True)
+        )
+        kept = sampled.features.index.to_numpy()
+        assert len(kept) == transport.Transport.rows
+        assert sampled.temporal
+        assert sampled.groups is not None
+        numpy.testing.assert_array_equal(
+            sampled.groups.to_numpy(), labels.to_numpy()[kept]
+        )

@@ -3,6 +3,7 @@
 import dataclasses
 
 import numpy
+import pandas
 from sklearn import compose
 from sklearn import linear_model
 from sklearn import pipeline
@@ -25,6 +26,32 @@ class Hard:
 
     def predict(self, features):
         return numpy.zeros(len(features), dtype=int)
+
+
+class Radial:
+    """A classifier whose loss curvature is the same in every direction.
+
+    Its logit is 6 less the squared length of the numeric features, so
+    no direction of the feature space is read more than another.
+
+    Attributes:
+        classes_: The classes.
+        reads: The columns it reads.
+    """
+
+    classes_ = numpy.array([0, 1])
+    reads = tuple(f"x{index}" for index in range(6))
+
+    def fit(self, features, target):
+        return self
+
+    def predict_proba(self, features):
+        values = features[list(self.reads)].to_numpy(float)
+        chance = 1.0 / (1.0 + numpy.exp((values**2).sum(axis=1) - 6.0))
+        return numpy.column_stack([1.0 - chance, chance])
+
+    def predict(self, features):
+        return (self.predict_proba(features)[:, 1] > 0.5).astype(int)
 
 
 class TestSubspace:
@@ -58,6 +85,24 @@ class TestSubspace:
         assert found["status"] == verdict.Status.PASS
         assert found["low"] <= 1.0
 
+    def test_a_model_reading_every_direction_alike_passes_two_columns(self):
+        draw = planted.Draw(0, 2000)
+        rows = len(draw.frame)
+        draw.frame = pandas.DataFrame(
+            {name: draw.rng.normal(size=rows) for name in Radial.reads}
+        )
+        for name, column in (("s1", "x0"), ("s2", "x1")):
+            noise = draw.rng.normal(size=rows)
+            draw.frame[name] = (draw.frame[column] + noise > 0).astype(int)
+        chance = Radial().predict_proba(draw.frame)[:, 1]
+        target = pandas.Series((draw.rng.random(rows) < chance).astype(int))
+        problem = planted.Planted.split(draw, target, Radial())
+        found = subspace.Subspace().compute(
+            problem.inputs(sensitive=("s1", "s2"))
+        )
+        assert found["status"] == verdict.Status.PASS, found["detail"]
+        assert found["low"] <= 1.0
+
     def test_a_model_without_probabilities_is_refused(self):
         inputs = dataclasses.replace(self.problem().inputs(), estimator=Hard())
         found = subspace.Subspace().compute(inputs)
@@ -70,5 +115,5 @@ class TestSubspace:
             inputs.features, groups, ("group",), numpy.random.default_rng(0)
         )
         assert numpy.abs(found.random @ found.sensitive.T).max() < 1e-9
-        assert found.random.shape == (subspace.RANDOMS, len(found.columns))
+        assert found.random.shape == (subspace.RANDOMS, 1, len(found.columns))
         assert found.radius[0] > 1.0

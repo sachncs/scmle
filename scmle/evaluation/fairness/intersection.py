@@ -86,9 +86,16 @@ class Differential(Intersection):
     Catalogue C10 [47]: the AIF360 smoothed EDF epsilon of the predicted
     labels (Dirichlet concentration `concentration`), over every cell of
     the crossed sensitive columns. Threshold: `epsilon` = log(1 /
-    `impact`), 0.223 at the default 0.80 (ceiling): the four-fifths rule
-    on the rate ratio of any two cells, as the catalogue row states and
-    the fairness gate holds it.
+    `impact`), 0.223 at the default 0.80 (ceiling), as the catalogue row
+    states: the four-fifths rule on the ratio of every outcome's rate
+    between any two cells. Epsilon-differential fairness [47] bounds the
+    ratio of each outcome's probability, so AIF360's epsilon is the larger
+    of the selection-rate and the rejection-rate log ratios, and the bar
+    holds both: cells selected at 0.90 and 0.85 meet the rule on selection
+    (ratio 0.94) but not on rejection (0.10 against 0.15, ratio 0.67), and
+    fail. AIF360 returns only the larger of the two, so `parts` splits
+    them in-house and the verdict reports both (`selection`, `rejection`),
+    naming which outcome decided.
 
     Attributes:
         concentration: Dirichlet smoothing, 1.0 (AIF360's default; the
@@ -103,7 +110,7 @@ class Differential(Intersection):
 
     @property
     def epsilon(self) -> float:
-        """The bar on epsilon: the four-fifths rule on any two cells.
+        """The bar on epsilon: the four-fifths rule on every outcome's rate.
 
         Returns:
             log(1 / `impact`).
@@ -129,6 +136,55 @@ class Differential(Intersection):
                 self.concentration
             )
         )
+
+    def parts(self, bridge: dataset.Bridge) -> dict[str, float]:
+        """The selection-rate and rejection-rate parts of epsilon.
+
+        In-house: AIF360's `smoothed_empirical_differential_fairness`
+        returns only the larger part. The smoothing is AIF360's, the
+        Dirichlet prior `concentration` / 2 per outcome on each cell's
+        weighted counts (`num_pred_positives`, `num_instances`).
+
+        Args:
+            bridge: One binary task.
+
+        Returns:
+            `selection` and `rejection`, the largest absolute log ratio of
+            the smoothed selection and rejection rates over any two cells;
+            empty with fewer than two cells.
+        """
+        cells = bridge.cells()
+        if len(cells) < dataset.BINARY:
+            return {}
+        rates = []
+        for cell in cells:
+            metric = bridge.versus(cell, cells)
+            rates.append(
+                (
+                    metric.num_pred_positives(privileged=False)
+                    + self.concentration / dataset.BINARY
+                )
+                / (metric.num_instances(privileged=False) + self.concentration)
+            )
+        chosen = numpy.log(numpy.asarray(rates, dtype=float))
+        refused = numpy.log1p(-numpy.asarray(rates, dtype=float))
+        return {
+            "selection": float(chosen.max() - chosen.min()),
+            "rejection": float(refused.max() - refused.min()),
+        }
+
+    def report(
+        self, panel: dataset.Panel
+    ) -> dict[str, float | int | bool | str]:
+        """Both parts of the first class's epsilon.
+
+        Args:
+            panel: The panel on all rows.
+
+        Returns:
+            `selection` and `rejection` (`parts`).
+        """
+        return dict(self.parts(panel.bridges[0]))
 
     def threshold(self) -> verdict.Threshold:
         """The `epsilon` ceiling.
@@ -190,16 +246,26 @@ class Entropy(Intersection):
     over the cells of the crossed sensitive columns decides; the total
     `theil_index` and the within-group part (total minus between, Theil
     being additively decomposable) are reported. Threshold: `entropy` =
-    `parity`^2 / 8 = 0.00125 (ceiling): two equal groups whose mean
-    benefits (near 1) differ by `parity` have a between-group Theil index
-    of about (parity / 2)^2 / 2.
+    `parity`^2 / 8 (ceiling), 0.00125 at the default `parity` 0.10 and
+    read from `fairness.parity` when configured: two equal groups whose
+    mean benefits (near 1) differ by `parity` have a between-group Theil
+    index of about (parity / 2)^2 / 2.
     """
 
     name = "fairness_entropy"
     ids = ("C7", "C8")
     citations = ("[45]",)
     cost = verdict.Cost.OPTIN
-    entropy: ClassVar[float] = 0.10**2 / 8
+
+    @property
+    def entropy(self) -> float:
+        """The bar on the between-group Theil index.
+
+        Returns:
+            `parity`^2 / 8, the index of two equal groups whose mean
+            benefits differ by `parity`.
+        """
+        return self.parity**2 / 8
 
     def measure(
         self, bridge: dataset.Bridge, attribute: dataset.Attribute

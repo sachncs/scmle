@@ -6,7 +6,9 @@ distribution onto the set of distributions under which it does. AIF360
 has no such test (its `ot_distance`, which C16 reads, compares score
 distributions, not a projection onto a fairness constraint), so the
 projection, its linear programme and its null calibration are scmle's
-(decision L3).
+(decision L3). The equal opportunity difference the projection closes is
+AIF360's (`ClassificationMetric.equal_opportunity_difference`), read on
+the observed positives and on every bootstrap resample.
 """
 
 import dataclasses
@@ -33,31 +35,62 @@ logger = logging.getLogger(__name__)
 class Cells:
     """The positives of one comparison: features, group and decision.
 
-    AIF360 gap: AIF360 holds no transport projection, so the points it is
-    computed on are gathered here.
+    The equal opportunity difference is AIF360's
+    (`ClassificationMetric.equal_opportunity_difference` through the
+    dataset bridge), on the observed positives and on every resample.
+    AIF360 gap: AIF360 holds no transport projection, so the moves and the
+    linear programme over them (`moves`, `project`) are scmle's.
 
     Attributes:
         matrix: Standardized non-sensitive features of the positives.
-        inside: Whether each positive is in the unprivileged group.
-        decided: Whether each positive is predicted favourable.
+        bridge: The AIF360 datasets of the positives, in `matrix` order.
+        attribute: The sensitive attribute compared.
         rows: Evaluation rows the empirical distribution is over.
     """
 
     matrix: numpy.ndarray
-    inside: numpy.ndarray
-    decided: numpy.ndarray
+    bridge: dataset.Bridge
+    attribute: dataset.Attribute
     rows: int
 
+    @property
+    def inside(self) -> numpy.ndarray:
+        """Whether each positive is in the unprivileged group.
+
+        Returns:
+            One flag per positive.
+        """
+        truth = self.bridge.truth
+        column = truth.protected_attribute_names.index(self.attribute.name)
+        return (
+            truth.protected_attributes[:, column] != self.attribute.privileged
+        )
+
+    @property
+    def decided(self) -> numpy.ndarray:
+        """Whether each positive is predicted favourable.
+
+        Returns:
+            One flag per positive.
+        """
+        return self.bridge.predicted.labels.ravel() == 1.0
+
     def gap(self) -> float | None:
-        """The equal opportunity difference, unprivileged minus privileged.
+        """AIF360's equal opportunity difference, unprivileged minus privileged.
 
         Returns:
             The true positive rate gap, None when a group has no positive.
         """
-        groups = [self.decided[self.inside], self.decided[~self.inside]]
-        if min(len(group) for group in groups) == 0:
+        metric = self.bridge.metric(self.attribute)
+        counts = [
+            metric.num_positives(privileged=side) for side in (True, False)
+        ]
+        if min(counts) == 0:
             return None
-        return float(groups[0].mean() - groups[1].mean())
+        # The bridge holds positives only, so the negative-based rates
+        # AIF360 computes beside the true positive rate divide 0 by 0.
+        with numpy.errstate(invalid="ignore", divide="ignore"):
+            return float(metric.equal_opportunity_difference())
 
     def moves(self, shift: float) -> tuple[numpy.ndarray, numpy.ndarray]:
         """The cheapest move of each point that lowers the gap by `shift`.
@@ -77,14 +110,15 @@ class Cells:
             The movable points and their squared distance to the nearest
             point with the other decision; empty when no point can move.
         """
+        inside, decided = self.inside, self.decided
         movers, costs = [], []
         for group in (True, False):
-            cell = numpy.flatnonzero(self.inside == group)
+            cell = numpy.flatnonzero(inside == group)
             # The higher group's favourable points move down, the lower
             # group's unfavourable points move up.
             source = (shift > 0) == group
-            start = cell[self.decided[cell] == source]
-            end = cell[self.decided[cell] != source]
+            start = cell[decided[cell] == source]
+            end = cell[decided[cell] != source]
             if not len(start) or not len(end):
                 continue
             tree = spatial.cKDTree(self.matrix[end])
@@ -122,13 +156,9 @@ class Cells:
         movers, costs = self.moves(shift)
         if not len(movers):
             return None
-        share = numpy.array(
-            [
-                self.inside.sum() if self.inside[i] else (~self.inside).sum()
-                for i in movers
-            ],
-            dtype=float,
-        )
+        inside = self.inside
+        share = numpy.where(inside[movers], inside.sum(), (~inside).sum())
+        share = share.astype(float)
         found = optimize.linprog(
             costs,
             A_eq=(self.rows / share)[numpy.newaxis, :],
@@ -153,8 +183,7 @@ class Cells:
         return dataclasses.replace(
             self,
             matrix=self.matrix[positions],
-            inside=self.inside[positions],
-            decided=self.decided[positions],
+            bridge=self.bridge.subset(positions),
             rows=rows,
         )
 
@@ -163,7 +192,8 @@ class Projection(audit.Audit):
     """C17: transport projection test of equal opportunity ([52]).
 
     AIF360 gap: AIF360 has no projection test, so the linear programme
-    (`Cells.project`, scipy `linprog`) and its null are scmle's.
+    (`Cells.project`, scipy `linprog`) and its null are scmle's; the gap it
+    closes is AIF360's equal opportunity difference (`Cells.gap`).
 
     Catalogue C17 [52]: for each sensitive attribute, the positives of the
     evaluation rows are placed in the standardized non-sensitive feature
@@ -214,18 +244,15 @@ class Projection(audit.Audit):
             return self.refuse(str(error))
         bridge = panel.bridges[0]
         truth = bridge.truth.labels.ravel() == bridge.truth.favorable_label
-        decided = bridge.predicted.labels.ravel() == 1.0
+        positives = numpy.flatnonzero(truth)
         rng = numpy.random.default_rng(inputs.seed)
         smallest = self.draws
         detail: dict[str, float | int | str] = {}
         for number, item in enumerate(panel.attributes, start=1):
-            codes = bridge.truth.protected_attributes[
-                :, bridge.truth.protected_attribute_names.index(item.name)
-            ]
             cells = Cells(
-                matrix=space.matrix[truth],
-                inside=codes[truth] != item.privileged,
-                decided=decided[truth],
+                matrix=space.matrix[positives],
+                bridge=bridge.subset(positives),
+                attribute=item,
                 rows=len(truth),
             )
             observed = cells.project()
@@ -243,7 +270,9 @@ class Projection(audit.Audit):
             detail[f"statistic{number}"] = observed
             detail[f"gap{number}"] = float(cells.gap() or 0.0)
         tests = len(panel.attributes)
-        exact = probe.Interval.exact(smallest, self.draws)
+        # The observed statistic counts as one draw of its own null, so
+        # the p-value is (1 + reached) / (1 + draws) and never 0.
+        exact = probe.Interval.exact(smallest + 1, self.draws + 1)
         interval = probe.Interval(
             estimate=min(1.0, tests * float(exact.estimate or 0.0)),
             low=min(1.0, tests * float(exact.low or 0.0)),
@@ -279,8 +308,9 @@ class Projection(audit.Audit):
                 return reached, done
             # A draw resamples all rows: the positives among them carry
             # the statistic, the negatives only fix the scale n.
-            count = rng.binomial(cells.rows, len(cells.inside) / cells.rows)
-            picked = rng.integers(0, len(cells.inside), size=count)
+            positives = len(cells.matrix)
+            count = rng.binomial(cells.rows, positives / cells.rows)
+            picked = rng.integers(0, positives, size=count)
             null = cells.subset(picked, cells.rows).project(centre)
             reached += null is None or null >= observed
         return reached, self.draws

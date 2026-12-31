@@ -32,10 +32,10 @@ POINTS = 9
 # Smallest probability a log loss reads. Derivation: the loss of a
 # confident wrong prediction stays finite (log(1e-12) = -27.6).
 FLOOR = 1e-12
-# Random directions the baseline averages over. Derivation: one random
-# direction's overlap with the features the model reads varies from draw
-# to draw; the mean over 4 draws halves that spread (1 / sqrt(4)) at 4
-# times the cost of one.
+# Random draws the baseline averages over, each one rotation of the
+# sensitive directions. Derivation: one random draw's overlap with the
+# features the model reads varies from draw to draw; the mean over 4 draws
+# halves that spread (1 / sqrt(4)) at 4 times the cost of one.
 RANDOMS = 4
 
 
@@ -53,8 +53,10 @@ class Directions:
         sensitive: One unit direction per sensitive attribute: a logistic
             regression of its privileged group on the standardized
             columns, normalised.
-        random: `RANDOMS` unit directions orthogonal to every sensitive
-            one, one per row.
+        random: `RANDOMS` draws, each the sensitive directions rotated at
+            random into the space orthogonal to all of them (one row per
+            sensitive direction, with the same angles between them), so
+            a draw is searched as the sensitive set is.
         radius: Each sensitive direction's move: the distance between the
             two groups' means along it.
     """
@@ -74,21 +76,22 @@ class Directions:
         sensitive: tuple[str, ...],
         rng: numpy.random.Generator,
     ) -> Self:
-        """Fits the sensitive directions and draws the random one.
+        """Fits the sensitive directions and draws their random rotations.
 
         Args:
             features: The evaluation features.
             groups: Per sensitive attribute, whether each row is in its
                 privileged group.
             sensitive: The sensitive columns, left out of the space.
-            rng: The seeded source of the random direction.
+            rng: The seeded source of the random rotations.
 
         Returns:
             The directions.
 
         Raises:
-            InputError: With fewer than two numeric non-sensitive columns
-                (no direction is left orthogonal to a sensitive one).
+            InputError: With fewer than twice as many numeric non-sensitive
+                columns as sensitive attributes (no room for a rotation of
+                the sensitive directions orthogonal to all of them).
         """
         columns = tuple(
             name
@@ -96,11 +99,11 @@ class Directions:
             if name not in sensitive
             and pandas.api.types.is_numeric_dtype(features[name])
         )
-        if len(columns) <= len(groups):
+        if len(columns) < 2 * len(groups):
             logger.debug("refused: %d numeric columns", len(columns))
             raise errors.InputError(
                 "too few numeric features beside the sensitive columns for "
-                "a direction orthogonal to the sensitive ones"
+                "directions orthogonal to the sensitive ones"
             )
         matrix = features[list(columns)].to_numpy(float)
         centre = numpy.nanmean(matrix, axis=0)
@@ -118,15 +121,22 @@ class Directions:
             found.append(unit)
             gap = standard[inside].mean(axis=0) - standard[~inside].mean(axis=0)
             radius.append(abs(float(gap @ unit)))
-        basis = numpy.linalg.qr(numpy.array(found).T)[0]
-        draws = rng.normal(size=(RANDOMS, len(columns)))
-        draws -= (basis @ (basis.T @ draws.T)).T
+        sensitive = numpy.array(found)
+        basis = numpy.linalg.qr(sensitive.T)[0]
+        # The sensitive directions in their own orthonormal basis: carried
+        # onto any other orthonormal basis, they keep their angles.
+        coordinates = basis.T @ sensitive.T
+        draws = rng.normal(size=(RANDOMS, len(groups), len(columns)))
+        random = []
+        for draw in draws:
+            free = draw.T - basis @ (basis.T @ draw.T)
+            random.append((numpy.linalg.qr(free)[0] @ coordinates).T)
         return cls(
             columns=columns,
             centre=centre,
             scale=scale,
-            sensitive=numpy.array(found),
-            random=draws / numpy.linalg.norm(draws, axis=1, keepdims=True),
+            sensitive=sensitive,
+            random=numpy.array(random),
             radius=numpy.array(radius),
         )
 
@@ -173,11 +183,14 @@ class Subspace(audit.Audit):
     group from the standardized numeric features; its radius is the gap
     between the groups' means along it, the move that takes a person to
     the other group's average there. Each row's worst log loss over
-    `POINTS` moves along the direction within the radius is compared with
-    its worst loss over the same moves along random directions orthogonal
-    to the sensitive ones (the mean over `RANDOMS` of them). The statistic
-    is the ratio of the mean worst losses, with a paired bootstrap
-    interval. The catalogue
+    `POINTS` moves along the direction within the radius, the largest over
+    the sensitive attributes, is compared with the same search over the
+    sensitive directions rotated at random into the space orthogonal to
+    them (each rotated direction keeps its attribute's radius, and the
+    largest is taken in the same way; the mean over `RANDOMS` rotations),
+    so with several attributes both sides are a largest of as many
+    searches. The statistic is the ratio of the mean worst losses, with a
+    paired bootstrap interval. The catalogue
     states the ratio against the unmoved loss; that ratio is at least 1
     for every model (the search includes no move), so a random direction
     of the same length makes 1 the value of a model that reads the
@@ -235,11 +248,18 @@ class Subspace(audit.Audit):
         cut = self.cutoff(inputs, done=1, planned=2)
         if cut is not None:
             return cut
-        radius = float(directions.radius.max())
         baseline = numpy.mean(
             [
-                directions.worst(inputs, truth, unit, radius)
-                for unit in directions.random
+                numpy.max(
+                    [
+                        directions.worst(inputs, truth, unit, radius)
+                        for unit, radius in zip(
+                            rotation, directions.radius, strict=True
+                        )
+                    ],
+                    axis=0,
+                )
+                for rotation in directions.random
             ],
             axis=0,
         )
@@ -250,7 +270,7 @@ class Subspace(audit.Audit):
         detail = {
             "attacked": float(attacked.mean()),
             "baseline": float(baseline.mean()),
-            "radius": radius,
+            "radius": float(directions.radius.max()),
             "columns": len(directions.columns),
         }
         return self.settle(interval, threshold, None, detail)
@@ -265,8 +285,8 @@ class Subspace(audit.Audit):
 
         Args:
             attacked: Each row's worst loss along the sensitive directions.
-            baseline: Each row's mean worst loss along the random
-                directions.
+            baseline: Each row's mean, over the random rotations, of its
+                worst loss along the rotated directions.
             positions: Zero-based row positions (repeats allowed).
 
         Returns:

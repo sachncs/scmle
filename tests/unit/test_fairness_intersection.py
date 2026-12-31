@@ -39,6 +39,27 @@ class Muted:
         return decided
 
 
+class Rated:
+    """A binary model selecting a fixed share of each `group` level.
+
+    Attributes:
+        rates: The selection rate of each level, in level order.
+        classes_: The classes.
+    """
+
+    def __init__(self, rates):
+        self.rates = rates
+        self.classes_ = numpy.array([0, 1])
+
+    def predict(self, features):
+        levels = features["group"].to_numpy()
+        decided = numpy.zeros(len(levels), dtype=int)
+        for level, rate in zip(numpy.unique(levels), self.rates, strict=True):
+            members = numpy.flatnonzero(levels == level)
+            decided[members[: round(rate * len(members))]] = 1
+        return decided
+
+
 class Crossed:
     """Planted problems whose gap lives in the cells of two columns."""
 
@@ -97,6 +118,24 @@ class TestCrossed:
                 assert report["status"] == "pass", (kind, seed)
 
 
+class TestDifferential:
+    def test_high_rates_fail_on_the_rejection_part_and_report_it(self):
+        problem = planted.Planted.binary(seed=0, rows=4000)
+        model = Rated((0.90, 0.85))
+        report = intersection.Differential().compute(
+            problem.inputs(estimator=model)
+        )
+        bar = report["threshold"]["value"]
+        assert bar == pytest.approx(numpy.log(1 / 0.80))
+        assert report["status"] == "fail", report["reason"]
+        assert (
+            report["detail"]["selection"] < bar < report["detail"]["rejection"]
+        )
+        assert report["statistic"] == pytest.approx(
+            report["detail"]["rejection"]
+        )
+
+
 class TestEntropy:
     def test_group_dependent_errors_fail(self):
         problem = planted.Planted.binary(seed=0, rows=2000)
@@ -115,6 +154,14 @@ class TestEntropy:
         problem = planted.Planted.biased(seed=0, rows=1000)
         report = intersection.Entropy().compute(problem.inputs())
         assert report["status"] != "fail"
+
+    def test_bar_follows_the_configured_parity(self):
+        configured = intersection.Entropy.configure(
+            {"fairness": {"parity": 0.05}}
+        )
+        problem = planted.Planted.binary(seed=0, rows=400)
+        report = configured.compute(problem.inputs())
+        assert report["threshold"]["value"] == pytest.approx(0.05**2 / 8)
 
 
 class TestAmplification:
