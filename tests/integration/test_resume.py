@@ -15,6 +15,7 @@ from scmle.contracts import tasks
 import scmle.models.registry
 from scmle.pipeline import trials
 import scmle.pipeline.orchestrator
+from scmle.pipeline.stages import summary
 from scmle.storage import stores
 
 BINARY = frozenset({tasks.Task.BINARY})
@@ -63,8 +64,13 @@ def read_events(run_dir):
 
 
 def test_cancelled_run_resumes_and_reuses_completed_trials(
-    binary_frame, tmp_path
+    binary_frame, tmp_path, monkeypatch
 ):
+    # The holistic probes refit the model (M1, A3 and others); the fits
+    # counted below are the pipeline's, so the suite gets no time.
+    monkeypatch.setattr(
+        summary.Audit, "allowance", staticmethod(lambda board: 0.0)
+    )
     counting, canceller = Counting, Canceller
     counting.fits = canceller.fits = 0
     canceller.armed = True

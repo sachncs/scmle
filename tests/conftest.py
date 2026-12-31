@@ -2,6 +2,7 @@
 
 import logging
 import pathlib
+import sys
 
 import numpy
 import pandas
@@ -11,6 +12,25 @@ import pytest
 # `pytestmark = pytest.mark.usefixtures("certified")`. It is not autouse,
 # because some tests read the shipped certificate folder itself.
 pytest_plugins = ["tests.support_certificates"]
+
+
+@pytest.fixture(autouse=True)
+def orphans():
+    """Every test ends without the submodules a failed import left behind.
+
+    A golden that hides an extra (`extras.Extras.hide`) can make a library
+    fail halfway through its import: matplotlib, with Pillow hidden, drops
+    itself from `sys.modules` but keeps `matplotlib._api` and other
+    submodules, so a later `import matplotlib` (aif360 imports it) runs
+    against those stale parts and fails. Defined first, so it tears down
+    after `monkeypatch` has shown the hidden modules again; a module
+    fixture may have left them, so every orphan goes, not only this
+    test's.
+    """
+    yield
+    for name in list(sys.modules):
+        if "." in name and name.partition(".")[0] not in sys.modules:
+            sys.modules.pop(name, None)
 
 
 @pytest.fixture(autouse=True)

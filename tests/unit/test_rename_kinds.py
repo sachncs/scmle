@@ -65,7 +65,6 @@ VERBS = frozenset(
         "escalate",
         "estimate",
         "evaluate",
-        "exclude",
         "execute",
         "exhaust",
         "expire",
