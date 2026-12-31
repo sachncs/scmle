@@ -121,7 +121,7 @@ SCOPE = (
 UNREGISTERED = {
     "bundle.authenticate": "scmle.artifacts.bundle:Bundle.load",
     "envelope.authenticate": "scmle.envelope:Envelope.read",
-    "charter.verify": "scmle.assurance.charter.sealing:read",
+    "charter.verify": "scmle.assurance.charter.sealing:File.read",
 }
 OUTCOMES = ("blocked", "override", "bypass", "error")
 # Policy: training budget of a run that should train, in seconds.

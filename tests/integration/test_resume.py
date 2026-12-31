@@ -69,7 +69,7 @@ def test_cancelled_run_resumes_and_reuses_completed_trials(
     # The holistic probes refit the model (M1, A3 and others); the fits
     # counted below are the pipeline's, so the suite gets no time.
     monkeypatch.setattr(
-        summary.Audit, "allowance", staticmethod(lambda board: 0.0)
+        summary.Audit, "allowance", staticmethod(lambda board, before=0.0: 0.0)
     )
     counting, canceller = Counting, Canceller
     counting.fits = canceller.fits = 0
