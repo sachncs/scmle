@@ -13,16 +13,25 @@
   (`Degraded.warn`), which callers and tests can filter or turn into errors.
 - An `except` that neither re-raises nor logs carries a
   `# handled: <where the error goes>` marker (tests/unit/test_handlers.py).
+- Never a row value, a category level or a secret in a message: a message
+  names columns, counts and kinds, never cell contents. `Redact`, on every
+  handler `Handler` builds, is the second line: it replaces a data
+  container passed as an argument (a frame, series, index or array) by its
+  type and shape, and masks secrets (a `password=` style pair, a password in
+  a URL and an API-key-shaped token) in the message and the traceback.
+  tests/unit/test_log_redaction.py plants each in a run and checks that no
+  record and no run file carries it.
 
 The library never installs handlers on import; the CLI (or an embedding
 application) calls `Handler.configure` once.
 """
 
-from collections.abc import Iterator
+from collections.abc import Generator
 import contextlib
 import contextvars
 import json
 import logging
+import re
 from typing import IO
 import warnings
 
@@ -41,6 +50,34 @@ TEXT = (
 # 1 is `Degraded.warn`, 2 the method, 3 the code that chose the degraded
 # path.
 CALLER = 3
+# What `Redact` writes in place of a secret.
+REDACTED = "[redacted]"
+# A name that marks the value after it as a secret: `password=hunter2`,
+# `api_key: abc`, `"token": "abc"`.
+PAIR = re.compile(
+    r"(?i)\b((?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key"
+    r"|authorization|credential)s?[\"']?\s*[=:]\s*)"
+    r"(\"[^\"]*\"|'[^']*'|[^\s,;)\]}]+)"
+)
+# A password in the user part of a URL: `scheme://user:password@host`.
+USERINFO = re.compile(r"(://[^/\s:@]*:)[^@\s/]+@")
+# A provider key by its published prefix (OpenAI and Anthropic `sk-`,
+# Stripe `pk_`/`rk_`, GitHub `ghp_`/`gho_`/`ghs_`, Slack `xox?-`, AWS access
+# key ids `AKIA`/`ASIA`, Google `AIza`) followed by `KEY` key characters.
+PREFIXED = re.compile(
+    r"\b(?:sk|pk|rk|ghp|gho|ghs|xox[abprs]|AKIA|ASIA|AIza)[-_A-Za-z0-9]{12,}"
+)
+# The shortest unprefixed token taken for a key. 32 characters drawn from
+# the 62 letters and digits carry about 190 bits, more than any identifier
+# or column name holds in practice, and every common provider secret body
+# is longer (AWS secret keys 40, GitHub tokens 36, OpenAI keys 48). A token
+# must also mix upper case, lower case and digits, so a hexadecimal digest
+# (lower case only) is never masked.
+KEY = 32
+MIXED = re.compile(
+    r"\b(?=[-_A-Za-z0-9]*[A-Z])(?=[-_A-Za-z0-9]*[a-z])(?=[-_A-Za-z0-9]*[0-9])"
+    rf"[-_A-Za-z0-9]{{{KEY},}}"
+)
 
 
 class Degraded(UserWarning):
@@ -80,7 +117,7 @@ class Stamp(logging.Filter):
     @contextlib.contextmanager
     def bind(
         run: str | None = None, request: str | None = None
-    ) -> Iterator[None]:
+    ) -> Generator[None, None, None]:
         """Puts a run id and/or request id in scope for the enclosed block.
 
         Context variables follow the thread and the asyncio task, so
@@ -104,6 +141,72 @@ class Stamp(logging.Filter):
         finally:
             for variable, token in reversed(tokens):
                 variable.reset(token)
+
+
+class Redact(logging.Filter):
+    """Masks data containers and secrets in a record before it is written.
+
+    It cannot recognise a single cell value passed as text, so it does not
+    replace the rule that messages never hold one; it stops a whole frame,
+    series or array argument and the secrets that have a recognisable shape.
+    """
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        """Rewrites `record`'s message and traceback with the masks applied.
+
+        Args:
+            record: The record being handled.
+
+        Returns:
+            True: the filter never drops a record.
+        """
+        if isinstance(record.args, tuple):
+            record.args = tuple(self.summarize(item) for item in record.args)
+        record.msg = self.scrub(record.getMessage())
+        record.args = None
+        if record.exc_info and not record.exc_text:
+            record.exc_text = logging.Formatter().formatException(
+                record.exc_info
+            )
+        if record.exc_text:
+            record.exc_text = self.scrub(record.exc_text)
+        if record.stack_info:
+            record.stack_info = self.scrub(record.stack_info)
+        return True
+
+    @staticmethod
+    def summarize(item: object) -> object:
+        """Replaces a data container by its type and shape.
+
+        Args:
+            item: One argument of a log call.
+
+        Returns:
+            `<type shape=(...)>` for an object with a `shape` and a `dtype`
+            or `dtypes` (a pandas frame, series or index, a numpy array),
+            otherwise `item` unchanged.
+        """
+        shape = getattr(item, "shape", None)
+        if shape is None or not (
+            hasattr(item, "dtype") or hasattr(item, "dtypes")
+        ):
+            return item
+        return f"<{type(item).__name__} shape={tuple(shape)}>"
+
+    @staticmethod
+    def scrub(text: str) -> str:
+        """Masks the secrets `PAIR`, `USERINFO`, `PREFIXED` and `MIXED` find.
+
+        Args:
+            text: A formatted message or traceback.
+
+        Returns:
+            `text` with each secret replaced by `REDACTED`.
+        """
+        text = PAIR.sub(rf"\g<1>{REDACTED}", text)
+        text = USERINFO.sub(rf"\g<1>{REDACTED}@", text)
+        text = PREFIXED.sub(REDACTED, text)
+        return MIXED.sub(REDACTED, text)
 
 
 class Lines(logging.Formatter):
@@ -143,7 +246,7 @@ class Handler(logging.StreamHandler):  # type: ignore[type-arg]
     def __init__(
         self, structured: bool = False, stream: IO[str] | None = None
     ) -> None:
-        """Builds the handler with a `Stamp` filter and the chosen formatter.
+        """Builds the handler with `Stamp` and `Redact` and a formatter.
 
         Args:
             structured: JSON lines when True, the `TEXT` format otherwise.
@@ -152,6 +255,7 @@ class Handler(logging.StreamHandler):  # type: ignore[type-arg]
         super().__init__(stream)
         self.convention = False
         self.addFilter(Stamp())
+        self.addFilter(Redact())
         self.setFormatter(Lines() if structured else logging.Formatter(TEXT))
 
     @classmethod
