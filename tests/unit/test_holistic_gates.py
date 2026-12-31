@@ -35,7 +35,7 @@ CASES = [
         {"statistic": 0.02, "low": -0.01, "high": 0.05},
         {"statistic": 0.05, "low": 0.02, "high": 0.08},
     ),
-    (gates.Leakage(), "K1", {"status": verdict.Status.FAIL}, {}),
+    (gates.Leakage(), "K5", {"status": verdict.Status.FAIL}, {}),
     (
         gates.Calibration(served=True),
         "J1",
@@ -228,16 +228,27 @@ class TestBars(Kit):
 
     def test_truncated_decision_is_not_read_as_a_pass(self, monkeypatch):
         recorded = {
-            "screen": self.make("K1", status=verdict.Status.TRUNCATED),
+            "screen": self.make("K5", status=verdict.Status.TRUNCATED),
             **{
                 code: self.make(code)
                 for code in gates.Leakage.ids
-                if code != "K1"
+                if code != "K5"
             },
         }
         found = gates.Leakage().examine(self.table(monkeypatch, recorded))
         assert found.status is verdict.Status.UNASSESSABLE
-        assert "K1" in found.reason
+        assert "K5" in found.reason
+
+    def test_an_unassessable_schema_gate_does_not_hold_leakage(
+        self, monkeypatch
+    ):
+        recorded = {
+            "schema": self.make("K1", status=verdict.Status.UNASSESSABLE),
+            **{code: self.make(code) for code in ("K5", "K6", "K7")},
+        }
+        found = gates.Leakage().examine(self.table(monkeypatch, recorded))
+        assert "K1" not in gates.Leakage.ids
+        assert found.status is verdict.Status.PASS
 
     def test_margin_fails_at_the_bar_itself(self):
         bar = bars.Margin(name="margin", value=0.0)

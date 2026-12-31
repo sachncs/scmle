@@ -43,7 +43,9 @@ logger = logging.getLogger(__name__)
 class Coverage(bars.Gate):
     """N1: a required cell failed, or was skipped without an opt-out.
 
-    An unassessable cell does not block release; it blocks a claim on its
+    A required probe that raised reads skipped (`assessment.Session.run`),
+    so it blocks release here. An unassessable cell, which the data
+    refused, does not block release; it blocks a claim on its
     axis (`matrix.Matrix.supports`), so an unassessable fairness cell
     blocks only a fairness claim (ml_testing.md section 3.2).
 
@@ -156,20 +158,25 @@ class Baseline(bars.Bars):
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Leakage(bars.Bars):
-    """K1, K5-K7: leakage and data quality refusals, as today.
+    """K5-K7: the leakage refusals, as today.
 
     The rule is the existing refusal inside each probe (section 3.2:
-    "as today"), so the gate reads the decisions.
+    "as today"), so the gate reads the decisions. Section 3.2 also names
+    K1, the schema and constraint gate; it is left out because nothing
+    the pipeline runs can decide it (`quality.checks.Schema`: no
+    `data.store.quality.Gate` runs and a project declares no column
+    constraints), so K1 always reads unassessable and, kept here, would
+    hold this gate unassessable on every run whatever K5-K7 decide.
     """
 
     name = "leakage"
-    ids = ("K1", "K5", "K6", "K7")
+    ids = ("K5", "K6", "K7")
 
     def checks(self) -> tuple[bars.Bar, ...]:
         """One decision per id.
 
         Returns:
-            Four bars.
+            Three bars.
         """
         return tuple(bars.Echo(code=code) for code in self.ids)
 
@@ -371,16 +378,21 @@ class Fairness(bars.Bars):
 class Privacy(bars.Bars):
     """G1, G6: membership inference above chance.
 
+    G1 is held to both of its probe's rules (`bars.Leak`): the AUC to
+    `leak`, and the TPR at the operating point it states to `ratio`, so a
+    G1 failure on its TPR is never read as an AUC.
+
     Attributes:
         leak: Bar on the lower bound of the attack AUC (G1). Derivation:
             0.60 corresponds to a membership advantage of about 0.2 under
             equal-variance Gaussians, where Yeom's bound says the
             generalization gap is non-trivial (section 3.2).
-        fpr: The false-positive rate G6's quantile attack is set at.
-            Derivation: `probe.FPR`, the operating point the probe uses.
-        ratio: Bar on G6's TPR lower bound as a multiple of the achieved
-            FPR. Derivation: `probe.MULTIPLE`, the multiple the probe's
-            own bar uses, so gate and probe agree unless configured apart.
+        fpr: The false-positive rate the G1 and G6 attacks are set at.
+            Derivation: `probe.FPR`, the operating point the probes use.
+        ratio: Bar on the G1 and G6 TPR lower bounds as a multiple of the
+            achieved FPR. Derivation: `probe.MULTIPLE`, the multiple the
+            probes' own bars use, so gate and probe agree unless configured
+            apart.
     """
 
     name = "privacy"
@@ -391,15 +403,18 @@ class Privacy(bars.Bars):
     ratio: float = probe.MULTIPLE
 
     def checks(self) -> tuple[bars.Bar, ...]:
-        """The AUC bar and the TPR bar.
+        """G1's AUC and TPR bar, and G6's TPR bar.
 
         Returns:
             Two bars.
         """
         return (
-            bars.Bound(
+            bars.Leak(
                 code="G1",
-                threshold=verdict.Ceiling(name="leak", value=self.leak),
+                ceiling=verdict.Ceiling(name="leak", value=self.leak),
+                point=bars.Operating(
+                    code="G1", multiple=self.ratio, fpr=self.fpr
+                ),
             ),
             bars.Operating(code="G6", multiple=self.ratio, fpr=self.fpr),
         )

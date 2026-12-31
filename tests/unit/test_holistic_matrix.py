@@ -254,6 +254,75 @@ class TestMatrix(Kit):
         assert table.supports(verdict.Axis.CORRECTNESS)
         assert not table.supports(verdict.Axis.PRIVACY)
 
+    def test_a_claim_reads_only_required_or_measured_cells(self, monkeypatch):
+        self.suite(monkeypatch)
+        self.register("audit", "C0", verdict.Axis.FAIRNESS)
+        recorded = {
+            name: self.make(verdict.Status.PASS, code, axis)
+            for name, code, axis in (
+                ("accuracy", "A1", verdict.Axis.CORRECTNESS),
+                ("parity", "C1", verdict.Axis.FAIRNESS),
+                ("calibration", "J1", verdict.Axis.CALIBRATION),
+            )
+        }
+        recorded["audit"] = self.make(
+            verdict.Status.SKIPPED,
+            "C0",
+            verdict.Axis.FAIRNESS,
+            reason="package test (ml_testing.md section 3.1): run in CI",
+        )
+        recorded["attack"] = self.make(
+            verdict.Status.SKIPPED,
+            "D1",
+            verdict.Axis.EVASION,
+            reason="opt-in: assurance.extended.evasion not declared",
+        )
+        # The lineup requires the cheap defaults only (`Lineup.requirement`).
+        need = matrix.Requirement(
+            task=tasks.Task.BINARY,
+            needs={
+                "A1": verdict.Axis.CORRECTNESS,
+                "C1": verdict.Axis.FAIRNESS,
+                "J1": verdict.Axis.CALIBRATION,
+            },
+        )
+        table = matrix.Matrix.build(
+            recorded, task=tasks.Task.BINARY, requirement=need
+        )
+        (other,) = table.find("C27")
+        assert other.status is verdict.Status.UNASSESSABLE
+        assert table.supports(verdict.Axis.FAIRNESS)
+        assert table.supports(verdict.Axis.CORRECTNESS)
+        assert table.supports(verdict.Axis.CALIBRATION)
+        assert not table.supports(verdict.Axis.EVASION)
+        recorded["attack"] = self.make(
+            verdict.Status.FAIL, "D1", verdict.Axis.EVASION
+        )
+        table = matrix.Matrix.build(
+            recorded, task=tasks.Task.BINARY, requirement=need
+        )
+        assert not table.supports(verdict.Axis.EVASION)
+
+    def test_an_opted_out_failure_does_not_support_its_claim(self, monkeypatch):
+        self.suite(monkeypatch)
+        recorded = {
+            "parity": self.make(
+                verdict.Status.FAIL,
+                "C1",
+                verdict.Axis.FAIRNESS,
+                low=0.15,
+                high=0.25,
+            )
+        }
+        table = matrix.Matrix.build(
+            recorded,
+            task=tasks.Task.BINARY,
+            optouts={"C1": "accepted risk", "C27": "regression only"},
+        )
+        (cell,) = table.find("C1")
+        assert cell.status is verdict.Status.FAIL and not cell.refused
+        assert not table.supports(verdict.Axis.FAIRNESS)
+
     def test_empty_matrix_is_unassessable(self, monkeypatch):
         monkeypatch.setattr(probe.Probe, "registry", {})
         outcome = matrix.Matrix.build({}, task=tasks.Task.BINARY).outcome()

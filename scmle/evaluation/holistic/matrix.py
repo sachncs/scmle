@@ -209,6 +209,18 @@ class Cell:
         """
         return self.required and not self.optout and self.status not in MET
 
+    @property
+    def claimed(self) -> bool:
+        """Whether a claim about the cell's axis rests on it.
+
+        Returns:
+            True for a required cell, and for one whose verdict carries a
+            measured statistic (`verdict.Status.available`).
+        """
+        return self.required or (
+            self.found is not None and self.found.status.available
+        )
+
     @classmethod
     def place(
         cls,
@@ -542,18 +554,25 @@ class Matrix(Tally):
     def supports(self, axis: verdict.Axis) -> bool:
         """Whether the matrix supports a claim about one axis.
 
-        An unassessable fairness cell blocks a fairness claim even where it
-        does not block release (ml_testing.md section 3.2).
+        A claim reads the cells it rests on (`Cell.claimed`): the required
+        ones and the measured ones. An opt-in probe not declared, a package
+        test run in CI and a probe whose method does not cover the task
+        read neither. Each read cell must have measured a pass: an opt-out
+        exempts a cell from blocking release, not from the claim, so a
+        waived failure or a required cell declared out never supports it,
+        and an unassessable fairness cell blocks a fairness claim even
+        where it does not block release (ml_testing.md section 3.2).
 
         Args:
             axis: The axis of the claim.
 
         Returns:
-            True when the axis has cells and each is met or opted out.
+            True when the axis has a cell the claim rests on and each such
+            cell passed.
         """
-        cells = self.axis(axis)
+        cells = [cell for cell in self.axis(axis) if cell.claimed]
         return bool(cells) and all(
-            cell.status in MET or cell.optout for cell in cells
+            cell.status is verdict.Status.PASS for cell in cells
         )
 
     def outcome(self) -> verdict.Verdict:

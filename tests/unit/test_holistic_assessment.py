@@ -185,15 +185,28 @@ class TestConduct(Kit):
         (cell,) = found.table.find("A1")
         assert cell.optout == "no floor applies" and not cell.refused
 
-    def test_a_failing_probe_is_unassessable_without_its_message(
-        self, monkeypatch
-    ):
+    def test_a_raising_probe_is_skipped_without_its_message(self, monkeypatch):
         monkeypatch.setattr(probe.Probe, "registry", {})
         self.define("heldout", ("A1",), broken=True)
         held = self.conduct().verdicts["heldout"]
-        assert held.status is verdict.Status.UNASSESSABLE
+        assert held.status is verdict.Status.SKIPPED
         assert held.reason == "error: RuntimeError"
         assert "42" not in json.dumps(held.encode())
+
+    def test_a_required_probe_that_raises_blocks_release(self, monkeypatch):
+        monkeypatch.setattr(probe.Probe, "registry", {})
+        self.define("heldout", ("A1",))
+        self.define("leakage", ("K5",), verdict.Axis.DATA, broken=True)
+        found = self.conduct()
+        (cell,) = found.table.find("K5")
+        assert cell.required and cell.refused
+        assert found.decision.blocked
+        (coverage,) = (
+            ruling
+            for ruling in found.decision.rulings
+            if ruling.gate == "coverage"
+        )
+        assert coverage.blocking and "K5:" in coverage.reason
 
     def test_absent_defaults_are_listed_not_left_out(self, monkeypatch):
         monkeypatch.setattr(probe.Probe, "registry", {})

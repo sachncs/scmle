@@ -6,8 +6,9 @@ verdict's interval to a named threshold, `Sided` does so on the side
 the probe chose, `Echo` reads a decision the probe
 made itself (a null computed inside the probe, an existing refusal),
 `Joint` joins a stated p-value to its bar, `Operating` holds a TPR to a
-multiple of its achieved FPR, and `Count` fails on a counted defect stated
-in the verdict's detail. `Margin` is the threshold an
+multiple of its achieved FPR, `Leak` holds a membership AUC and its TPR
+together, and `Count` fails on a counted defect stated in the verdict's
+detail. `Margin` is the threshold an
 improvement must clear. `Gate` is the base of every gate and registers
 each by name; `Bars` is a gate made of bars; `Ruling` is what a gate
 decides. Nothing here runs a probe.
@@ -106,8 +107,13 @@ class Bar(abc.ABC):
 class Bound(Bar):
     """Holds a verdict's interval to a named threshold.
 
-    The interval bounds are the verdict's `low` and `high`; for a verdict
-    with only a statistic (an exact check) both bounds are the statistic.
+    The interval bounds are the verdict's `low` and `high`; for a decided
+    verdict with only a statistic (an exact check) both bounds are the
+    statistic. A truncated verdict without both bounds is unread: its
+    statistic is a point estimate the deadline left without an interval
+    (`probe.Probe.decide`, fewer than `probe.FEWEST` resamples), and harm
+    is shown only with the interval's confidence, as `Echo` also reads a
+    truncated verdict as unread.
 
     Attributes:
         threshold: The named bar.
@@ -122,8 +128,12 @@ class Bound(Bar):
             found: A measured verdict.
 
         Returns:
-            The threshold's decision, None without a statistic.
+            The threshold's decision; None without a statistic, or for a
+            truncated verdict without both bounds.
         """
+        partial = found.low is None or found.high is None
+        if found.status is verdict.Status.TRUNCATED and partial:
+            return None
         low = found.statistic if found.low is None else found.low
         high = found.statistic if found.high is None else found.high
         if low is None or high is None:
@@ -303,16 +313,37 @@ class Operating(Bar):
             1.0, self.multiple * (self.fpr if achieved is None else achieved)
         )
 
+    def stated(self, found: verdict.Verdict) -> tuple[float, float] | None:
+        """The TPR interval stated in `detail[key]`.
+
+        Args:
+            found: A measured verdict.
+
+        Returns:
+            Its lower and upper bound, None when the operating point is
+            not stated with both (too few non-members resolve `fpr`).
+        """
+        stated = found.detail.get(self.key)
+        if not isinstance(stated, Mapping):
+            return None
+        low = Bar.number(stated.get("low"))
+        high = Bar.number(stated.get("high"))
+        return None if low is None or high is None else (low, high)
+
     def breached(self, found: verdict.Verdict) -> bool | None:
         """Whether the TPR's lower bound is above the bar.
 
         Args:
-            found: A measured verdict whose statistic is the TPR.
+            found: A measured verdict: its TPR interval is the one stated
+                in `detail[key]`, else its own statistic's.
 
         Returns:
             The decision, None without a statistic.
         """
         bar = verdict.Ceiling(name="tpr", value=self.bar(found))
+        interval = self.stated(found)
+        if interval is not None:
+            return bar.breached(*interval)
         return Bound(code=self.code, threshold=bar).breached(found)
 
     def limits(self) -> tuple[verdict.Threshold, ...]:
@@ -322,6 +353,54 @@ class Operating(Bar):
             A one-element tuple.
         """
         return (verdict.Ceiling(name="ratio", value=self.multiple),)
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Leak(Bar):
+    """Holds a membership verdict's AUC to a ceiling and its TPR to a point.
+
+    G1 fails on either rule (`membership.Attack.conclude`), and when it
+    fails on the TPR it states the TPR, not the AUC, in its statistic and
+    interval under a threshold named `point.key`. So the AUC is read from
+    the verdict's interval only when the verdict does not state its TPR
+    there, and the TPR from the operating point stated in the detail
+    (`Operating.stated`). An operating point too few non-members resolve
+    leaves the AUC rule alone, as it does in the probe.
+
+    Attributes:
+        ceiling: The bar on the attack AUC.
+        point: The bar on the TPR at the operating point.
+    """
+
+    ceiling: verdict.Threshold
+    point: Operating
+
+    def breached(self, found: verdict.Verdict) -> bool | None:
+        """Whether the AUC or the TPR breaks its bar.
+
+        Args:
+            found: A measured membership verdict.
+
+        Returns:
+            True when either bar is broken; else the AUC's decision, None
+            when the verdict states no AUC interval to read.
+        """
+        if self.point.stated(found) is not None and self.point.breached(found):
+            return True
+        named = found.threshold is not None and (
+            found.threshold.name == self.point.key
+        )
+        if named:
+            return None
+        return Bound(code=self.code, threshold=self.ceiling).breached(found)
+
+    def limits(self) -> tuple[verdict.Threshold, ...]:
+        """The AUC bar and the TPR multiple.
+
+        Returns:
+            A two-element tuple.
+        """
+        return (self.ceiling, *self.point.limits())
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
@@ -509,7 +588,11 @@ class Bars(Gate):
                 breached.append(bar.code)
             elif not decisions or None in decisions:
                 unread.append(bar.code)
-        limits = [limit for bar in rules for limit in bar.limits()]
+        # A variable two bars apply (the TPR multiple of G1 and G6) is
+        # listed once.
+        limits = list(
+            dict.fromkeys(limit for bar in rules for limit in bar.limits())
+        )
         if breached:
             return self.rule(
                 verdict.Status.FAIL,

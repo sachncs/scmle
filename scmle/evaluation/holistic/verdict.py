@@ -40,7 +40,8 @@ class Status(enum.StrEnum):
 
     `PASS` and `FAIL` are decisions. `TRUNCATED` means the deadline cut the
     work: the partial statistic is reported, never silently dropped.
-    `SKIPPED` means the test did not start (its budget share was too small).
+    `SKIPPED` means the test reached no reading: it did not start (its
+    budget share was too small, its group was not declared) or it raised.
     `UNASSESSABLE` means the data cannot decide it (a group too small for
     the power rule, a task the method does not define, a missing
     dependency). `OPTOUT` means the user declared the test out of scope.

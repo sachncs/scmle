@@ -12,6 +12,7 @@ within a time allowance and records one verdict for every registered
 probe, so none is ever left out: a probe that ran says what it found; one
 whose task or inputs do not fit reads `unassessable` with the reason; one
 the allowance did not reach reads `skipped` with a `budget:` reason; one
+that raised reads `skipped` with an `error:` reason naming the type; one
 the deadline cut reads `truncated`; one whose group was not opted into, or
 that is a package test run in CI, reads `skipped` with that reason; and a
 declared opt-out reads `optout` with its reason. The verdicts are laid
@@ -471,7 +472,13 @@ class Session:
             logger.warning(
                 "probe %s failed with %s", slot.name, type(error).__name__
             )
-            return test.refuse(f"error: {type(error).__name__}")
+            # A probe that raised reached no reading; the data did not
+            # refuse it. It reads skipped, so a required one blocks release
+            # through the coverage gate as a required test left out does.
+            return test.issue(
+                verdict.Status.SKIPPED,
+                reason=f"error: {type(error).__name__}",
+            )
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)

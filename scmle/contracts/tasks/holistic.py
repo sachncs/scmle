@@ -107,8 +107,11 @@ class Gates(sections.Section):
         margin: Bar the lower bound of the delta over the simple baseline
             must exceed (A2). Derivation: 0 (section 3.2), so any improvement
             the interval shows counts.
-        alpha: Per-test size; intervals are at level 1 - alpha and J1's
-            p-value is held to it. Derivation: section 0, 0.05.
+        alpha: Per-test size: J1's p-value is held to it, and J10 builds
+            its group conformal regions at nominal coverage 1 - alpha and
+            holds them to 1 - alpha - slack, probe and gate alike. The
+            other probes' intervals are at the fixed `probe.LEVEL`, 0.95.
+            Derivation: section 0, 0.05.
         ece: Bar on the lower bound of the ECE interval (J1). Derivation:
             0.02, the practical floor above the estimator's bias at
             n >= 1000 (per [178]).

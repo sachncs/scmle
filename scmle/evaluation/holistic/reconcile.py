@@ -12,7 +12,9 @@ metrics). The result is an exact N2 verdict the card gate reads.
 
 N3 and N4 are report blocks as records. `Datasheet` (N3, [38]) checks the
 dataset card's fields; `Reforms` (N4, [199]) checks the REFORMS modules.
-Each names its fields, flags the missing ones and ends in an exact verdict.
+Each names its fields, flags the missing ones and ends in an exact verdict,
+which a run lays into the coverage matrix as the cell named by the block's
+`name` (`model_card.Reporting.lay`), beside the N2 cell.
 
 Everything here reads verdicts and records only; nothing runs a probe.
 """
@@ -600,6 +602,7 @@ class Datasheet(Checklist):
     k-anonymity and l-diversity from G21 when a table is released.
 
     Attributes:
+        name: The name of its coverage-matrix cell.
         released: Whether a table or synthetic data is released (then the
             anonymity field is required).
     """
@@ -607,6 +610,7 @@ class Datasheet(Checklist):
     ids = ("N3",)
     citations = ("[38]",)
     title = "dataset card"
+    name = "datasheet"
     items = (
         Item(
             name="motivation", module="motivation", text="why the data exists"
@@ -659,11 +663,15 @@ class Reforms(Checklist):
     record field. The item-level wording of [199] was not re-read for this
     mapping, so the 32 items are not yet individually mapped; a missing
     leakage or reproducibility record is flagged as the catalogue asks.
+
+    Attributes:
+        name: The name of its coverage-matrix cell.
     """
 
     ids = ("N4",)
     citations = ("[199]",)
     title = "REFORMS"
+    name = "reforms"
     items = (
         Item(name="goals", module="study goals", text="population and target"),
         Item(
