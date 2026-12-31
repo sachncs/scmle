@@ -6,9 +6,11 @@ import dataclasses
 import datetime
 import logging
 from typing import Any
+from typing import Self
 
 from scmle.contracts import errors
 from scmle.contracts import explanations
+from scmle.contracts import records
 from scmle.evaluation import diagnostics
 from scmle.explainability import dependence
 from scmle.explainability import importance
@@ -24,6 +26,120 @@ PANOPLY: tuple[diagnostics.Diagnostic, ...] = (
 """The standard explanation diagnostics: permutation importance, partial
 dependence and pairwise interaction, in that order. They hold no state, so
 one shared instance of each serves every run."""
+
+TOP = 10
+"""Features each ranking keeps in `Attribution`. Derivation: the top-10
+SHAP line of plan/research/ml_testing.md section 3.1, which H0
+(`sanity.Shapley.top`) reports with intervals; the permutation ranking is
+cut to the same length so the two read side by side."""
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Attribution:
+    """The SHAP (H0) and permutation top-`TOP` rankings, side by side.
+
+    Each entry keeps the feature and its score as its source reported it:
+    SHAP's mean |phi| with its bootstrap interval, permutation's mean
+    metric drop with its standard deviation. A ranking whose source did
+    not run, or reported nothing, is empty and says why in `reasons`.
+
+    Attributes:
+        shap: The H0 ranking (`feature`, `magnitude`, `low`, `high`).
+        permutation: The permutation ranking (`feature`, `importance`,
+            `std`).
+        reasons: Source name (`shap` or `permutation`) to why its ranking
+            is empty or cut short; absent when it is complete.
+    """
+
+    shap: tuple[Mapping[str, Any], ...] = ()
+    permutation: tuple[Mapping[str, Any], ...] = ()
+    reasons: Mapping[str, str] = dataclasses.field(default_factory=dict)
+
+    @classmethod
+    def pair(
+        cls,
+        shapley: Mapping[str, Any] | None,
+        permutation: Mapping[str, Any] | None,
+    ) -> Self:
+        """Reads both rankings from their stored reports.
+
+        Args:
+            shapley: The H0 probe's encoded verdict (`shapley.json`), or
+                None when it was not recorded.
+            permutation: The `permutation_importance` report, or None when
+                it was not run.
+
+        Returns:
+            The two rankings, each cut to `TOP` features.
+        """
+        reasons: dict[str, str] = {}
+        shap: tuple[Mapping[str, Any], ...] = ()
+        if shapley is None:
+            reasons["shap"] = "the H0 probe was not recorded"
+        else:
+            detail = shapley.get("detail") or {}
+            shap = tuple(dict(entry) for entry in detail.get("features", ()))
+            shap = shap[:TOP]
+            if shapley.get("status") != "pass":
+                reasons["shap"] = (
+                    f"{shapley.get('status')}: {shapley.get('reason', '')}"
+                )
+        ranked: tuple[Mapping[str, Any], ...] = ()
+        if permutation is None:
+            reasons["permutation"] = "permutation importance was not run"
+        else:
+            ranked = tuple(
+                dict(entry) for entry in permutation.get("features", ())
+            )[:TOP]
+            if "error" in permutation or permutation.get("available") is False:
+                reasons["permutation"] = str(
+                    permutation.get("reason") or permutation.get("error", "")
+                )
+            elif permutation.get("truncated"):
+                reasons["permutation"] = (
+                    "truncated: the time allowance covered "
+                    f"{permutation.get('features_measured')} of "
+                    f"{permutation.get('features_total')} features"
+                )
+        logger.debug(
+            "attribution rankings: %d SHAP, %d permutation",
+            len(shap),
+            len(ranked),
+        )
+        return cls(shap=shap, permutation=ranked, reasons=reasons)
+
+    def encode(self) -> records.Layout:
+        """The JSON mapping written to `diagnostics/attribution.json`.
+
+        Returns:
+            `top`, `shap`, `permutation` and `reasons`.
+        """
+        return {
+            "top": TOP,
+            "shap": [dict(entry) for entry in self.shap],
+            "permutation": [dict(entry) for entry in self.permutation],
+            "reasons": dict(self.reasons),
+        }
+
+    @classmethod
+    def decode(cls, layout: Mapping[str, Any]) -> Self:
+        """Reads a mapping written by `encode`.
+
+        Args:
+            layout: The stored mapping.
+
+        Returns:
+            The rankings.
+        """
+        return cls(
+            shap=tuple(dict(entry) for entry in layout.get("shap", ())),
+            permutation=tuple(
+                dict(entry) for entry in layout.get("permutation", ())
+            ),
+            reasons={
+                str(k): str(v) for k, v in layout.get("reasons", {}).items()
+            },
+        )
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)

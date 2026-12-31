@@ -108,9 +108,10 @@ def test_the_profile_stage_inherits_the_charter_work_in_order():
 
 
 def test_the_final_evaluation_inherits_scoring_and_remedies_in_order():
-    assert assessment.Assessment.__mro__[1:7] == (
+    assert assessment.Assessment.__mro__[1:8] == (
         assessment.Refitting,
         summary.Summary,
+        summary.Inspection,
         reporting.Reporting,
         relabelling.Relabelling,
         remedy.Remedy,
