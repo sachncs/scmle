@@ -19,6 +19,7 @@ from sklearn import linear_model
 from sklearn import pipeline
 
 from scmle.evaluation import diagnostics
+from scmle.evaluation.holistic import probe
 from scmle.evaluation.holistic import verdict
 from scmle.evaluation.privacy import pii
 from tests import planted
@@ -89,6 +90,36 @@ class TestScan:
             assert report["status"] == "pass", seed
             assert report["detail"]["presidio"].startswith("unavailable")
 
+    def test_the_derived_size_flags_a_unit_at_the_rate(self):
+        scan = pii.Scan()
+        assert scan.rate == probe.PII and scan.pii < scan.rate
+        cells = scan.size(2)
+        assert 2000 < cells < 4000
+        assert scan.resolves(cells, 1.0 - 0.05 / 2)
+        assert not scan.resolves(cells // 2, 1.0 - 0.05 / 2)
+        rng = numpy.random.default_rng(0)
+        flagged = 0
+        for count in rng.binomial(cells, scan.rate, size=200):
+            found = scan.judge(
+                [
+                    pii.Hits(unit="names", cells=cells, hits=0, kinds={}),
+                    pii.Hits(
+                        unit="note", cells=cells, hits=int(count), kinds={}
+                    ),
+                ],
+                {},
+                False,
+                cells,
+            )
+            flagged += found.status is verdict.Status.FAIL
+        # Power 0.80 by design; 200 draws put the share near it.
+        assert flagged / 200 >= 0.7
+
+    def test_a_small_unit_is_listed_as_underpowered(self):
+        report = pii.Scan().compute(Texts().inputs(["x"], 0.0))
+        assert "names" in report["detail"]["underpowered"]
+        assert report["detail"]["rate"] == probe.PII
+
     def test_identifier_column_fails(self):
         found = verdict.Verdict.decode(
             pii.Scan().compute(planted.Planted.shortcut().inputs())
@@ -155,6 +186,23 @@ class TestRecognizers:
         kind = next(k for k in pii.Recognizer.kinds if k.label == label)
         assert kind().found(hit)
         assert not kind().found(miss)
+
+    @pytest.mark.parametrize(
+        "text",
+        [
+            "ref 12 4111 1111 1111 1111",
+            "4111-1111-1111-1111 07",
+            "7 4111111111111111",
+        ],
+    )
+    def test_a_card_after_or_before_filler_digits_is_found(self, text):
+        # The old pattern began at the filler digits, read 17 or 18 digits
+        # and lost the card to a failed checksum.
+        assert pii.Card().found(text)
+
+    def test_a_card_inside_a_longer_digit_run_is_not_split(self):
+        # Without a separator the filler digits are part of the number.
+        assert not pii.Card().found("12341111111111111111")
 
     @pytest.mark.parametrize(
         "text", ["pi 3.14159265358", "at 2024-01-15 10:30", "1234567890"]

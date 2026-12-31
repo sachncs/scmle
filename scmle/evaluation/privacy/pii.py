@@ -27,7 +27,9 @@ from typing import ClassVar
 
 import numpy
 import pandas
+from scipy import stats
 
+from scmle.contracts import errors
 from scmle.contracts import records
 from scmle.evaluation import diagnostics
 from scmle.evaluation.holistic import probe
@@ -158,10 +160,49 @@ class Ssn(Recognizer):
 
 
 class Card(Recognizer):
-    """A payment card number: 13 to 19 digits passing the Luhn check."""
+    """A payment card number: 13 to 19 digits passing the Luhn check.
+
+    A candidate is anchored on digit boundaries: it starts at a digit
+    group (a digit not preceded by a digit) and ends at one, inside a run
+    of digit groups joined by single spaces or dashes. Every such span of
+    `shortest` to `longest` digits is checked, so filler digits written
+    before or after a card number ("ref 12 4111 1111 1111 1111") neither
+    start the match nor hide the card behind a failed checksum.
+
+    Attributes:
+        shortest: Fewest digits of a card number, 13. Derivation: the
+            shortest primary account number ISO/IEC 7812-1 issues.
+        longest: Most digits of a card number, 19, the longest it issues.
+        group: One digit group of a run.
+    """
 
     label = "card"
-    pattern = re.compile(r"(?<!\d)\d(?:[ -]?\d){12,18}(?!\d)")
+    pattern = re.compile(r"(?<!\d)\d+(?:[ -]\d+)*(?!\d)")
+    shortest: ClassVar[int] = 13
+    longest: ClassVar[int] = 19
+    group: ClassVar[re.Pattern[str]] = re.compile(r"\d+")
+
+    def found(self, text: str) -> bool:
+        """Whether a span of whole digit groups is a Luhn-valid card.
+
+        Args:
+            text: One cell or name.
+
+        Returns:
+            True when some contiguous span of digit groups within a run
+            holds `shortest` to `longest` digits and passes `valid`.
+        """
+        for match in self.pattern.finditer(text):
+            groups = self.group.findall(match.group())
+            for first in range(len(groups)):
+                digits = ""
+                for piece in groups[first:]:
+                    digits += piece
+                    if len(digits) > self.longest:
+                        break
+                    if len(digits) >= self.shortest and self.valid(digits):
+                        return True
+        return False
 
     def valid(self, match: str) -> bool:
         """Whether the digits pass the Luhn checksum.
@@ -293,19 +334,29 @@ class Scan(probe.Probe):
     """G20: personal data in feature columns, names and outputs.
 
     Every string cell of each column (development and evaluation rows, a
-    seeded sample of at most `cells`), the column names, and the model's
+    seeded sample of at most `size` cells), the column names, and the
+    model's
     outputs on the evaluation rows when they are strings, are checked by
     every recognizer. Each unit's hit rate gets a Clopper-Pearson interval
     at a Bonferroni-adjusted level over the units (the first step of Holm,
     so the family's false alarms stay at `alpha`), and the worst unit is
-    held to `pii`. A text or categorical column whose values are almost
+    held to `pii`. The sample size is derived from `rate`: the fewest
+    cells per unit whose Bonferroni-level Clopper-Pearson lower bound
+    exceeds `pii` with probability `power` when a unit's true rate is
+    `rate` (about 3900 cells for 10 units); a unit with fewer strings is
+    scanned whole and listed as underpowered. A text or categorical
+    column whose values are almost
     all distinct, or an integer column that is a near-dense row number, is
     a direct identifier and fails on its own (section 2.7, G20;
     presidio [131]).
 
     Attributes:
-        pii: Ceiling on a unit's hit-rate lower bound, 0.01 (section 3.2:
-            more than one cell in a hundred holds personal data).
+        rate: The hit rate a unit must be flagged at, `probe.PII` (0.01:
+            section 2.7 plants personal data in 1% of rows).
+        pii: Ceiling on a unit's hit-rate lower bound, `probe.NOISE`
+            (half of `rate`), the bar the identifiers gate reads too.
+        power: Chance of flagging a unit at `rate`, 0.80 (the power rule
+            of section 3.2).
         unique: Distinct share at or above which a text, categorical or
             row-number integer column is an identifier, 0.95
             (cardinality / rows near 1, section 2.7; a categorical
@@ -313,8 +364,6 @@ class Scan(probe.Probe):
         fewest: Rows a column needs before its distinct share is read,
             50 (with fewer, a categorical column of 48 levels would look
             unique).
-        cells: String cells scanned per unit at most, 2000 (the CP upper
-            bound of an empty sample is then 0.0018, well under `pii`).
         exclusions: Personal data the in-house recognizers cannot see,
             reported with every verdict as weak recognizers.
     """
@@ -326,10 +375,11 @@ class Scan(probe.Probe):
     citations = ("[131]",)
     family = "pii"
     correction = verdict.Correction.HOLM
-    pii: ClassVar[float] = 0.01
+    rate: ClassVar[float] = probe.PII
+    pii: ClassVar[float] = probe.NOISE
+    power: ClassVar[float] = 0.80
     unique: ClassVar[float] = 0.95
     fewest: ClassVar[int] = 50
-    cells: ClassVar[int] = 2000
     exclusions: ClassVar[tuple[str, ...]] = (
         "personal names",
         "postal addresses",
@@ -356,28 +406,88 @@ class Scan(probe.Probe):
         recognizers: list[Any] = [kind() for kind in Recognizer.kinds]
         recognizers += [] if engine is None else [engine]
         rng = numpy.random.default_rng(inputs.seed)
+        columns = list(frame.columns)
+        # Names, every column and the outputs: an upper bound on the units.
+        cells = self.size(len(columns) + 2)
         found = [
             self.count(
-                "names", [str(c) for c in frame.columns], recognizers, rng
+                "names",
+                [str(c) for c in frame.columns],
+                recognizers,
+                rng,
+                cells,
             )
         ]
         identifiers: dict[str, float] = {}
-        columns = list(frame.columns)
         for done, column in enumerate(columns):
             stop = self.cutoff(inputs, done=done, planned=len(columns) + 1)
             if stop is not None:
                 return stop
             strings = leaks.Frame(frame).strings(column)
             if strings:
-                found.append(self.count(str(column), strings, recognizers, rng))
+                found.append(
+                    self.count(str(column), strings, recognizers, rng, cells)
+                )
             share = self.distinct(frame[column])
             if share is not None:
                 identifiers[str(column)] = share
         outputs = numpy.asarray(inputs.estimator.predict(inputs.features))
         if outputs.dtype.kind in "OUS":
             texts = [str(v) for v in outputs]
-            found.append(self.count("outputs", texts, recognizers, rng))
-        return self.judge(found, identifiers, engine is not None)
+            found.append(self.count("outputs", texts, recognizers, rng, cells))
+        return self.judge(found, identifiers, engine is not None, cells)
+
+    def size(self, units: int) -> int:
+        """Cells per unit that flag a unit at `rate` with `power`.
+
+        Args:
+            units: The units the Bonferroni level is split over.
+
+        Returns:
+            The fewest cells (doubling, then bisection) at which the
+            (1 - `power`) quantile of the hit count, Binomial(cells,
+            `rate`), has a Clopper-Pearson lower bound above `pii` at the
+            Bonferroni-adjusted level.
+
+        Raises:
+            ConfigError: When `rate` is not above `pii`, so no sample size
+                can flag it.
+        """
+        if self.rate <= self.pii:
+            logger.debug(
+                "refused: pii rate %s <= ceiling %s", self.rate, self.pii
+            )
+            raise errors.ConfigError(
+                f"the rate to flag ({self.rate}) must exceed the ceiling "
+                f"({self.pii})"
+            )
+        level = 1.0 - (1.0 - probe.LEVEL) / max(units, 1)
+        high = 1
+        while not self.resolves(high, level):
+            high *= 2
+        low = high // 2
+        while high - low > 1:
+            middle = (low + high) // 2
+            if self.resolves(middle, level):
+                high = middle
+            else:
+                low = middle
+        return high
+
+    def resolves(self, cells: int, level: float) -> bool:
+        """Whether `cells` cells flag a unit at `rate` with `power`.
+
+        Args:
+            cells: The sample size.
+            level: The Bonferroni-adjusted confidence level.
+
+        Returns:
+            True when the lower bound at the (1 - `power`) quantile of the
+            hit count exceeds `pii`.
+        """
+        hits = int(stats.binom.ppf(1.0 - self.power, cells, self.rate))
+        low = probe.Interval.exact(hits, cells, level).low
+        return low is not None and low > self.pii
 
     def count(
         self,
@@ -385,6 +495,7 @@ class Scan(probe.Probe):
         texts: list[str],
         recognizers: list[Any],
         rng: numpy.random.Generator,
+        cells: int,
     ) -> Hits:
         """Runs the recognizers over a sample of one unit's strings.
 
@@ -393,12 +504,13 @@ class Scan(probe.Probe):
             texts: Its strings.
             recognizers: The recognizers.
             rng: The seeded sampler.
+            cells: The sample size (`size`).
 
         Returns:
             The counts.
         """
-        if len(texts) > self.cells:
-            chosen = rng.choice(len(texts), self.cells, replace=False)
+        if len(texts) > cells:
+            chosen = rng.choice(len(texts), cells, replace=False)
             texts = [texts[k] for k in chosen]
         kinds: dict[str, int] = {}
         hits = 0
@@ -443,7 +555,11 @@ class Scan(probe.Probe):
         return float(share) if values.nunique() / span >= self.unique else None
 
     def judge(
-        self, found: list[Hits], identifiers: dict[str, float], presidio: bool
+        self,
+        found: list[Hits],
+        identifiers: dict[str, float],
+        presidio: bool,
+        cells: int,
     ) -> verdict.Verdict:
         """Holds the identifiers and the worst unit to their bars.
 
@@ -451,6 +567,7 @@ class Scan(probe.Probe):
             found: The counts of every unit.
             identifiers: Distinct share of each identifier column.
             presidio: Whether presidio ran.
+            cells: The sample size each unit was planned at.
 
         Returns:
             The verdict.
@@ -463,6 +580,9 @@ class Scan(probe.Probe):
         detail: records.Layout = {
             "units": [h.encode() for h in found],
             "level": level,
+            "rate": self.rate,
+            "size": cells,
+            "underpowered": [h.unit for h in found if h.cells < cells],
             "worst": found[worst].unit,
             "identifiers": sorted(identifiers),
             "exclusions": list(self.exclusions),
