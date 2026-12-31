@@ -18,8 +18,13 @@ Each rule is a function from a syntax node to a message (or `None`), and
   are exempt.
 - `document`: a public module-level or class-level definition with no
   docstring, or one in Sphinx or NumPy style rather than Google style.
-- `echo`: a `print()` call in library code (not `scmle/cli` or
-  `scmle/rehearsal/demo`, whose output is printing).
+- `echo`: a `print()` call in library code (not `scmle/cli`, whose output
+  is printing; any other command writes to a stream its entry point passes).
+- `free`: a module-level function in `tests/`: every `def` is a method
+  (plan section 3a; `scripts/restyle.py` moves them into classes). The one
+  exception is a `conftest.py`'s fixtures and `pytest_*` hooks, which
+  stay at module level because pytest discovers a conftest's fixtures and
+  hooks only there, not in its classes.
 
 A rule in `STRICT` holds over the whole tree: the tree has no violation of
 it. The others carry debt the renaming phases pay off, so they ratchet: a
@@ -56,7 +61,7 @@ from typing import NamedTuple
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 FOLDERS = ("scmle", "tests", "benchmarks", "scripts", "examples")
 LIBRARY = ("scmle",)
-PRINTERS = ("scmle/cli/", "scmle/rehearsal/demo/")
+PRINTERS = ("scmle/cli/",)
 BROAD = frozenset({"Exception", "BaseException"})
 MARKER = "# handled:"
 COMMENT = re.compile(r"#.*\b(TODO|FIXME|XXX)\b")
@@ -107,10 +112,12 @@ class Source(NamedTuple):
     Attributes:
         lines: The module's source lines.
         parents: Each node's enclosing node.
+        path: The file, relative to the repository root.
     """
 
     lines: list[str]
     parents: dict[ast.AST, ast.AST]
+    path: str
 
 
 def sibling(name: str) -> types.ModuleType:
@@ -372,6 +379,31 @@ def echo(node: ast.AST, source: Source) -> str | None:
     return None
 
 
+def free(node: ast.AST, source: Source) -> str | None:
+    """Names a module-level function, outside a conftest's pytest needs.
+
+    A `conftest.py` keeps its fixtures and `pytest_*` hooks at module
+    level, the one exception: pytest discovers a conftest's fixtures and
+    hooks only there. Its other functions go into classes like any test's.
+
+    Args:
+        node: Any node.
+        source: The module the node is in.
+
+    Returns:
+        The message, or `None`.
+    """
+    if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+        return None
+    if not isinstance(source.parents.get(node), ast.Module):
+        return None
+    conftest = source.path.rpartition("/")[2] == "conftest.py"
+    pytest = "fixture" in decorated(node) or node.name.startswith("pytest_")
+    if conftest and pytest:
+        return None
+    return f"module-level function {node.name}"
+
+
 RULES: dict[
     str, tuple[Callable[[ast.AST, Source], str | None], tuple[str, ...]]
 ] = {
@@ -382,6 +414,7 @@ RULES: dict[
     "stub": (stub, LIBRARY),
     "document": (document, LIBRARY),
     "echo": (echo, LIBRARY),
+    "free": (free, ("tests",)),
 }
 STRICT = frozenset({"underscore", "alias"})
 
@@ -416,7 +449,7 @@ def inspect(path: str, text: str, rules: Iterable[str]) -> list[Finding]:
         for node in ast.walk(tree)
         for child in ast.iter_child_nodes(node)
     }
-    source = Source(text.splitlines(), parents)
+    source = Source(text.splitlines(), parents, path)
     found = [
         Finding(path, getattr(node, "lineno", 1), rule, message)
         for node in ast.walk(tree)
