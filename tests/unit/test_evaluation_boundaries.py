@@ -1,4 +1,4 @@
-"""Boundaries of the Holm step-down, the opportunity quorum and query size.
+"""Boundaries of the Holm step-down and the query size.
 
 Each test pins the exact edge a comparison or an index sits on, so that a
 step-down threshold off by one, `>=` turned into `>`, or a minimum moved by
@@ -6,11 +6,8 @@ one fails a fast unit test.
 """
 
 import numpy
-import pandas
-import pytest
 
 from scmle.evaluation import coverage
-from scmle.evaluation import mitigation
 from scmle.evaluation import ranking
 
 
@@ -38,23 +35,6 @@ class TestHolm:
         found = coverage.Holm(pvalues=[0.03, 0.03, 0.001]).rejected(0.05)
 
         assert found == [False, False, True]
-
-
-class TestOpportunity:
-    @pytest.mark.parametrize(
-        ("positives", "expected"),
-        [
-            (mitigation.MIN_POSITIVES - 1, False),
-            (mitigation.MIN_POSITIVES, True),
-        ],
-    )
-    def test_a_group_needs_min_positives(self, positives, expected):
-        rows = 3 * mitigation.MIN_POSITIVES
-        actual = numpy.arange(rows) < positives
-        groups = pandas.Series(["a"] * rows)
-        rate = mitigation.Rate.of("equal_opportunity", groups, actual)
-
-        assert rate.enough(numpy.ones(rows, dtype=bool)) is expected
 
 
 class TestRanked:

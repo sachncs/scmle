@@ -16,9 +16,6 @@ from scmle.contracts import errors
 from scmle.contracts import records
 from scmle.evaluation import bootstrap
 from scmle.evaluation import diagnostics
-from scmle.evaluation import fairness
-from scmle.evaluation import robustness
-from scmle.evaluation import shift
 from scmle.evaluation import slices
 from scmle.explainability import suite
 
@@ -91,28 +88,30 @@ class Suite:
     def lineup(
         cls, *, total: float | None = None, deadline: float | None = None
     ) -> Self:
-        """Every diagnostic run after the final evaluation.
+        """Every report diagnostic run after the final evaluation.
 
-        Performance reports, subgroup scores, stress tests, distribution
-        shift between development and test rows, and model explanations.
+        Performance reports, subgroup scores and model explanations. The
+        tests the holistic suite runs as probes are not here, so no report
+        is computed twice (`holistic.assessment.Assessment`): the group
+        fairness gaps are C1-C4 and C15 (`fairness_*.json`), the corruption
+        stress test is I6 (`corruption_severity.json`) and adversarial
+        validation is I1 (`drift_domain.json`). The slice report stays: the
+        L1/L2 slice probes search depth-2 slices for three tasks only, and
+        it covers every task. Permutation importance stays beside H0 SHAP
+        (`suite.Attribution`).
 
         Args:
             total: Time allowance for the whole suite (None = unlimited).
             deadline: Monotonic time the suite must end by (None = none).
 
         Returns:
-            The default diagnostics, then slice, fairness, robustness and
-            adversarial-validation diagnostics, then the explanation
-            diagnostics.
+            The default diagnostics, then the slice diagnostic, then the
+            explanation diagnostics.
         """
         return cls(
             members=(
                 *cls.panoply().members,
                 slices.Slices(),
-                fairness.Selection(),
-                fairness.Bias(),
-                robustness.Robustness(),
-                shift.Adversary(),
                 *suite.PANOPLY,
             ),
             total=total,

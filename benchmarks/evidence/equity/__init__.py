@@ -1,7 +1,7 @@
 """C16: fairness defects are detected and mitigations do what they claim.
 
 The evidence module of docs/preregistration/c16.md. It runs the AIF360
-audits of `scmle.evaluation.equity` on planted defects and their clean
+audits of `scmle.evaluation.fairness` on planted defects and their clean
 twins (`benchmarks.evidence.planted`), the C19 exclusion on a sparse
 group, and CM13 on AIF360 Reweighing and equalized-odds post-processing.
 

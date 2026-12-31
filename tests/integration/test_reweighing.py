@@ -8,8 +8,9 @@ import pytest
 
 from scmle import cli
 import scmle.api.project
+from scmle.cli import training
 from scmle.contracts import tasks
-from scmle.evaluation import reweighing
+from scmle.evaluation.fairness import weights
 
 
 def biased(rows=1600, seed=0):
@@ -25,31 +26,29 @@ def biased(rows=1600, seed=0):
 
 def test_weights_make_group_and_label_independent():
     frame = biased()
-    weights = reweighing.Reweighing(groups=frame.group, labels=frame.y).weigh()
-    weighted = frame.assign(w=weights)
+    found = weights.Weights(groups=frame.group, labels=frame.y).weigh()
+    weighted = frame.assign(w=found)
 
     rates = weighted.groupby("group").apply(
         lambda part: numpy.average(part.y, weights=part.w), include_groups=False
     )
 
     assert rates.max() - rates.min() < 1e-9
-    assert weights.mean() == pytest.approx(1.0)
+    assert found.mean() == pytest.approx(1.0)
     raw = frame.groupby("group").y.mean()
     assert raw.max() - raw.min() > 0.2
 
 
 def test_bad_inputs_are_refused():
     with pytest.raises(ValueError, match="same non-zero length"):
-        reweighing.Reweighing(
+        weights.Weights(
             groups=pandas.Series(["a"]), labels=pandas.Series([1, 0])
         ).weigh()
 
 
 def test_a_project_trained_on_the_weights_selects_more_evenly():
     frame = biased()
-    frame["w"] = reweighing.Reweighing(
-        groups=frame.group, labels=frame.y
-    ).weigh()
+    frame["w"] = weights.Weights(groups=frame.group, labels=frame.y).weigh()
 
     def gap(weight_column):
         result = scmle.api.project.Project(
@@ -58,7 +57,7 @@ def test_a_project_trained_on_the_weights_selects_more_evenly():
             metric="roc_auc",
             budget=60,
             weight=weight_column,
-            sensitive=["group"],
+            fairness=tasks.Fairness(sensitive=["group"]),
         ).run()
         scored = result.bundle.predict(frame.drop(columns="y"))
         rates = pandas.Series(scored).groupby(frame.group.to_numpy()).mean()
@@ -76,15 +75,14 @@ def test_the_fairness_option_reweights_development_rows_automatically():
             target="y",
             metric="roc_auc",
             budget=60,
-            sensitive=["group"],
-            fairness=tasks.Parity(mitigation=mitigation),
+            fairness=tasks.Fairness(sensitive=["group"], mitigation=mitigation),
         ).run()
         scored = result.bundle.predict(frame.drop(columns="y"))
         rates = pandas.Series(scored).groupby(frame.group.to_numpy()).mean()
         return result, float(rates.max() - rates.min())
 
-    reweighed, narrow = run("reweighing")
-    unchanged, wide = run("none")
+    reweighed, narrow = run(tasks.REWEIGHING)
+    unchanged, wide = run(None)
 
     assert narrow < wide
     log = json.loads(
@@ -105,8 +103,9 @@ def test_reweighing_cannot_be_combined_with_a_weight_column():
             data=biased().assign(w=1.0),
             target="y",
             weight="w",
-            sensitive=["group"],
-            fairness=tasks.Parity(mitigation="reweighing"),
+            fairness=tasks.Fairness(
+                sensitive=["group"], mitigation=tasks.REWEIGHING
+            ),
         )
 
 
@@ -124,15 +123,14 @@ def test_a_regression_project_reweights_by_outcome_bins():
             target="y",
             task="regression",
             budget=60,
-            sensitive=["group"],
-            fairness=tasks.Parity(mitigation=mitigation),
+            fairness=tasks.Fairness(sensitive=["group"], mitigation=mitigation),
         ).run()
         scored = pandas.Series(result.bundle.predict(frame.drop(columns="y")))
         means = scored.groupby(frame.group.to_numpy()).mean()
         return result, float(means.max() - means.min())
 
-    reweighed, narrow = run("reweighing")
-    unchanged, wide = run("none")
+    reweighed, narrow = run(tasks.REWEIGHING)
+    unchanged, wide = run(None)
 
     assert narrow < wide
     assert unchanged.directory != reweighed.directory
@@ -175,7 +173,7 @@ def test_the_cli_mitigation_option_reweights_a_regression_run(tmp_path):
             "--sensitive",
             "group",
             "--mitigation",
-            "reweighing",
+            tasks.REWEIGHING,
             "--output-dir",
             str(tmp_path / "runs"),
         ]
@@ -192,11 +190,19 @@ def test_the_cli_mitigation_option_reweights_a_regression_run(tmp_path):
     assert notes == ["include"]
 
 
-def test_the_cli_refuses_an_unknown_mitigation(capsys):
-    with pytest.raises(SystemExit) as caught:
-        cli.Registry.build().parse_args(
-            ["run", "d.csv", "--target", "y", "--mitigation", "bogus"]
-        )
+def test_the_cli_refuses_a_retired_mitigation_name():
+    args = cli.Registry.build().parse_args(
+        [
+            "run",
+            "d.csv",
+            "--target",
+            "y",
+            "--sensitive",
+            "group",
+            "--mitigation",
+            "reweighing",
+        ]
+    )
 
-    assert caught.value.code == cli.EXIT_USAGE
-    assert "invalid choice: 'bogus'" in capsys.readouterr().err
+    with pytest.raises(ValueError, match="use Reweighing"):
+        training.Builder.declarations(args)

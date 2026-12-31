@@ -17,7 +17,6 @@ from scmle.evaluation import bias_variance
 from scmle.evaluation import criteria
 from scmle.evaluation import fit_health
 from scmle.evaluation import learning_curve
-from scmle.evaluation import mitigation
 from scmle.evaluation import nested
 from scmle.evaluation import parameter_estimation
 from scmle.evaluation import resources
@@ -154,42 +153,6 @@ def test_a_curve_writes_its_gains():
         record,
         {**common, "last_gain": 0.1, "total_gain": 0.2},
         {**common, "gains": {"last": 0.1, "total": 0.2}},
-    )
-
-
-def test_a_mitigation_writes_gap_and_accuracy():
-    record = mitigation.Mitigation(
-        column="group",
-        criterion="demographic_parity",
-        thresholds={"a": 0.5},
-        gap_before=0.3,
-        gap_after=0.1,
-        accuracy_before=0.8,
-        accuracy_after=0.79,
-        applied=True,
-        reason="r",
-    )
-    common = {
-        "column": "group",
-        "criterion": "demographic_parity",
-        "thresholds": {"a": 0.5},
-        "applied": True,
-        "reason": "r",
-    }
-    writes(
-        record,
-        {
-            **common,
-            "gap_before": 0.3,
-            "gap_after": 0.1,
-            "accuracy_before": 0.8,
-            "accuracy_after": 0.79,
-        },
-        {
-            **common,
-            "gap": {"before": 0.3, "after": 0.1},
-            "accuracy": {"before": 0.8, "after": 0.79},
-        },
     )
 
 

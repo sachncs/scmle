@@ -318,13 +318,11 @@ def test_unlisted_model_family_fails_before_model_fitting():
 def test_group_thresholds_reject_non_binary_tasks_before_fitting():
     """The registry boundary rejects a known unsupported fairness path."""
     spec = tasks.Config(
-        data=tasks.Dataset(
-            uri="<in-memory>",
-            target="y",
-            sensitive=["group"],
-        ),
+        data=tasks.Dataset(uri="<in-memory>", target="y"),
         task="regression",
-        fairness=tasks.Parity(mitigation="group_thresholds", column="group"),
+        fairness=tasks.Fairness(
+            sensitive=["group"], mitigation="RejectOptionClassification"
+        ),
         search=tasks.Search(leaders=0),
         strategies=tasks.Strategies(leaders=0),
         ensemble=tasks.Stacking(size=0),
@@ -341,6 +339,6 @@ def test_group_thresholds_reject_non_binary_tasks_before_fitting():
 
     with pytest.raises(
         capabilities.UnsupportedError,
-        match="group-threshold mitigation",
+        match="has no method for the regression task",
     ):
         planning.Planning().devise(board)

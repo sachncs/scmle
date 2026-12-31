@@ -8,11 +8,11 @@ import pandas
 from scmle.contracts import data
 from scmle.contracts import tasks
 from scmle.evaluation import diagnostics
-from scmle.evaluation import fairness
 from scmle.evaluation import metrics
 from scmle.evaluation import robustness
 from scmle.evaluation import shift
 from scmle.evaluation import slices
+from scmle.evaluation.fairness import report
 from scmle.models import registry
 from scmle.preparation import preprocessing
 
@@ -136,14 +136,14 @@ class TestFairness:
         golden.check(
             "fairness",
             {
-                "binary": fairness.Selection().compute(binary),
-                "regression": fairness.Bias().compute(regression),
-                "bare": fairness.Selection().compute(bare),
-                "groups": fairness.Selection().groups(groups),
-                "numeric": fairness.Selection().groups(
+                "binary": report.Selection().compute(binary),
+                "regression": report.Bias().compute(regression),
+                "bare": report.Selection().compute(bare),
+                "groups": report.Selection().groups(groups),
+                "numeric": report.Selection().groups(
                     pandas.Series(numpy.linspace(0, 1, 12))
                 ),
-                "exclude": fairness.Selection().exclude(
+                "exclude": report.Selection().exclude(
                     pandas.Series(["a"] * 40 + ["b"] * 3)
                 ),
             },

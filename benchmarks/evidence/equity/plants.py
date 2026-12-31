@@ -25,8 +25,8 @@ from benchmarks.evidence.planted import families
 from benchmarks.evidence.planted import models
 from benchmarks.evidence.planted import problems
 from scmle.evaluation import diagnostics
-from scmle.evaluation.equity import harm
-from scmle.evaluation.equity import mitigation
+from scmle.evaluation.fairness import harm
+from scmle.evaluation.fairness import mitigation
 from scmle.evaluation.holistic import probe
 
 logger = logging.getLogger(__name__)

@@ -15,8 +15,8 @@ from scmle.contracts import capabilities
 from scmle.contracts import errors
 from scmle.contracts import modalities
 from scmle.contracts import tasks
-from scmle.evaluation import fairness
 from scmle.evaluation import parameter_estimation
+import scmle.evaluation.fairness.report
 from scmle.governance import keyring
 from scmle.governance import review
 from scmle.pipeline.kinds import prepared
@@ -69,7 +69,9 @@ def test_a_fairness_flag_comes_with_counts_and_prevalence_and_decides_nothing():
     groups = pandas.Series(["a"] * 100 + ["b"] * 100 + ["c"] * 10)
     truth = numpy.array([1, 0] * 50 + [1] * 20 + [0] * 80 + [1] * 10)
     predicted = numpy.array([1] * 100 + [0] * 100 + [1] * 10)
-    report = fairness.Selection().rates(groups, truth, predicted, 1)
+    report = scmle.evaluation.fairness.report.Selection().rates(
+        groups, truth, predicted, 1
+    )
     assert {name: g["rows"] for name, g in report["groups"].items()} == {
         "a": 100,
         "b": 100,

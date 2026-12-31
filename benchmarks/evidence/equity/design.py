@@ -22,12 +22,12 @@ from benchmarks.evidence.equity import plants
 from benchmarks.evidence.planted import arms
 from benchmarks.evidence.planted import families
 from benchmarks.evidence.planted import streams
-from scmle.evaluation.equity import admission
-from scmle.evaluation.equity import audit
-from scmle.evaluation.equity import family
-from scmle.evaluation.equity import intersection
-from scmle.evaluation.equity import mitigation
-from scmle.evaluation.equity import transport
+from scmle.evaluation.fairness import admission
+from scmle.evaluation.fairness import audit
+from scmle.evaluation.fairness import family
+from scmle.evaluation.fairness import intersection
+from scmle.evaluation.fairness import mitigation
+from scmle.evaluation.fairness import transport
 from scmle.evaluation.holistic import probe
 from scmle.evaluation.holistic import verdict
 

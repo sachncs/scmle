@@ -24,6 +24,7 @@ from scmle.pipeline.stages import ingestion
 from scmle.pipeline.stages import labelling
 from scmle.pipeline.stages import pacing
 from scmle.pipeline.stages import profiling
+from scmle.pipeline.stages import releasing
 from scmle.pipeline.stages import scoring
 from scmle.pipeline.stages import selecting
 from scmle.pipeline.stages import summary
@@ -52,10 +53,11 @@ class Exam(products.Derived):
             every row, or `pipeline` when it was not refit.
         rows: The opened test rows and labels.
         pseudolabels: The self-training judgement of the final fit.
-        remedy: The group-threshold judgement of the final model.
+        remedy: The AIF360 mitigation's judgement on development rows.
         decision: The decision threshold, its net benefit and the coverage
             claim's hash.
         readings: The reference scores and diagnostics of the test rows.
+        audit: The holistic assessment of the test rows.
     """
 
     evaluation: records.Layout | None
@@ -74,6 +76,7 @@ class Exam(products.Derived):
     readings: examination.Readings = dataclasses.field(
         default_factory=examination.Readings
     )
+    audit: summary.Audit = dataclasses.field(default_factory=summary.Audit)
 
     def apply(self, board: object) -> None:
         """Holds the exam and each of its parts on the board.
@@ -86,6 +89,7 @@ class Exam(products.Derived):
             self.remedy,
             self.decision,
             self.readings,
+            self.audit,
         ):
             part.apply(board)
         super().apply(board)
@@ -298,8 +302,9 @@ class Assessment(Refitting):
     (`Order.dispatch`); pseudo-labelling is refused before it starts when
     its priced cost does not fit (`relabel`); the serving measurement times
     fewer rows (`cost.Schedule.meter`); the diagnostics run under hard
-    deadlines (`summary.Served.sweep`); the streamed pass (`relearn`) stops
-    within one batch of the stage's end, on record
+    deadlines (`summary.Served.sweep`) and the holistic probes under
+    cooperative ones within `summary.Audit.allowance`; the streamed pass
+    (`relearn`) stops within one batch of the stage's end, on record
     (`remedy.Remedy.relearn`). Two cannot be bounded, because the evaluation
     needs them: the development refit (priced when the trial was selected,
     `cost.Schedule.affordable`) and scoring the test rows (`measure`). Each
@@ -334,20 +339,19 @@ class Assessment(Refitting):
         """Refits on all development data and evaluates on the test set.
 
         A forecast is first backtested (`Examination.backtest`), blocking a
-        short panel before the test set is opened. Reuses the selection's
-        refit if there is one. Applies pseudo-labeling, streamed training,
-        the decision threshold and the fairness mitigation, registers the
-        coverage claim, then opens the locked rows once, after the selection
-        is frozen (`unlock`). The bundle's model is the choice refit on
-        every row (`ship`). Each step is timed; a stage ending past the
-        packaging reserve is noted (`pacing.Watch`).
+        short panel. Reuses the selection's refit if there is one. Applies
+        pseudo-labeling, streamed training, the decision threshold and the
+        fairness mitigation, registers the coverage claim, then opens the
+        locked rows once, after the selection is frozen (`unlock`), for the
+        reports and the holistic suite (`examine`, `audit`). The bundle's
+        model is the choice refit on every row (`ship`). Each step is timed
+        (`pacing.Watch`).
 
         Args:
             board: The run's board; its journal records events and files.
 
         Returns:
-            The final model, the test rows and the evaluation, with the
-            pseudo-labels, the remedy, the decision and the readings.
+            The final model, test rows and evaluation, with the parts.
         """
         board.services.check()
         schedule = cost.Schedule(board=board)
@@ -364,14 +368,12 @@ class Assessment(Refitting):
         )
         pipeline, pseudolabels = self.train(board, watch, selected)
         pipeline, threshold = watch.run("choose", appraisal.choose, pipeline)
-        unmitigated = pipeline
         pipeline, remedy = watch.run(
-            "mitigate", self.mitigate, board, selected, pipeline, threshold
+            "mitigate", self.mitigate, board, selected, pipeline
         )
         claim = self.pledge(board)
         rows = watch.run("unlock", self.unlock, board, threshold)
         locked = split.test
-        remedy = self.corroborate(remedy, unmitigated, pipeline, *rows)
         usage = watch.run("meter", schedule.meter, pipeline, split.features)
         watch.admit("measure", 0.0, f"it is unpriced; {MANDATORY}")
         scores = watch.run("measure", self.measure, board, pipeline, *rows)
@@ -379,6 +381,7 @@ class Assessment(Refitting):
             "ship", self.ship, board, pipeline, rows, pseudolabels, watch.due
         )
         readings = watch.run("examine", self.examine, board, pipeline, *rows)
+        audit = watch.run("audit", self.audit, board, pipeline, rows, readings)
         benefit = watch.run(
             "appraise", appraisal.appraise, pipeline, *rows, threshold
         )
@@ -398,7 +401,7 @@ class Assessment(Refitting):
         )
         watch.close()
         evaluation.update(
-            self.stamp(board, usage, locked, rolling, refit, readings)
+            self.stamp(board, usage, locked, rolling, refit, readings, audit)
         )
         return Exam(
             evaluation=evaluation,
@@ -409,6 +412,7 @@ class Assessment(Refitting):
             remedy=remedy,
             decision=decision,
             readings=readings,
+            audit=audit,
         )
 
     def unlock(
@@ -465,6 +469,7 @@ class Assessment(Refitting):
         rolling: records.Layout | None,
         refit: records.Layout,
         readings: examination.Readings,
+        audit: summary.Audit,
     ) -> records.Layout:
         """The evaluation record's entries after the decision.
 
@@ -478,9 +483,13 @@ class Assessment(Refitting):
             rolling: The forecast backtest's record, or None.
             refit: The record of the refit on every row (`Assessment.ship`).
             readings: The reference scores and diagnostic reports.
+            audit: The holistic assessment of the test rows.
 
         Returns:
-            The entries from `resources` to `reproducibility`, in order.
+            The entries from `resources` to `reproducibility`, in order,
+            then the encoded assessment (`releasing.ASSESSMENT`, None when
+            none was conducted): packaging adds the card reconciliation
+            (N2) to it, and the default release gates rule on it.
         """
         return {
             "resources": usage.encode(),
@@ -495,6 +504,9 @@ class Assessment(Refitting):
                 "same seed/data/environment replays; threaded backends may "
                 "differ"
             ),
+            releasing.ASSESSMENT: None
+            if audit.assessment is None
+            else audit.assessment.encode(),
         }
 
 

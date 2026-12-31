@@ -23,7 +23,6 @@ from scmle.contracts import tasks
 from scmle.data.readers import streaming
 from scmle.evaluation import fit_health
 from scmle.evaluation import forecasting
-from scmle.evaluation import mitigation
 from scmle.evaluation import replay
 from scmle.evaluation import uplift
 from scmle.pipeline import engine
@@ -71,12 +70,12 @@ class Pseudolabels(Part):
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Remedy(Part):
-    """The group-threshold judgement of the final model (`remedy.Remedy`).
+    """The AIF360 mitigation's judgement (`remedy.Remedy`).
 
     Attributes:
-        record: The mitigation's evidence, with the gap and accuracy on the
-            released rows once corroborated (`locked_rows`); None without
-            the group-thresholds mitigation or outside binary tasks.
+        record: The mitigation's name, its probe and the encoded verdicts
+            of the probe and of CM13 (the mitigation-cost check), judged on
+            development rows; None when no mitigation is configured.
     """
 
     record: records.Layout | None = None
@@ -311,56 +310,3 @@ class Examination(interface.Stage):
                 "incremental": curve[keep].tolist(),
             },
         }
-
-    def corroborate(
-        self,
-        remedy: Remedy,
-        before: Any,
-        after: Any,
-        features: pandas.DataFrame,
-        target: pandas.Series,
-    ) -> Remedy:
-        """Adds the gap and accuracy on the released rows to the evidence.
-
-        Stores the gap and accuracy before and after the mitigation, and the
-        row count, under `locked_rows` in the mitigation record, unless no
-        group-threshold mitigation was applied.
-
-        Args:
-            remedy: The mitigation judged on development rows.
-            before: The model without the group thresholds.
-            after: The model with the group thresholds.
-            features: The released rows.
-            target: The labels of the released rows.
-
-        Returns:
-            The remedy with the released rows' evidence, or `remedy` when
-            nothing was applied.
-        """
-        record = remedy.record
-        if record is None or not record["applied"]:
-            return remedy
-        column = record["column"]
-        assigner = after.assigner
-        groups = assigner.assign(features[column]).reset_index(drop=True)
-        positive = after.classes_[1]
-        actual = (target == positive).to_numpy()
-        flags = {
-            name: numpy.asarray(model.predict(features)) == positive
-            for name, model in (("before", before), ("after", after))
-        }
-        rate = mitigation.Rate.of(record["criterion"], groups, actual)
-        return Remedy(
-            record=record
-            | {
-                "locked_rows": {
-                    "gap_before": rate.gap(flags["before"]),
-                    "gap_after": rate.gap(flags["after"]),
-                    "accuracy_before": float(
-                        (flags["before"] == actual).mean()
-                    ),
-                    "accuracy_after": float((flags["after"] == actual).mean()),
-                    "rows": len(features),
-                }
-            }
-        )

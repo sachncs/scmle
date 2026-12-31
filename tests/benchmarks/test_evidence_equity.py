@@ -19,7 +19,7 @@ from benchmarks.evidence.equity import plants
 from benchmarks.evidence.equity import runner
 from benchmarks.evidence.planted import families
 from benchmarks.evidence.planted import streams
-from scmle.evaluation.equity import mitigation
+from scmle.evaluation.fairness import mitigation
 from scmle.evaluation.holistic import probe
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]

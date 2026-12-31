@@ -9,6 +9,7 @@ from scmle.contracts import capabilities
 from scmle.contracts import errors
 from scmle.contracts import experiments
 from scmle.contracts import tasks
+from scmle.evaluation.fairness import mitigation
 from scmle.pipeline import engine
 from scmle.pipeline import kinds
 from scmle.pipeline import products
@@ -389,7 +390,7 @@ class Planning(interface.Stage):
             )
         fairness = (
             capabilities.Fairness.NONE
-            if board.services.spec.fairness.mitigation == "none"
+            if board.services.spec.fairness.mitigation is None
             else capabilities.Fairness.MITIGATION
         )
         key = capabilities.Coordinate(
@@ -402,13 +403,14 @@ class Planning(interface.Stage):
             explainability=capabilities.Explainability.NONE,
             inference=capabilities.Inference.LIBRARY,
         )
-        if (
-            board.services.spec.fairness.mitigation == "group_thresholds"
-            and task is not tasks.Task.BINARY
-        ):
-            board.services.capabilities.refuse(
-                key,
-                "group-threshold mitigation is implemented for binary tasks "
-                "only; reweighing mitigates multiclass and regression tasks",
-            )
+        name = board.services.spec.fairness.mitigation
+        if name is not None:
+            try:
+                mitigation.Mitigation.lookup(name, task)
+            except errors.InputError as error:
+                # handled: a known mitigation without a method for the task
+                # is a capability refusal; an unknown one stays an input error
+                if name not in mitigation.Mitigation.names():
+                    raise
+                board.services.capabilities.refuse(key, str(error))
         return key

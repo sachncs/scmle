@@ -1,4 +1,4 @@
-"""Group thresholds close an outcome gap, or are dropped with the evidence."""
+"""The configured AIF360 mitigation is judged with CM13 and logged."""
 
 import json
 
@@ -27,23 +27,19 @@ def biased(rows=3000, seed=0, shift=1.0):
 
 
 def run(tmp_path, data, **kwargs):
+    kwargs.setdefault("fairness", tasks.Fairness(sensitive=["group"]))
     return support.make_project(
         data,
         "y",
         budget=300,
         directory=tmp_path,
-        sensitive=["group"],
         models=tasks.Candidates(families=["deep_learning"]),
         **kwargs,
     ).run()
 
 
-SPEC = tasks.Parity(
-    mitigation="group_thresholds",
-    criterion="demographic_parity",
-    trigger=0.05,
-    cost=0.2,
-)
+MITIGATION = "RejectOptionClassification"
+SPEC = tasks.Fairness(sensitive=["group"], mitigation=MITIGATION)
 
 
 @pytest.fixture(scope="module")
@@ -51,66 +47,48 @@ def mitigated(tmp_path_factory):
     return run(tmp_path_factory.mktemp("fair"), biased(), fairness=SPEC)
 
 
-def test_the_gap_on_the_released_rows_shrinks_and_the_cost_is_reported(
-    mitigated,
-):
+def test_the_mitigation_and_its_cost_check_are_recorded(mitigated):
     record = mitigated.evaluation["mitigation"]
 
-    assert record["applied"]
-    locked = record["locked_rows"]
-    assert locked["gap_after"] < locked["gap_before"]
-    assert {"accuracy_before", "accuracy_after", "rows"} <= set(locked)
+    assert record["mitigation"] == MITIGATION
+    assert record["probe"] == "mitigation_rejection"
+    assert record["verdict"]["ids"] == ["CM12"]
+    assert record["harm"]["ids"] == ["CM13"]
+    assert {record["verdict"]["status"], record["harm"]["status"]} <= {
+        "pass",
+        "fail",
+        "unassessable",
+        "truncated",
+        "skipped",
+    }
 
 
-def test_the_decision_is_logged_with_its_evidence(mitigated):
+def test_the_decision_is_logged_with_both_verdicts(mitigated):
     log = json.loads(
         (mitigated.directory / "diagnostics/decision_log.json").read_text()
     )
+    label = f"fairness:{MITIGATION}"
 
-    entries = [o for o in log["outcomes"] if o["technique"] == "fairness:group"]
+    entries = [o for o in log["outcomes"] if o["technique"] == label]
 
-    assert entries and entries[0]["action"] == "include"
-    assert "gap" in entries[0]["reason"]
-
-
-def test_thresholds_apply_only_when_the_group_is_supplied(tmp_path):
-    result = run(tmp_path, biased(), fairness=SPEC, excluded=["group"])
-    rows = biased(1500, seed=5).drop(columns="y")
-
-    with_group = result.bundle.predict(rows)
-    without = result.bundle.predict(rows.drop(columns="group"))
-
-    assert "group" in result.bundle.schema.optional
-    assert "group" not in result.bundle.features
-    assert (with_group != without).any()
-
-    def gap(predictions):
-        rates = [
-            (predictions[(rows.group == g).to_numpy()] == 1).mean()
-            for g in ("a", "b")
-        ]
-        return abs(rates[0] - rates[1])
-
-    assert gap(with_group) < gap(without)
+    assert entries
+    assert "mitigation cost (CM13)" in entries[0]["reason"]
 
 
-def test_a_small_gap_is_left_alone_and_the_reason_recorded(tmp_path):
-    result = run(tmp_path, biased(shift=0.0), fairness=SPEC)
+def test_an_unknown_mitigation_is_refused_with_the_valid_names(tmp_path):
+    spec = tasks.Fairness(sensitive=["group"], mitigation="Thresholds")
 
-    record = result.evaluation["mitigation"]
-
-    assert not record["applied"]
-    assert "within" in record["reason"]
-    assert "locked_rows" not in record
+    with pytest.raises(ValueError, match="RejectOptionClassification"):
+        run(tmp_path, biased(400), fairness=spec)
 
 
 def test_mitigation_needs_a_sensitive_column(tmp_path):
-    with pytest.raises(ValueError, match=r"data\.sensitive\b"):
+    with pytest.raises(ValueError, match=r"fairness\.sensitive\b"):
         support.make_project(
             biased(200),
             "y",
             directory=tmp_path,
-            fairness=SPEC,
+            fairness={"mitigation": MITIGATION},
         )
 
 

@@ -6,25 +6,27 @@ import pytest
 
 from scmle.contracts import capabilities
 from scmle.contracts import tasks
-from scmle.evaluation import reweighing
+from scmle.evaluation.fairness import weights
 from scmle.pipeline import kinds
 
 
 def test_the_bin_count_follows_sturges_and_is_capped():
-    assert reweighing.MAX_BINS == 10
-    assert reweighing.Reweighing.bins(1) == 1
-    assert reweighing.Reweighing.bins(2) == 2
-    assert reweighing.Reweighing.bins(8) == 4
-    assert reweighing.Reweighing.bins(9) == 5
-    assert reweighing.Reweighing.bins(100) == 8
-    assert reweighing.Reweighing.bins(512) == 10
-    assert reweighing.Reweighing.bins(100000) == 10
+    assert weights.BANDS == 10
+    assert weights.Bands(outcome=pandas.Series(numpy.zeros(1))).count() == 1
+    assert weights.Bands(outcome=pandas.Series(numpy.zeros(2))).count() == 2
+    assert weights.Bands(outcome=pandas.Series(numpy.zeros(8))).count() == 4
+    assert weights.Bands(outcome=pandas.Series(numpy.zeros(9))).count() == 5
+    assert weights.Bands(outcome=pandas.Series(numpy.zeros(100))).count() == 8
+    assert weights.Bands(outcome=pandas.Series(numpy.zeros(512))).count() == 10
+    assert (
+        weights.Bands(outcome=pandas.Series(numpy.zeros(100000))).count() == 10
+    )
 
 
 def test_a_continuous_outcome_is_cut_into_equal_count_bins():
     values = pandas.Series(numpy.arange(100, dtype=float)[::-1])
 
-    cut = reweighing.Reweighing.discretise(values)
+    cut = weights.Bands(outcome=values).cut()
 
     assert sorted(cut.value_counts().tolist()) == [12, 12, 12, 12] + [13] * 4
     assert cut.iloc[0] == 7 and cut.iloc[-1] == 0
@@ -34,7 +36,7 @@ def test_a_continuous_outcome_is_cut_into_equal_count_bins():
 def test_ties_never_split_a_value_across_bins_by_order_alone():
     values = pandas.Series([1.0] * 50 + [2.0] * 50)
 
-    cut = reweighing.Reweighing.discretise(values)
+    cut = weights.Bands(outcome=values).cut()
 
     assert cut.groupby(values).nunique().tolist() == [1, 1]
     assert sorted(cut.unique().tolist()) == [0, 1]
@@ -42,7 +44,7 @@ def test_ties_never_split_a_value_across_bins_by_order_alone():
 
 def test_a_missing_outcome_is_refused():
     with pytest.raises(ValueError, match=r"^the outcome has missing values$"):
-        reweighing.Reweighing.discretise(pandas.Series([1.0, numpy.nan, 2.0]))
+        weights.Bands(outcome=pandas.Series([1.0, numpy.nan, 2.0])).cut()
 
 
 def test_binned_weights_make_group_and_outcome_level_independent():
@@ -50,16 +52,16 @@ def test_binned_weights_make_group_and_outcome_level_independent():
     groups = pandas.Series(rng.choice(["a", "b"], size=400))
     outcome = pandas.Series(rng.normal(size=400) + (groups == "a") * 1.5)
 
-    levels = reweighing.Reweighing.discretise(outcome)
-    weights = reweighing.Reweighing(groups=groups, labels=levels).weigh()
+    levels = weights.Bands(outcome=outcome).cut()
+    found = weights.Weights(groups=groups, labels=levels).weigh()
 
-    frame = pandas.DataFrame({"g": groups, "y": levels, "w": weights})
+    frame = pandas.DataFrame({"g": groups, "y": levels, "w": found})
     joint = frame.groupby(["g", "y"]).w.sum() / frame.w.sum()
     group = frame.groupby("g").w.sum() / frame.w.sum()
     level = frame.groupby("y").w.sum() / frame.w.sum()
     expected = [group[g] * level[y] for g, y in joint.index]
     assert joint.to_numpy() == pytest.approx(expected)
-    assert weights.mean() == pytest.approx(1.0)
+    assert found.mean() == pytest.approx(1.0)
 
 
 def test_regression_is_registered_with_mitigation():

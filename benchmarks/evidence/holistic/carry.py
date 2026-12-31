@@ -22,7 +22,7 @@ from scmle.contracts import tasks
 from scmle.evaluation.adversarial import noise
 from scmle.evaluation.behaviour import invariance
 from scmle.evaluation.calibration import sweep
-from scmle.evaluation.equity import audit
+from scmle.evaluation.fairness import audit
 from scmle.evaluation.holistic import matrix
 from scmle.evaluation.holistic import probe
 from scmle.evaluation.holistic import verdict

@@ -20,7 +20,7 @@ from scmle.evaluation.holistic import library
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 PACKAGES = (
     "scmle.evaluation.holistic",
-    "scmle.evaluation.equity",
+    "scmle.evaluation.fairness",
     "scmle.evaluation.adversarial",
     "scmle.evaluation.privacy",
     "scmle.evaluation.behaviour",

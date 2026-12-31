@@ -10,7 +10,7 @@
   ],
   [
    "scmle.evaluation.diagnostics.Reliability",
-   "calibration"
+   "reliability"
   ],
   [
    "scmle.evaluation.diagnostics.Sweep",
@@ -31,22 +31,6 @@
   [
    "scmle.evaluation.slices.Slices",
    "slice_performance"
-  ],
-  [
-   "scmle.evaluation.fairness.Selection",
-   "fairness"
-  ],
-  [
-   "scmle.evaluation.fairness.Bias",
-   "fairness"
-  ],
-  [
-   "scmle.evaluation.robustness.Robustness",
-   "robustness"
-  ],
-  [
-   "scmle.evaluation.shift.Adversary",
-   "adversarial_validation"
   ],
   [
    "scmle.explainability.importance.Importance",
@@ -72,7 +56,7 @@
   ],
   [
    "scmle.evaluation.diagnostics.Reliability",
-   "calibration"
+   "reliability"
   ],
   [
    "scmle.evaluation.diagnostics.Sweep",

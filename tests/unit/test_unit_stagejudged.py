@@ -35,6 +35,7 @@ from scmle.pipeline.stages import labelling
 from scmle.pipeline.stages import planning
 from scmle.pipeline.stages import profiling
 from scmle.pipeline.stages import selecting
+from scmle.pipeline.stages import summary
 from scmle.pipeline.stages import training
 
 
@@ -298,6 +299,7 @@ def test_the_exam_holds_itself_and_each_part():
         examination.Remedy: examination.Remedy(),
         examination.Decision: examination.Decision(claim="abc"),
         examination.Readings: examination.Readings(),
+        summary.Audit: summary.Audit(),
     }
 
 
@@ -314,44 +316,6 @@ def test_the_exam_digest_is_the_evaluation_and_the_opening(tmp_path):
     assert exam(remedy=examination.Remedy(record={"applied": True})).save(
         path
     ) == (expected)
-
-
-class Segmented:
-    """A group-threshold model that predicts one class for group `x`."""
-
-    classes_ = numpy.array([0, 1])
-    assigner = types.SimpleNamespace(
-        assign=lambda column: pandas.Series(column.to_numpy())
-    )
-
-    def __init__(self, flip):
-        self.flip = flip
-
-    def predict(self, features):
-        return numpy.where(features["g"] == "x", 1 - self.flip, self.flip)
-
-
-def test_corroborating_returns_a_new_remedy_with_the_released_rows():
-    record = {
-        "applied": True,
-        "column": "g",
-        "criterion": "demographic_parity",
-    }
-    remedy = examination.Remedy(record=record)
-    features = pandas.DataFrame({"g": ["x", "x", "y", "y"]})
-    target = pandas.Series([1, 0, 1, 0])
-    stage = assessment.Assessment()
-    made = stage.corroborate(
-        remedy, Segmented(0), Segmented(1), features, target
-    )
-    assert remedy.record == record
-    assert list(made.record) == [*record, "locked_rows"]
-    assert made.record["locked_rows"]["rows"] == len(features)
-    skipped = examination.Remedy(record={"applied": False})
-    assert stage.corroborate(skipped, None, None, features, target) is skipped
-    assert stage.corroborate(
-        examination.Remedy(), None, None, features, target
-    ) == (examination.Remedy())
 
 
 def test_no_pseudolabels_are_judged_unless_asked():

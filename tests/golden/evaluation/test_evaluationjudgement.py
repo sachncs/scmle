@@ -12,12 +12,11 @@ from scmle.evaluation import comparison
 from scmle.evaluation import criteria
 from scmle.evaluation import fit_health
 from scmle.evaluation import metrics
-from scmle.evaluation import mitigation
 from scmle.evaluation import policies
 from scmle.evaluation import resources
-from scmle.evaluation import reweighing
 from scmle.evaluation import selection
 from scmle.evaluation import task_gate
+from scmle.evaluation.fairness import weights
 import scmle.models.registry
 
 
@@ -75,64 +74,15 @@ class TestReweighing:
             "reweighing",
             {
                 "bins": [
-                    reweighing.Reweighing.bins(r)
+                    weights.Bands(outcome=pandas.Series(numpy.zeros(r))).count()
                     for r in (1, 10, 50, 200, 5000)
                 ],
-                "discretise": reweighing.Reweighing.discretise(
-                    pandas.Series(rng.normal(size=40))
-                ),
-                "weigh": reweighing.Reweighing(
-                    groups=groups, labels=labels
-                ).weigh(),
+                "discretise": weights.Bands(
+                    outcome=pandas.Series(rng.normal(size=40))
+                ).cut(),
+                "weigh": weights.Weights(groups=groups, labels=labels).weigh(),
             },
         )
-
-
-class TestMitigation:
-    def test_functions(self, golden):
-        rng = numpy.random.default_rng(21)
-        rows = 400
-        groups = pandas.Series(rng.choice(["a", "b"], size=rows))
-        shift = numpy.where(groups == "a", 0.15, -0.1)
-        probabilities = numpy.clip(rng.random(rows) * 0.8 + shift, 0, 1)
-        actual = rng.random(rows) < probabilities
-        flagged = probabilities >= 0.5
-        found = {}
-        for criterion in mitigation.CRITERIA:
-            found[criterion] = {
-                "rates": mitigation.Rate.of(criterion, groups, actual).rates(
-                    flagged
-                ),
-                "gap": mitigation.Rate.of(criterion, groups, actual).gap(
-                    flagged
-                ),
-                "cutoffs": mitigation.Rate.of(
-                    criterion, groups, actual
-                ).cutoffs(probabilities, 0.5),
-                "judge": mitigation.Mitigation.judge(
-                    probabilities,
-                    groups,
-                    actual,
-                    "g",
-                    criterion,
-                    0.5,
-                    0.02,
-                    0.5,
-                    0.05,
-                ),
-                "untriggered": mitigation.Mitigation.judge(
-                    probabilities,
-                    groups,
-                    actual,
-                    "g",
-                    criterion,
-                    0.5,
-                    0.9,
-                    0.5,
-                    0.05,
-                ),
-            }
-        golden.check("mitigation", found)
 
 
 class TestBalance:

@@ -15,7 +15,7 @@ from scmle.contracts import errors
 from scmle.contracts import experiments
 from scmle.contracts import tasks
 from scmle.data.splitting import splitters
-from scmle.evaluation import reweighing
+import scmle.evaluation.fairness.weights
 from scmle.pipeline import engine
 from scmle.pipeline.stages import exploration
 from scmle.pipeline.stages import ingestion
@@ -59,9 +59,10 @@ class Impounding(exploration.Exploration):
         untouched. The weight column then trains the models as any other. Does
         nothing unless reweighing is the requested mitigation; for tasks other
         than binary, multiclass and regression it records a rejection
-        instead. A regression outcome is balanced by its equal-count bins
-        (`reweighing.Reweighing.discretise`). The group is the fairness
-        column, or the first sensitive column if none is set.
+        instead. The weights are AIF360's Reweighing
+        (`scmle.evaluation.fairness.weights.Weights`); a regression outcome
+        is balanced by its equal-count bands (`weights.Bands`). The group is
+        the first sensitive column.
 
         Args:
             board: The run's board; its specification gains the weight column.
@@ -70,9 +71,9 @@ class Impounding(exploration.Exploration):
                 (the weight column is added to them in place).
         """
         fairness = board.services.spec.fairness
-        if fairness.mitigation != "reweighing":
+        if fairness.mitigation != tasks.REWEIGHING:
             return
-        column = fairness.column or board.services.spec.data.sensitive[0]
+        column = fairness.sensitive[0]
         label = f"fairness:{column}"
         if task not in (
             tasks.Task.BINARY,
@@ -87,11 +88,11 @@ class Impounding(exploration.Exploration):
             )
             return
         levels = (
-            reweighing.Reweighing.discretise(split.target)
+            scmle.evaluation.fairness.weights.Bands(outcome=split.target).cut()
             if task is tasks.Task.REGRESSION
             else split.target
         )
-        weights = reweighing.Reweighing(
+        weights = scmle.evaluation.fairness.weights.Weights(
             groups=split.features[column].astype(str), labels=levels
         ).weigh()
         split.features[tasks.FAIRNESS_WEIGHT] = weights
