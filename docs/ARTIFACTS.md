@@ -20,7 +20,7 @@ script of your own that reads the JSON directly should use
 
 | File | Contents |
 | --- | --- |
-| `report.html` | Human-readable summary: leaderboard, test result, diagnostics. |
+| `report.html` | Human-readable summary: the holistic coverage matrix first (failures first), then one block per axis and the multiplicity summary, then findings, the leaderboard, test result and diagnostics. |
 | `leaderboard.parquet` | Every candidate with status and cross-validation score. |
 | `evaluation.json` | The one-time locked-test result and confidence intervals. `shipped` says whether the served model was refit on development and test rows together after the test (`refit`, `rows`, `reason` when it was not); the test metrics are those of the fit that never saw the test rows. |
 | `diagnostics/decision_log.json` | The evidence behind each choice (what was included, rejected, deferred). |
@@ -104,7 +104,7 @@ No LLM client ships; `--replay` serves recorded drafts. Every LLM-filled field i
 | Path | Contents |
 | --- | --- |
 | `trials/trial_*.json` | One record per trial; finished trials are reused on resume. |
-| `diagnostics/*.json` | Calibration, thresholds, classification report, error analysis, robustness, slice performance, adversarial validation, fairness, permutation importance, partial dependence, recommendations. |
+| `diagnostics/*.json` | The report diagnostics (calibration, or `reliability` for multiclass, thresholds, classification report, error analysis, slice performance, permutation importance, partial dependence, recommendations), one verdict per holistic test (`heldout.json`, `corruption_severity.json`, `drift_domain.json`, `fairness_*.json`, ...), `assessment.json` (the whole holistic assessment: coverage matrix, multiplicity review, gate decision) and `attribution.json` (the SHAP and permutation top-10 side by side); see [`EVALUATION.md`](EVALUATION.md). |
 | `diagnostics/data_access.json` | What every fitted operation could see, verified against the split. |
 | `explanations/` | Permutation importance, partial dependence and pairwise interaction as JSON and HTML. |
 
@@ -126,7 +126,7 @@ Use `result.bundle.save(directory, signing_key=...)` to export one for deploymen
 | --- | --- |
 | `provenance.json` | Run id, software version, config hash, dataset snapshot. |
 | `release_attestation.json`, `evidence_graph.json` | Digests binding the bundle, provenance and evidence together. |
-| `model_card.json` | Intended use, metrics, limitations. |
+| `model_card.json` | Intended use, limitations, the holistic sections (performance to data), the coverage matrix, gate rulings and opt-outs, and the card reconciliation. |
 | `release_evaluation.json` | Whether declared success criteria were met. With none declared it reports `policy_not_declared` and blocks; thresholds are never invented from observed metrics. |
 | `sbom.json`, `environment.lock` | Dependency inventory and the exact installed versions. |
 | `capability_registry.json` | Model families available, their extras and resource needs. |
