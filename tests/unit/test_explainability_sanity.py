@@ -12,6 +12,7 @@ import dataclasses
 import itertools
 
 import numpy
+import pytest
 from sklearn import ensemble
 from sklearn import linear_model
 
@@ -146,6 +147,22 @@ class TestShapley:
             assert report["status"] == "pass", seed
             assert report["detail"]["features"][0]["feature"] == "signal"
             assert report["detail"]["explainer"] == "permutation"
+
+    def test_multiclass_features_share_the_statistics_scale(self):
+        problem = planted.Planted.multiclass(seed=1)
+        model = ensemble.RandomForestClassifier(
+            n_estimators=20, max_depth=4, random_state=0
+        ).fit(problem.reference, problem.labels)
+        found = verdict.Verdict.decode(
+            Shapley().compute(
+                dataclasses.replace(problem, estimator=model).inputs()
+            )
+        )
+        assert found.status is verdict.Status.PASS
+        features = found.detail["features"]
+        assert len(features) == problem.features.shape[1]
+        total = sum(item["magnitude"] for item in features)
+        assert total == pytest.approx(found.statistic)
 
     def test_observational_mode_is_refused_off_trees(self):
         chosen = Shapley(mode=shapley.Mode.OBSERVATIONAL)

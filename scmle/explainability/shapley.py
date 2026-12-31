@@ -423,19 +423,25 @@ class Explainer(abc.ABC):
         rank: Order in which `choose` tries it, lowest first.
         registry: Every concrete subclass.
         mode: What the attributions are true to.
+        seed: Seed of any sampling the explainer does (the diagnostic
+            input's seed when `choose` builds it).
     """
 
     name: ClassVar[str]
     rank: ClassVar[int]
     registry: ClassVar[list[type["Explainer"]]] = []
 
-    def __init__(self, mode: Mode = Mode.INTERVENTIONAL) -> None:
-        """Sets the mode.
+    def __init__(
+        self, mode: Mode = Mode.INTERVENTIONAL, *, seed: int = 0
+    ) -> None:
+        """Sets the mode and the seed.
 
         Args:
             mode: What the attributions are true to.
+            seed: Seed of any sampling the explainer does.
         """
         self.mode = mode
+        self.seed = seed
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         """Registers a subclass that declares `name`.
@@ -449,7 +455,7 @@ class Explainer(abc.ABC):
 
     @classmethod
     def choose(
-        cls, estimator: Any, mode: Mode, task: tasks.Task
+        cls, estimator: Any, mode: Mode, task: tasks.Task, *, seed: int = 0
     ) -> "Explainer":
         """The first explainer, by rank, that accepts and serves a model.
 
@@ -457,6 +463,7 @@ class Explainer(abc.ABC):
             estimator: The fitted model.
             mode: What the attributions must be true to.
             task: The task type.
+            seed: Seed of the chosen explainer's sampling.
 
         Returns:
             The first that accepts the model and does not refuse it (a
@@ -465,7 +472,9 @@ class Explainer(abc.ABC):
             is reported.
         """
         ranked = sorted(Explainer.registry, key=lambda kind: kind.rank)
-        found = [kind(mode) for kind in ranked if kind.accepts(estimator)]
+        found = [
+            kind(mode, seed=seed) for kind in ranked if kind.accepts(estimator)
+        ]
         chosen = next(
             (item for item in found if not item.refusal(estimator, task)),
             found[-1],
@@ -608,7 +617,10 @@ class Permutation(Explainer):
     """shap's PermutationExplainer over an independent masker.
 
     It explains any model in the task's natural link (`Link.default`),
-    interventionally: absent features come from the background rows. Its
+    interventionally: absent features come from the background rows.
+    shap draws the permutations from numpy's global generator, which its
+    constructor reseeds with `seed`; the global state is restored after
+    each call, so other users of that generator are not disturbed. Its
     values add up exactly, since each permutation telescopes from the base
     value to f(x). Non-numeric columns are passed to the masker as integer
     codes and decoded before the model sees them.
@@ -681,15 +693,19 @@ class Permutation(Explainer):
         masker = shap.maskers.Independent(
             codec.encode(background), max_samples=len(background)
         )
-        explainer = shap.PermutationExplainer(
-            lambda rows: link.apply(estimator, codec.decode(rows)),
-            masker,
-            seed=0,
-        )
         evaluations = self.permutations * (2 * frame.shape[1] + 1)
-        found = explainer(
-            codec.encode(frame), max_evals=evaluations, silent=True
-        )
+        state = numpy.random.get_state()  # noqa: NPY002 -- shap reseeds the global generator
+        try:
+            explainer = shap.PermutationExplainer(
+                lambda rows: link.apply(estimator, codec.decode(rows)),
+                masker,
+                seed=self.seed,
+            )
+            found = explainer(
+                codec.encode(frame), max_evals=evaluations, silent=True
+            )
+        finally:
+            numpy.random.set_state(state)  # noqa: NPY002 -- undo shap's reseed
         return Attribution.shape(
             found.values,
             found.base_values,

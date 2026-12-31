@@ -13,7 +13,9 @@ import itertools
 
 import numpy
 import pandas
+from sklearn import compose
 from sklearn import linear_model
+from sklearn import pipeline
 
 from scmle.evaluation import diagnostics
 from scmle.evaluation.holistic import probe
@@ -209,6 +211,21 @@ class TestValue:
         for item in report["detail"]["features"]:
             assert 0.0 <= item["pvalue"] <= 1.0
             assert item["valuable"] == (item["pvalue"] <= faithfulness.ALPHA)
+
+    def test_pipeline_dropping_the_shadows_is_unassessable(self):
+        problem = planted.Planted.binary(seed=1)
+        columns = list(problem.features.columns)
+        model = pipeline.make_pipeline(
+            compose.make_column_transformer(
+                ("passthrough", columns), remainder="drop"
+            ),
+            linear_model.LogisticRegression(),
+        ).fit(problem.reference, problem.labels)
+        report = faithfulness.Value().compute(
+            dataclasses.replace(problem, estimator=model).inputs()
+        )
+        assert report["status"] == "unassessable"
+        assert "shadow" in report["reason"]
 
     def test_unclonable_model_is_unassessable(self):
         report = faithfulness.Value().compute(

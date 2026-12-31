@@ -133,12 +133,13 @@ class Explained(probe.Probe):
             inputs: The evaluation data.
 
         Returns:
-            The injected explainer, or `shapley.Explainer.choose`'s.
+            The injected explainer (seeded by whoever built it), or
+            `shapley.Explainer.choose`'s, seeded with the input's seed.
         """
         if self.explainer is not None:
             return self.explainer
         return shapley.Explainer.choose(
-            inputs.estimator, self.mode, inputs.task
+            inputs.estimator, self.mode, inputs.task, seed=inputs.seed
         )
 
     def sample(self, inputs: diagnostics.Input) -> diagnostics.Input:
@@ -229,9 +230,11 @@ class Shapley(Explained):
     Catalogue H0 (ml_testing.md section 2.8) [135] [136]: TreeSHAP for
     trees, the permutation explainer otherwise; the global mean |phi| of
     each feature with a percentile bootstrap interval over the explained
-    rows goes in the report. H0 is a measurement, not a decision: it
-    passes when every reported feature has an interval, and H1
-    (`Additivity`) and H7 (`Randomization`) decide whether the
+    rows goes in the report. Every number, the per-feature ones and the
+    total statistic, averages |phi| over the outputs, so a multiclass
+    model's features add up to the total. H0 is a measurement, not a
+    decision: it passes when every reported feature has an interval, and
+    H1 (`Additivity`) and H7 (`Randomization`) decide whether the
     attributions can be trusted. The row's cost is cheap for trees and mid
     otherwise; the class is declared cheap and the permutation path is
     held inside the deadline by its chunks.
@@ -272,7 +275,7 @@ class Shapley(Explained):
                 done=found.done, planned=found.planned, detail=about
             )
         attribution = found.attribution
-        strength = attribution.strength()
+        strength = attribution.strength() / attribution.phi.shape[2]
         explained = found.restrict(sampled)
         order = numpy.argsort(-attribution.magnitude(), kind="stable")
         ranked: list[dict[str, float | str | None]] = []

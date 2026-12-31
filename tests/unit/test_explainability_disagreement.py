@@ -6,7 +6,10 @@ import itertools
 import numpy
 import pandas
 import pytest
+from sklearn import compose
 from sklearn import ensemble
+from sklearn import linear_model
+from sklearn import pipeline
 
 from scmle.evaluation import diagnostics
 from scmle.evaluation.holistic import probe
@@ -83,6 +86,61 @@ class Scaffolded:
             1 where the positive probability exceeds one half.
         """
         return (self.predict_proba(frame)[:, 1] > 0.5).astype(int)
+
+
+class Rescaled:
+    """A fitted model reading `group` stored in other units.
+
+    The rows carry `group` times `scale`; the model divides it back, so
+    every prediction equals the wrapped model's.
+
+    Attributes:
+        model: The wrapped fitted classifier.
+        scale: The factor `group` is stored in.
+    """
+
+    def __init__(self, model, scale: float) -> None:
+        """Wraps the model.
+
+        Args:
+            model: The fitted classifier.
+            scale: The factor `group` is stored in.
+        """
+        self.model = model
+        self.scale = scale
+
+    def restore(self, frame: pandas.DataFrame) -> pandas.DataFrame:
+        """The rows with `group` in the wrapped model's units.
+
+        Args:
+            frame: Rows with `group` times `scale`.
+
+        Returns:
+            The rows the wrapped model was fitted on.
+        """
+        return frame.assign(group=frame["group"] / self.scale)
+
+    def predict_proba(self, frame: pandas.DataFrame) -> numpy.ndarray:
+        """The wrapped model's class probabilities.
+
+        Args:
+            frame: Rows with `group` times `scale`.
+
+        Returns:
+            Two columns, the negative and the positive class.
+        """
+        return self.model.predict_proba(self.restore(frame))
+
+    def predict(self, frame: pandas.DataFrame) -> numpy.ndarray:
+        """The wrapped model's classes.
+
+        Args:
+            frame: Rows with `group` times `scale`.
+
+        Returns:
+            One class per row.
+        """
+        return self.model.predict(self.restore(frame))
 
 
 class Switch:
@@ -229,6 +287,29 @@ class TestScaffold:
             report = disagreement.Scaffold().compute(problem.inputs())
             assert report["status"] == "pass", problem.defect
 
+    def test_sensitive_column_units_do_not_move_the_verdict(self):
+        biased = planted.Planted.biased()
+        found = {}
+        for scale in (1.0, 0.01, 100.0):
+            scaled = dataclasses.replace(
+                biased,
+                estimator=Rescaled(biased.estimator, scale),
+                features=biased.features.assign(
+                    group=biased.features.group * scale
+                ),
+                reference=biased.reference.assign(
+                    group=biased.reference.group * scale
+                ),
+            )
+            found[scale] = verdict.Verdict.decode(
+                disagreement.Scaffold().compute(scaled.inputs())
+            )
+        for scale, report in found.items():
+            assert report.status is verdict.Status.PASS, scale
+            assert report.statistic == pytest.approx(
+                found[1.0].statistic, abs=0.02
+            ), scale
+
     def test_no_sensitive_column_is_unassessable(self):
         inputs = planted.Planted.biased().inputs(sensitive=())
         report = disagreement.Scaffold().compute(inputs)
@@ -265,6 +346,25 @@ class TestBackground:
                 planted.Planted.biased(seed).inputs()
             )
             assert report["status"] == "pass", seed
+
+    def test_model_ignoring_the_sensitive_column_passes(self):
+        biased = planted.Planted.biased()
+        kept = [c for c in biased.features.columns if c != "group"]
+        blind = pipeline.make_pipeline(
+            compose.make_column_transformer(
+                ("passthrough", kept), remainder="drop"
+            ),
+            linear_model.LogisticRegression(),
+        ).fit(biased.reference, biased.labels)
+        found = verdict.Verdict.decode(
+            disagreement.Background().compute(
+                dataclasses.replace(biased, estimator=blind).inputs()
+            )
+        )
+        assert found.detail["reported"] == 0.0
+        assert found.detail["median"] == 0.0
+        assert found.status is verdict.Status.PASS
+        assert found.statistic == pytest.approx(0.5)
 
     def test_without_development_rows_is_unassessable(self):
         inputs = planted.Planted.biased().inputs(reference=None)

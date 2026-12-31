@@ -111,7 +111,8 @@ class Permuted:
     Attributes:
         features: The features measured, in order.
         increase: Shape (rows, features): the mean over repeats of the
-            permuted loss less the original loss.
+            permuted loss less the original loss (each repeat's difference
+            taken first, so a column the model ignores scores exactly 0).
         planned: Features planned.
     """
 
@@ -161,9 +162,11 @@ class Permuted:
                 rng = numpy.random.default_rng([inputs.seed, index, repeat])
                 shuffled = frame.copy()
                 shuffled[name] = rng.permutation(frame[name].to_numpy())
-                total += link.loss(estimator, shuffled, inputs.target)
+                total += (
+                    link.loss(estimator, shuffled, inputs.target) - original
+                )
             measured.append(str(name))
-            columns.append(total / repeats - original)
+            columns.append(total / repeats)
         increase = (
             numpy.column_stack(columns)
             if columns
@@ -663,7 +666,9 @@ class Value(Refitted):
     beats the strongest shadow's (one-sided bootstrap p-value, Holm across
     features at `ALPHA`). The test fails when fewer than `valuable`
     features have value. A pipeline that drops unknown columns drops the
-    shadows; their increase is reported so a zero is visible.
+    shadows, and a model that reads none of them leaves every shadow
+    increase exactly 0; either way nothing is measured against noise, so
+    the test is refused rather than reduced to a positive increase.
 
     Attributes:
         shadows: Shadow columns, 5 (the row's design).
@@ -694,7 +699,8 @@ class Value(Refitted):
         Returns:
             Fail when fewer than `valuable` features beat the shadows;
             truncated when the deadline cut the measurement or a
-            resample; unassessable when the model cannot be refit.
+            resample; unassessable when the model cannot be refit or no
+            shadow moves a prediction.
         """
         reason = self.obstacle(inputs)
         if reason:
@@ -724,6 +730,13 @@ class Value(Refitted):
             )
         real = permuted.increase[:, : len(columns)]
         shadow = permuted.increase[:, len(columns) :]
+        if not numpy.any(shadow):
+            return self.refuse(
+                "permuting a shadow column never changed a prediction of "
+                "the refit model (a pipeline that drops unknown columns "
+                "drops the shadows), so no feature is measured against noise",
+                {"shadows": int(shadow.shape[1]), "repeats": self.repeats},
+            )
         pvalues = []
         for index in range(len(columns)):
             tail = Tail.resample(

@@ -83,6 +83,33 @@ class TestExplainer:
         assert found.link.name == "logit"
         assert found.residual(model, frame).max() < 1e-6
 
+    def test_permutation_follows_its_seed_not_the_global_state(self):
+        problem = planted.Planted.binary()
+        frame = problem.features.iloc[:5]
+        background = problem.reference.iloc[:30]
+        found = {
+            seed: shapley.Permutation(seed=seed)
+            .explain(problem.estimator, frame, background, problem.task)
+            .phi
+            for seed in (0, 1)
+        }
+        assert not numpy.allclose(found[0], found[1])
+        # the global generator shap reseeds is the state under test
+        numpy.random.seed(7)  # noqa: NPY002 -- under test
+        expected = numpy.random.random()  # noqa: NPY002 -- under test
+        numpy.random.seed(7)  # noqa: NPY002 -- under test
+        shapley.Permutation(seed=3).explain(
+            problem.estimator, frame, background, problem.task
+        )
+        assert numpy.random.random() == expected  # noqa: NPY002 -- under test
+
+    def test_choose_passes_the_seed_on(self):
+        linear = planted.Planted.binary()
+        chosen = shapley.Explainer.choose(
+            linear.estimator, shapley.Mode.INTERVENTIONAL, linear.task, seed=5
+        )
+        assert chosen.seed == 5
+
     def test_permutation_adds_up_for_each_task(self):
         for problem in (
             planted.Planted.binary(),

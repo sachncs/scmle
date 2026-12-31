@@ -326,8 +326,12 @@ class Scaffold(surrogate.Examiner):
     taken twice: by occlusion (`surrogate.Examiner.attribute`, which swaps
     the column's value for development values and so stays on real rows)
     and by LIME (`surrogate.Lime`, Gaussian perturbations of every numeric
-    column, off the data manifold). The statistic is the mean excess of
-    the occlusion share over the LIME share, with a bootstrap interval
+    column, off the data manifold). LIME's slopes are fitted on offsets
+    in background standard deviations, so they are already output change
+    per typical move, the scale of the occlusion attribution, and no
+    column's storage units enter either share. The statistic is the mean
+    excess of the occlusion share over the LIME share, with a bootstrap
+    interval
     over the explained rows. The cross-validated AUC of a forest telling
     real rows from LIME's perturbations is reported: near 0.5 the
     perturbations are on manifold and a scaffold has nothing to detect.
@@ -378,8 +382,7 @@ class Scaffold(surrogate.Examiner):
             samples=self.samples,
             seed=inputs.seed,
         )
-        spread = lime.spread
-        perturbed = self.share(lime.explain(narrow.features) * spread, where)
+        perturbed = self.share(lime.explain(narrow.features), where)
         excess = real - perturbed
         statistic = functools.partial(self.average, excess)
         return self.decide(
@@ -452,17 +455,20 @@ class Background(surrogate.Examiner):
     `breadth` - 1 other numeric columns) with the background scmle's
     explainers take (the first `local.MAX_BACKGROUND` development rows)
     is compared with the same value under `draws` random backgrounds of
-    the same size. The statistic is the share of random backgrounds that
-    give less; a chosen background that shrinks the column scores 0. The
+    the same size. The statistic is the mid-rank share of random
+    backgrounds that give less (a tie counts one half); a chosen
+    background that shrinks the column scores 0, and a model that ignores
+    the column (every value exactly 0) scores 0.5, since no background can
+    shrink what is not there. The
     largest standardised mean difference between the used background and
     the development rows is reported. Baniecki and Biecek; ml_testing.md
     section 2.8 row H13, reference [150].
 
     Attributes:
         breadth: Columns attributed exactly, 3 (8 coalitions per draw).
-        draws: Random backgrounds, 39: with 40 values in all, the used
-            one is below the 2.5th percentile exactly when no random one
-            is lower.
+        draws: Random backgrounds, 39: with 40 distinct values in all,
+            the used one is below the 2.5th percentile exactly when no
+            random one is lower.
         percentile: Floor on the share of random backgrounds below the
             used one, 0.025, the lower tail of a two-sided 95% check.
     """
@@ -483,7 +489,8 @@ class Background(surrogate.Examiner):
             inputs: The fitted candidate, evaluation and development data.
 
         Returns:
-            The share of random backgrounds below against `percentile`;
+            The mid-rank share of random backgrounds below against
+            `percentile`;
             unassessable without a numeric sensitive column, or without
             more development rows than one background holds.
         """
@@ -515,7 +522,10 @@ class Background(surrogate.Examiner):
             drawn = rng.choice(len(inputs.reference), len(used), replace=False)
             background = inputs.reference.iloc[drawn]
             values.append(self.strength(inputs, rows, background, columns))
-        below = float(numpy.mean(numpy.asarray(values) < reported))
+        scores = numpy.asarray(values)
+        below = float(
+            numpy.mean(scores < reported) + 0.5 * numpy.mean(scores == reported)
+        )
         spread = inputs.reference[numeric].std().replace(0.0, 1.0)
         moved = (
             used[numeric].mean() - inputs.reference[numeric].mean()
