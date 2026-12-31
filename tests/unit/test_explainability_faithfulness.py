@@ -2,27 +2,37 @@
 
 The planted defects: attributions shuffled across features (H4 must find
 them no better than random orders), attributions whose ranking is
-inverted (H5's removal must find them worse than random removal) and a
+inverted (H5's removal must find them worse than random removal), a
 model fitted to labels with no signal (A3/H17: no feature beats the
-shadow columns). Each probe runs on a small row budget; the deadline runs on a
-tick clock.
+shadow columns) and a pure-noise feature fitted through a real scmle
+product pipeline (A3/H17: it must not beat the shadows its final
+estimator was refit with, while its informative twin must). Each probe
+runs on a small row budget; the deadline runs on a tick clock.
 """
 
 import dataclasses
 import itertools
+from typing import ClassVar
 
 import numpy
 import pandas
+from scipy import sparse
+from sklearn import base
 from sklearn import compose
 from sklearn import linear_model
 from sklearn import pipeline
+from sklearn import preprocessing
 
+from scmle.contracts import data
+from scmle.contracts import tasks
 from scmle.evaluation import diagnostics
 from scmle.evaluation.holistic import probe
 from scmle.evaluation.holistic import verdict
 from scmle.explainability import faithfulness
 from scmle.explainability import shadows
 from scmle.explainability import shapley
+import scmle.models.registry
+import scmle.preparation.preprocessing
 from tests import planted
 
 
@@ -79,6 +89,97 @@ class Noise:
         labels = pandas.Series(draw.rng.integers(0, 2, 800))
         model = linear_model.LogisticRegression()
         return planted.Planted.split(draw, labels, model, defect="noise")
+
+
+class Product:
+    """A planted problem fitted through a real scmle product pipeline.
+
+    The pipeline is the one a run fits (`preprocessing.Candidate.instantiate`):
+    a column transformer with remainder 'drop' (numeric scaling, one-hot
+    encoding of `colour`) before the family's estimator. The label is
+    `signal` plus label noise, and `noise` joins it only when informative.
+    """
+
+    plan = data.Blueprint(
+        numeric=("signal", "noise", "group"), categorical=("colour",)
+    )
+    families: ClassVar[dict[tasks.Task, str]] = {
+        tasks.Task.BINARY: "logistic_regression",
+        tasks.Task.MULTICLASS: "logistic_regression",
+        tasks.Task.REGRESSION: "ridge",
+    }
+
+    def build(self, task, informative, seed=3):
+        """The problem of a task with `noise` pure noise or informative."""
+        draw = planted.Draw(seed, 400)
+        frame = draw.frame
+        frame["colour"] = draw.rng.choice(list("xyz"), len(frame))
+        latent = frame.signal + draw.rng.normal(0, 0.5, len(frame))
+        if informative:
+            latent = latent + frame.noise
+        target = {
+            tasks.Task.BINARY: (latent > 0).astype(int),
+            tasks.Task.MULTICLASS: pandas.Series(
+                numpy.digitize(latent, [-0.5, 0.5])
+            ),
+            tasks.Task.REGRESSION: latent,
+        }[task]
+        adapter = scmle.models.registry.Catalog.stock().get(self.families[task])
+        model = scmle.preparation.preprocessing.Candidate(
+            plan=self.plan
+        ).instantiate(adapter, task, seed)
+        return planted.Planted.split(draw, target, model, task)
+
+    def inputs(self, task, informative):
+        """The diagnostic input, with the categorical plan."""
+        problem = self.build(task, informative)
+        return dataclasses.replace(problem.inputs(), plan=self.plan)
+
+
+class Selecting(base.BaseEstimator):
+    """A model, not a pipeline, that reads only the columns it was given."""
+
+    def __init__(self, columns=("signal", "noise", "group")):
+        self.columns = columns
+
+    def fit(self, frame, labels):
+        """Fits a logistic regression on `columns` alone."""
+        self.model = linear_model.LogisticRegression().fit(
+            frame[list(self.columns)], labels
+        )
+        self.classes_ = self.model.classes_
+        return self
+
+    def predict_proba(self, frame):
+        """The probabilities from `columns` alone."""
+        return self.model.predict_proba(frame[list(self.columns)])
+
+    def predict(self, frame):
+        """The classes from `columns` alone."""
+        return self.model.predict(frame[list(self.columns)])
+
+
+class Leading(base.BaseEstimator):
+    """A final estimator that reads only the leading `width` input columns."""
+
+    def __init__(self, width=3):
+        self.width = width
+
+    def fit(self, matrix, labels):
+        """Fits a logistic regression on the leading columns."""
+        self.model = linear_model.LogisticRegression().fit(
+            matrix[:, : self.width], labels
+        )
+        self.classes_ = self.model.classes_
+        return self
+
+    def predict_proba(self, matrix):
+        """The probabilities from the leading columns."""
+        return self.model.predict_proba(matrix[:, : self.width])
+
+    def predict(self, matrix):
+        """The classes from the leading columns."""
+        return self.model.predict(matrix[:, : self.width])
 
 
 class TestRegistry:
@@ -213,7 +314,31 @@ class TestValue:
             assert 0.0 <= item["pvalue"] <= 1.0
             assert item["valuable"] == (item["pvalue"] <= faithfulness.ALPHA)
 
-    def test_pipeline_dropping_the_shadows_is_unassessable(self):
+    def test_product_pipeline_noise_feature_does_not_beat_its_shadows(self):
+        for task in Product.families:
+            report = shadows.Value().compute(Product().inputs(task, False))
+            assert report["status"] == "pass", task
+            assert report["detail"]["inputs"] == "preprocessed"
+            ranked = {
+                item["feature"]: item["valuable"]
+                for item in report["detail"]["features"]
+            }
+            assert ranked["signal"], task
+            assert not ranked["noise"], task
+
+    def test_product_pipeline_informative_twin_beats_its_shadows(self):
+        for task in Product.families:
+            report = shadows.Value().compute(Product().inputs(task, True))
+            assert report["status"] == "pass", task
+            ranked = {
+                item["feature"]: item["valuable"]
+                for item in report["detail"]["features"]
+            }
+            assert ranked["signal"] and ranked["noise"], task
+
+    def test_pipeline_dropping_raw_columns_is_measured_after_preprocessing(
+        self,
+    ):
         problem = planted.Planted.binary(seed=1)
         columns = list(problem.features.columns)
         model = pipeline.make_pipeline(
@@ -225,8 +350,56 @@ class TestValue:
         report = shadows.Value().compute(
             dataclasses.replace(problem, estimator=model).inputs()
         )
+        assert report["status"] == "pass"
+        ranked = {
+            item["feature"]: item["valuable"]
+            for item in report["detail"]["features"]
+        }
+        assert ranked["signal"] and not ranked["noise"]
+
+    def test_sparse_preprocessing_is_measured(self):
+        problem = Product().build(tasks.Task.BINARY, False)
+        model = pipeline.make_pipeline(
+            compose.make_column_transformer(
+                (preprocessing.OneHotEncoder(), ["colour"]),
+                (preprocessing.StandardScaler(), ["signal", "noise", "group"]),
+                sparse_threshold=1.0,
+            ),
+            linear_model.LogisticRegression(),
+        ).fit(problem.reference, problem.labels)
+        assert sparse.issparse(model[:-1].transform(problem.reference))
+        report = shadows.Value().compute(
+            dataclasses.replace(problem, estimator=model).inputs()
+        )
+        assert report["status"] == "pass"
+        ranked = {
+            item["feature"]: item["valuable"]
+            for item in report["detail"]["features"]
+        }
+        assert ranked["signal"] and not ranked["noise"]
+
+    def test_model_reading_only_its_own_columns_is_unassessable(self):
+        problem = planted.Planted.binary(seed=1)
+        model = Selecting().fit(problem.reference, problem.labels)
+        report = shadows.Value().compute(
+            dataclasses.replace(problem, estimator=model).inputs()
+        )
         assert report["status"] == "unassessable"
-        assert "shadow" in report["reason"]
+        assert "Selecting" in report["reason"]
+        assert "not a scikit-learn pipeline" in report["reason"]
+        assert report["detail"]["inputs"] == "raw"
+
+    def test_final_estimator_reading_no_shadow_is_unassessable(self):
+        problem = planted.Planted.binary(seed=1)
+        model = pipeline.make_pipeline(
+            preprocessing.StandardScaler(), Leading()
+        ).fit(problem.reference, problem.labels)
+        report = shadows.Value().compute(
+            dataclasses.replace(problem, estimator=model).inputs()
+        )
+        assert report["status"] == "unassessable"
+        assert "final estimator Leading" in report["reason"]
+        assert report["detail"]["inputs"] == "preprocessed"
 
     def test_unclonable_model_is_unassessable(self):
         report = shadows.Value().compute(

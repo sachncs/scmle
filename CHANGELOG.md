@@ -113,7 +113,7 @@ marked `Breaking:` and listed first in their group.
   `deploy.release_state.records.Records.sanction` are removed (call
   `Sanction.decode`).
 
-* **One public reason for a failure.** `errors.ScmleError.reason(error)`
+* **One public reason for a failure.** `errors.ScmleError.disclose(error)`
   turns any exception into what a caller may be shown (`<category>:
   <message>`, redacted, for an error whose class is `disclosed`, else the
   type name); `InputError.disclosed` is False. `web.Staging.publish` is
@@ -2652,10 +2652,13 @@ marked `Breaking:` and listed first in their group.
   than 13 rows (the seed-0 planted backdoor, 11 rows) is no longer found.
 - Explanation tests (R4 review). H12's verdict no longer moves with the
   sensitive column's units, H13 passes a model that ignores the sensitive
-  column (it failed on a tie at zero), A3/H17 is
-  `unassessable` when no shadow column moves a prediction (every product
-  pipeline drops unknown columns, so it now refuses there instead of
-  passing), H0 states multiclass magnitudes on the statistic's scale, and
+  column (it failed on a tie at zero), A3/H17 adds a pipeline's shadow
+  columns after its preprocessing and refits a clone of the final
+  estimator alone (raw shadows were dropped by the product pipelines'
+  column transformer, so every product model read as unassessable), and
+  is `unassessable`, naming the model, only when no shadow column moves a
+  prediction (detail `inputs` says whether the shadows were raw or
+  preprocessed), H0 states multiclass magnitudes on the statistic's scale, and
   the permutation explainer follows the run's seed.
 - Wiring (R4 review). The release reads the facts the card was ruled
   with; REFORMS (N4) answers `metrics` when a metric interval was
