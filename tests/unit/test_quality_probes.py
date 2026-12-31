@@ -5,8 +5,9 @@
   fails the matching probe, and the clean twin passes; uncertified
   suspects, untested columns and missed planted leaks are unassessable;
 - K1: no quality gate runs, so it is unassessable with the reason;
-- K2: the run's real label-noise check flags 20% flipped labels (fail)
-  and clears the clean twin (pass); a skipped check is skipped;
+- K2: the run's real label-noise check flags 20% flipped labels and
+  label noise as large as the signal (fail) and clears the clean twin
+  (pass); a skipped check is skipped;
 - K3: test labels pulled toward a memorising model's predictions re-rank
   the candidates (fail); the clean twin keeps its ranking (pass);
 - K4: a class merged from an easy and a failing subclass fails; one
@@ -222,18 +223,19 @@ class TestSchema:
 
 class TestNoise(Profiled):
     @staticmethod
-    def problem(seed: int, share: float) -> planted.Planted:
-        """A binary problem with little label noise, some labels flipped.
+    def problem(seed: int, share: float, scale: float = 0.1) -> planted.Planted:
+        """A binary problem with label noise, some labels flipped.
 
         Args:
             seed: The seed.
             share: Share of development labels flipped.
+            scale: Standard deviation of the label noise (0.1: little).
 
         Returns:
             The problem.
         """
         draw = planted.Draw(seed, planted.ROWS)
-        target, marked = draw.flip(draw.label(0.1), share)
+        target, marked = draw.flip(draw.label(scale), share)
         return planted.Planted.split(
             draw,
             target,
@@ -269,6 +271,16 @@ class TestNoise(Profiled):
     def test_clean_twin_passes(self, seed):
         found = checks.Noise().compute(self.checked(self.problem(seed, 0.0)))
         assert found["status"] == "pass"
+
+    @pytest.mark.parametrize("seed", [0, 1, 2])
+    def test_noise_of_the_signals_scale_fails(self, seed):
+        # The golden project's construction: no flips, but label noise as
+        # large as the signal puts a quarter of the labels off the rule.
+        found = checks.Noise().compute(
+            self.checked(self.problem(seed, 0.0, scale=1.0))
+        )
+        assert found["status"] == "fail"
+        assert found["detail"]["interval"][0] > found["threshold"]["value"]
 
     def test_a_skipped_check_is_skipped(self):
         problem = self.problem(0, 0.0)

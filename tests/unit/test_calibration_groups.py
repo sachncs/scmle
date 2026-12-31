@@ -21,6 +21,7 @@ from sklearn import linear_model
 from scmle.contracts import tasks
 from scmle.evaluation import diagnostics
 from scmle.evaluation.calibration import groups
+from scmle.evaluation.holistic import gates
 from scmle.models.survival import estimators
 from tests import planted
 
@@ -274,6 +275,21 @@ class TestGroupwise:
         found = groups.Groupwise().compute(problem.inputs())
         assert found["status"] == "unassessable"
         assert found["detail"]["small"] == 2
+
+    @pytest.mark.parametrize("alpha", [0.01, 0.10])
+    def test_the_probe_holds_groups_to_the_gates_floor(self, alpha):
+        # The J10 gate's floor is 1 - alpha - slack; the probe must build
+        # its regions at 1 - alpha and fail below the same floor, or the
+        # matrix cell and the gate ruling contradict each other.
+        sections = {diagnostics.GATES: {"alpha": alpha, "slack": 0.05}}
+        probe = groups.Groupwise.configure(sections)
+        problem = Problems().noisy(0, 1500, 0.2, 0.5)
+        found = probe.compute(problem.inputs())
+        floor = gates.Intervals(alpha=alpha, slack=0.05).checks()[1]
+        assert found["threshold"]["value"] == pytest.approx(
+            floor.threshold.value
+        )
+        assert found["detail"]["nominal"] == pytest.approx(1.0 - alpha)
 
 
 class TestIntervals:

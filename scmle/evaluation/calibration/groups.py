@@ -9,9 +9,10 @@ ask what the conformal theorem cannot promise:
   floor, with its Clopper-Pearson interval and the beta-binomial deficit
   p-value given the calibration size (`coverage.Binomial`).
 * `Groupwise` (J10): the same per level of each declared sensitive column,
-  with the Holm-corrected slice flags of `coverage.Coverage.stratify`; a
-  group fails when its Clopper-Pearson upper bound is below nominal less
-  `slack`.
+  with the Holm-corrected slice flags of `coverage.Coverage.stratify`; its
+  regions are built at nominal coverage 1 - `alpha` and a group fails when
+  its Clopper-Pearson upper bound is below 1 - `alpha` - `slack`, the floor
+  of the J10 release gate (`holistic.gates.Intervals`).
 * `Intervals` (J8): forecast intervals over time: the beta-binomial
   deficit of the later half's coverage and Christoffersen's independence
   test of its violations, Bonferroni-combined.
@@ -310,6 +311,14 @@ class Coverage(probe.Probabilistic):
         """
         return inputs.temporal
 
+    def level(self) -> float:
+        """The coverage the conformal regions are built at.
+
+        Returns:
+            `nominal`.
+        """
+        return self.nominal
+
     def split(
         self, inputs: diagnostics.Input
     ) -> tuple[Split | None, verdict.Verdict | None]:
@@ -322,8 +331,9 @@ class Coverage(probe.Probabilistic):
             The split and None, or None and an unassessable verdict naming
             the reason.
         """
+        level, ordered = self.level(), self.ordered(inputs)
         try:
-            return Split.cover(inputs, self.nominal, self.ordered(inputs)), None
+            return Split.cover(inputs, level, ordered), None
         except errors.InputError as error:
             # handled: returned as an unassessable verdict naming the error
             return None, self.refuse(f"no conformal region: {error}")
@@ -377,23 +387,38 @@ class Groupwise(Coverage):
 
     Each level of each sensitive column is a group; a group with fewer
     than `coverage.MIN_SLICE_ROWS` scored rows is listed as below the
-    power rule and not tested. The verdict fails when the worst group's
-    Clopper-Pearson upper bound is below `nominal` less `slack`; the
-    Holm-corrected deficit flags of `coverage.Coverage.stratify` are
-    reported. Cites [190], [191] and [192].
+    power rule and not tested. The regions are built at nominal coverage
+    1 - `alpha` (`level`), and the verdict fails when the worst group's
+    Clopper-Pearson upper bound is below 1 - `alpha` - `slack`, the floor
+    the J10 release gate holds the same interval to
+    (`holistic.gates.Intervals`); the Holm-corrected deficit flags of
+    `coverage.Coverage.stratify` are reported. Cites [190], [191] and
+    [192].
 
     Attributes:
+        alpha: The nominal miscoverage of the regions, 0.05: the per-test
+            size of ml_testing.md section 0, so nominal coverage 0.95, read
+            from `assurance.gates.alpha` as the J10 gate reads it.
         slack: Shortfall below nominal a group may show, 0.05
             (ml_testing.md section 3.2, interval coverage gate).
     """
 
-    variables = ("slack",)
+    variables = ("alpha", "slack")
     name = "coverage_groups"
     ids = ("J10",)
     citations = ("[190]", "[191]", "[192]")
     tasks = frozenset({*diagnostics.CLASSIFICATION, tasks.Task.REGRESSION})
     correction = verdict.Correction.HOLM
+    alpha: ClassVar[float] = 0.05
     slack: ClassVar[float] = 0.05
+
+    def level(self) -> float:
+        """The coverage the regions are built at, the J10 gate's nominal.
+
+        Returns:
+            1 - `alpha`.
+        """
+        return 1.0 - self.alpha
 
     def assess(self, inputs: diagnostics.Input) -> verdict.Verdict:
         """Measures coverage per declared group.
@@ -403,7 +428,7 @@ class Groupwise(Coverage):
                 sensitive columns.
 
         Returns:
-            The verdict on the worst group against `nominal - slack`, or
+            The verdict on the worst group against `level() - slack`, or
             unassessable without a declared group large enough.
         """
         columns = [c for c in inputs.sensitive if c in inputs.features]
@@ -412,7 +437,8 @@ class Groupwise(Coverage):
         split, refusal = self.split(inputs)
         if split is None:
             return refusal
-        measured = coverage.Coverage(covered=split.flags, nominal=self.nominal)
+        nominal = self.level()
+        measured = coverage.Coverage(covered=split.flags, nominal=nominal)
         slices: list[Slice] = []
         small = 0
         for column in columns:
@@ -424,7 +450,7 @@ class Groupwise(Coverage):
             found = measured.stratify(names, calibration=len(split.calibration))
             slices += [Slice.read(item) for item in found["slices"]]
             small += found["skipped"]
-        detail = {"nominal": self.nominal, "slack": self.slack, "small": small}
+        detail = {"nominal": nominal, "slack": self.slack, "small": small}
         if not slices:
             return self.refuse(
                 f"every group has fewer than {coverage.MIN_SLICE_ROWS} "
@@ -441,7 +467,7 @@ class Groupwise(Coverage):
             probe.Interval(
                 estimate=worst.coverage, low=worst.lower, high=worst.upper
             ),
-            verdict.Floor(name="cover", value=self.nominal - self.slack),
+            verdict.Floor(name="cover", value=nominal - self.slack),
             detail,
         )
 

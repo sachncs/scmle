@@ -25,6 +25,7 @@ from sklearn import ensemble
 from sklearn import linear_model
 from sklearn import neighbors
 from sklearn import pipeline
+from sklearn import preprocessing
 from sklearn import tree
 
 from scmle.evaluation import diagnostics
@@ -139,6 +140,51 @@ class TestDomains:
     @pytest.mark.parametrize("seed", [0, 1, 2])
     def test_homogeneous_sites_pass(self, seed):
         found = domains.Domains().compute(self.sited(seed, False))
+        assert found["status"] == "pass"
+
+    @staticmethod
+    def entities(seed: int) -> diagnostics.Input:
+        """Many customers with strong own effects and no domain shift.
+
+        Args:
+            seed: The seed.
+
+        Returns:
+            The input, 100 customers as groups (more than `domains`, so
+            they are merged); the model one-hot encodes the customer, so it
+            memorises the customers it saw and knows nothing of the rest.
+        """
+        draw = planted.Draw(seed, 1000)
+        total = len(draw.frame)
+        customer = draw.rng.integers(0, 100, total)
+        effect = draw.rng.normal(0.0, 2.0, 100)
+        draw.frame["customer"] = customer
+        noise = draw.rng.normal(0, 0.5, total)
+        target = pandas.Series(
+            (draw.frame.signal + effect[customer] + noise > 0).astype(int)
+        )
+        model = pipeline.make_pipeline(
+            compose.ColumnTransformer(
+                [
+                    (
+                        "customer",
+                        preprocessing.OneHotEncoder(handle_unknown="ignore"),
+                        ["customer"],
+                    )
+                ],
+                remainder="passthrough",
+            ),
+            linear_model.LogisticRegression(max_iter=1000),
+        )
+        problem = planted.Planted.split(draw, target, model)
+        return problem.inputs(groups=problem.features.customer)
+
+    @pytest.mark.parametrize("seed", [0, 1, 2])
+    def test_merged_entities_without_a_domain_shift_pass(self, seed):
+        # Merged domains must not let the in-domain refit see the held-out
+        # row's own customer, or the gap measures memorised entities, not
+        # domain shift, and a row bootstrap makes its interval too narrow.
+        found = domains.Domains().compute(self.entities(seed))
         assert found["status"] == "pass"
 
     def test_no_domain_is_unassessable(self):

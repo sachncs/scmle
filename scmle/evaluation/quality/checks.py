@@ -7,7 +7,8 @@ the check's own threshold.
 - `Schema` (K1): the schema and constraint gate
   (`scmle.data.store.quality.Gate`). The pipeline does not run that gate
   on a project's rows, so no stored result exists to report, and the
-  verdict says so rather than passing.
+  verdict says so rather than passing. It is outside the leakage gate
+  (`holistic.gates.Leakage`) for that reason.
 - `Noise` (K2): the confident-learning label-noise check
   (`scmle.data.profiling.label_noise.Check`), whose evidence the dataset
   profile keeps (`contracts.data.Portrait.evidence`).
@@ -36,10 +37,23 @@ class Schema(probe.Probe):
     rules, each with a declared policy). It runs when data are processed
     through `scmle.data.store.processing` with a gate; the pipeline admits
     a project's rows without one, and no gate report reaches the
-    assessment. The run's own refusals of unusable data (a missing target
-    value, no usable column) are not the gate's rules, so passing on them
-    would claim checks that were not made: the verdict is unassessable
-    with that reason. Catalogue id K1, references [27] [28] of
+    assessment. What the pipeline does run is not the gate's rules:
+
+    - the profile's quality notes (`pipeline.inspection.Findings`:
+      dropped and mostly missing columns, duplicate rows, inconsistent
+      labels, class balance) describe the rows but check no declared
+      rule, and nothing in a project's config declares column types,
+      ranges, levels, null limits, keys or freshness for them to check;
+    - the run's refusals of unusable data (a missing target value, a
+      configured column absent, no usable column) stop the run before any
+      verdict exists, so a verdict never sees them fail;
+    - the leakage screen and the charter's admission checks are K5-K7 and
+      admissibility, not schema and constraint rules.
+
+    Passing on any of them would claim checks that were not made, so the
+    verdict is unassessable with that reason, and the leakage gate leaves
+    K1 out rather than stay unassessable on every run (docs/EVALUATION.md,
+    "The default release gates"). Catalogue id K1, references [27] [28] of
     ml_testing.md.
     """
 
@@ -81,6 +95,24 @@ class Noise(probe.Probe):
     budget is skipped here with its reason; one whose data contract was
     not met is unassessable. Catalogue id K2, references [29] [30] of
     ml_testing.md.
+
+    What a fail means: the check scores each row by a model that never
+    saw it, so it flags a label that disagrees with the features however
+    the disagreement arose. Labels drawn as `1[signal + e > 0]` with `e`
+    of the signal's scale disagree with the noiseless rule `1[signal > 0]`
+    on a quarter of the rows; the tests' planted problems call `e` label
+    noise (`tests/planted.Draw.label`), and from the rows alone it cannot
+    be told apart from an outcome that is random given the features. So a
+    fail says the labels contradict what the features predict on more
+    than `minimum_finding_rate` of the rows, which is what a project must
+    review before trusting its scores. The golden project is such a table
+    (`e` of scale 1): 52 of its 200 labels (0.26) are off the rule, and
+    31 of its 160 development rows are flagged, 0.194 with interval
+    [0.136, 0.264]. Its fail is that noise found, not a false alarm.
+    Confident learning reads such noise low rather than high (over 20
+    seeded draws of 160 such rows, the flagged share averaged 0.18
+    against the 0.25 drawn), and the bar does not decide it: 31 of 160
+    against 0.05 has a one-sided binomial p of 9e-11.
     """
 
     name = "quality_labels"
