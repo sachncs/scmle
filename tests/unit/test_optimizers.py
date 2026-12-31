@@ -44,9 +44,9 @@ def test_every_first_order_optimizer_learns(optimizer):
 def test_lbfgs_takes_full_batch_second_order_steps():
     features, target = linear()
 
-    model = torch.Regressor(
-        optimizer="lbfgs", epochs=25, patience=8
-    ).fit(features, target)
+    model = torch.Regressor(optimizer="lbfgs", epochs=25, patience=8).fit(
+        features, target
+    )
 
     residual = target - model.predict(features)
     assert 1 - residual.var() / target.var() > 0.9
@@ -55,9 +55,9 @@ def test_lbfgs_takes_full_batch_second_order_steps():
 def test_accumulating_gradients_trains_like_a_larger_batch():
     features, labels = separable()
 
-    model = torch.Classifier(
-        batch_size=32, accumulation_steps=4, **FAST
-    ).fit(features, labels)
+    model = torch.Classifier(batch_size=32, accumulation_steps=4, **FAST).fit(
+        features, labels
+    )
 
     assert (model.predict(features) == labels).mean() > 0.9
 
@@ -66,12 +66,8 @@ def test_focal_loss_and_label_smoothing_still_learn_and_soften_confidence():
     features, labels = separable()
     plain = torch.Classifier(**FAST).fit(features, labels)
 
-    smooth = torch.Classifier(label_smoothing=0.2, **FAST).fit(
-        features, labels
-    )
-    focal = torch.Classifier(loss="focal", **FAST).fit(
-        features, labels
-    )
+    smooth = torch.Classifier(label_smoothing=0.2, **FAST).fit(features, labels)
+    focal = torch.Classifier(loss="focal", **FAST).fit(features, labels)
 
     assert (smooth.predict(features) == labels).mean() > 0.9
     assert (focal.predict(features) == labels).mean() > 0.9
@@ -86,9 +82,7 @@ def test_huber_loss_resists_outliers_that_pull_the_squared_loss():
     corrupted = target.copy()
     corrupted[:20] += 80.0
 
-    squared = torch.Regressor(epochs=80, patience=10).fit(
-        features, corrupted
-    )
+    squared = torch.Regressor(epochs=80, patience=10).fit(features, corrupted)
     huber = torch.Regressor(
         loss="huber", huber_delta=0.5, epochs=80, patience=10
     ).fit(features, corrupted)
