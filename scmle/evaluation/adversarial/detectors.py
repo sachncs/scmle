@@ -19,6 +19,7 @@ import dataclasses
 import functools
 import logging
 from typing import Any
+from typing import cast
 from typing import ClassVar
 
 import numpy
@@ -27,6 +28,8 @@ from scipy import stats
 import shap
 from sklearn import base
 
+from scmle.contracts import errors
+from scmle.contracts import models
 from scmle.evaluation import diagnostics
 from scmle.evaluation.adversarial import poisoning
 from scmle.evaluation.holistic import library
@@ -90,7 +93,9 @@ class Embedding:
         masker = shap.maskers.Independent(drawn)
         explainer = shap.Explainer(self, masker, seed=seed)
         explained = explainer(features.to_numpy(float))
-        values = explained.values  # noqa: PD011 -- a shap Explanation
+        if isinstance(explained, list):
+            raise errors.ScmleError("SHAP explained one input as several")
+        values = numpy.asarray(explained.values)
         values = values.reshape(len(features), -1)
         spread = values.std(axis=0)
         spread[spread == 0] = 1.0
@@ -158,7 +163,7 @@ class Detector(poisoning.Planting):
         found = self.cutoff(inputs, done=1, planned=self.steps)
         if found is not None:
             return found
-        embedding = Embedding(poisoned.model, poisoned.features.columns)
+        embedding = Embedding(poisoned.model, list(poisoned.features.columns))
         explained = embedding.explain(poisoned.features, inputs.seed)
         found = self.cutoff(inputs, done=2, planned=self.steps)
         if found is not None:
@@ -197,6 +202,8 @@ class Detector(poisoning.Planting):
             Fail when `found` passed but the rate's upper bound is above
             `alarm`, else `found` unchanged.
         """
+        if alarms.high is None:
+            raise errors.ScmleError("an exact interval has no upper bound")
         if found.status is not verdict.Status.PASS or alarms.high <= self.alarm:
             return found
         return dataclasses.replace(
@@ -383,7 +390,7 @@ class Spectral(Detector):
         if cut is not None:
             return cut
         keep = ~flagged
-        model = base.clone(inputs.estimator).fit(
+        model = cast("models.Estimator", base.clone(inputs.estimator)).fit(
             poisoned.features[keep], poisoned.labels[keep]
         )
         truth = numpy.asarray(inputs.target)
@@ -466,9 +473,16 @@ class Provenance(poisoning.Poisoning):
             flagged (each named by its rank among the sorted ids).
         """
         reason = self.missing(inputs)
-        if not reason and self.sources is None:
-            reason = "no source ids were given for the development rows"
-        if not reason and len(self.sources) != len(inputs.reference):
+        sources, reference = self.sources, inputs.reference
+        if sources is None:
+            reason = (
+                reason or "no source ids were given for the development rows"
+            )
+        elif (
+            not reason
+            and reference is not None
+            and len(sources) != len(reference)
+        ):
             reason = "the source ids do not align with the development rows"
         if reason:
             return self.refuse(reason)
@@ -489,7 +503,7 @@ class Provenance(poisoning.Poisoning):
             keep = codes != position
             if len(numpy.unique(rows.labels[keep])) < CLASSES:
                 continue
-            model = base.clone(inputs.estimator).fit(
+            model = cast("models.Estimator", base.clone(inputs.estimator)).fit(
                 rows.features[keep], rows.labels[keep]
             )
             without = model.predict(inputs.features) == truth
@@ -608,7 +622,7 @@ class Rare(poisoning.Poisoning):
             counts = values.value_counts()
             ceiling = self.rare * len(values)
             for value in counts.index[
-                (counts >= self.fewest) & (counts < ceiling)
+                (counts >= self.fewest) & counts.lt(ceiling)
             ]:
                 pvalues.append(
                     self.purity(rows.labels, (values == value).to_numpy())

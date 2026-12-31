@@ -22,14 +22,13 @@ reproduce the native predictions.
 """
 
 import abc
-from collections.abc import Iterator
+from collections.abc import Generator
 import contextlib
 import copy
 import logging
 import sys
 from typing import Any
 from typing import ClassVar
-from typing import Self
 import warnings
 
 import numpy
@@ -108,7 +107,7 @@ class Bridge(abc.ABC):
         self.model = self.build()
 
     @classmethod
-    def wrap(cls, inputs: diagnostics.Input) -> Self:
+    def wrap(cls, inputs: diagnostics.Input) -> "Bridge":
         """The bridge of a fitted candidate, routed by capability.
 
         Args:
@@ -145,7 +144,7 @@ class Bridge(abc.ABC):
 
     @staticmethod
     @contextlib.contextmanager
-    def seeded(seed: int) -> Iterator[None]:
+    def seeded(seed: int) -> Generator[None]:
         """Seeds numpy's global generator for ART, then restores it.
 
         ART attacks draw from numpy's global generator; seeding it from
@@ -560,9 +559,9 @@ class Hop:
         clean = decision.labels(matrix)
         found = matrix.copy()
         pending = numpy.ones(len(matrix), dtype=bool)
-        for step in range(self.tries):  # noqa: B007 -- one draw per step
-            if not pending.any():
-                break
+        draws = 0
+        while draws < self.tries and pending.any():
+            draws += 1
             drawn = numpy.random.uniform(low, high, size=matrix.shape)  # noqa: NPY002 -- Bridge.seeded seeded it
             drawn = drawn * mask + matrix * (1 - mask)
             changed = pending & (decision.labels(drawn) != clean)

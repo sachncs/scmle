@@ -28,6 +28,7 @@ from typing import ClassVar
 import numpy
 from scipy import stats
 
+from scmle.contracts import errors
 from scmle.evaluation import diagnostics
 from scmle.evaluation.adversarial import constraints
 from scmle.evaluation.adversarial import decisions
@@ -312,6 +313,8 @@ class Clever(gradient.Gradient, evasion.Jump):
             norms = numpy.abs(slope.reshape(count, -1) * mask).sum(axis=1)
             maxima = norms[picks].max(axis=1)
             location = stats.weibull_min.fit(-maxima, 1.0)[1]
+            if location is None:
+                raise errors.ScmleError("the Weibull fit returned no location")
             lipschitz = -location if location < 0 else float(maxima.max())
             if lipschitz > 0:
                 found = min(found, (values[top] - values[other]) / lipschitz)

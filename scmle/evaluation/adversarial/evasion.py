@@ -28,6 +28,7 @@ import numpy
 from scipy import stats
 from sklearn import linear_model
 
+from scmle.contracts import errors
 from scmle.evaluation import diagnostics
 from scmle.evaluation.adversarial import decisions
 from scmle.evaluation.adversarial import estimator
@@ -165,7 +166,9 @@ class Attack(probe.Probe):
         flips = decision.labels(rules.repair(matrix, crafted)) != clean
         low = numpy.zeros(len(matrix))
         high = numpy.ones(len(matrix))
-        for step in range(self.halvings):  # noqa: B007 -- one bisection per step
+        halved = 0
+        while halved < self.halvings:
+            halved += 1
             middle = (low + high) / 2
             point = rules.repair(matrix, matrix + middle[:, None] * delta)
             changed = decision.labels(point) != clean
@@ -561,6 +564,8 @@ class Transfer(Excess):
         Returns:
             The complete development rows, scaled, and their decisions.
         """
+        if inputs.reference is None:
+            raise errors.ScmleError("a surrogate needs development rows")
         space = bridge.decision.space
         matrix = space.matrix(inputs.reference[list(space.columns)])
         matrix = matrix[~numpy.isnan(matrix).any(axis=1)]

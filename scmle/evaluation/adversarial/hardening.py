@@ -23,6 +23,7 @@ import numpy
 import pandas
 from sklearn import base
 
+from scmle.contracts import errors
 from scmle.evaluation import diagnostics
 from scmle.evaluation.adversarial import decisions
 from scmle.evaluation.adversarial import estimator
@@ -85,6 +86,8 @@ class Hardening(evasion.Jump):
         Returns:
             The hardened model.
         """
+        if inputs.reference is None:
+            raise errors.ScmleError("hardening needs development rows")
         space, rules = bridge.decision.space, bridge.constraints
         matrix = space.matrix(inputs.reference[list(space.columns)])
         complete = ~numpy.isnan(matrix).any(axis=1)

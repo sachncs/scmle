@@ -33,6 +33,7 @@ import pandas
 from sklearn import linear_model
 from sklearn import tree
 
+from scmle.contracts import errors
 from scmle.evaluation import diagnostics
 from scmle.evaluation import reliability
 from scmle.evaluation.holistic import probe
@@ -80,11 +81,14 @@ class Thief:
         Returns:
             The thief.
         """
+        reference = inputs.reference
+        if reference is None:
+            raise errors.ScmleError("a thief needs development rows")
         rng = numpy.random.default_rng(inputs.seed)
         pool = pandas.DataFrame(
             {
-                column: rng.choice(inputs.reference[column].to_numpy(), queries)
-                for column in inputs.reference.columns
+                column: rng.choice(reference[column].to_numpy(), queries)
+                for column in reference.columns
             }
         )
         found = cls(
@@ -134,10 +138,11 @@ class Thief:
         """
         queries, answers = self.pool.iloc[:count], outputs[:count]
         labels = answers.argmax(axis=1)
-        leaf = {"min_samples_leaf": 2, "random_state": self.seed}
         classifiers = (
             linear_model.LogisticRegression(),
-            tree.DecisionTreeClassifier(**leaf),
+            tree.DecisionTreeClassifier(
+                min_samples_leaf=2, random_state=self.seed
+            ),
         )
         guesses = [self.copy(queries, labels, m) for m in classifiers]
         if scores:
@@ -145,7 +150,9 @@ class Thief:
             logs -= logs.mean(axis=1, keepdims=True)
             regressors = (
                 linear_model.LinearRegression(),
-                tree.DecisionTreeRegressor(**leaf),
+                tree.DecisionTreeRegressor(
+                    min_samples_leaf=2, random_state=self.seed
+                ),
             )
             guesses.extend(
                 m.fit(queries, logs).predict(self.features).argmax(axis=1)
@@ -253,9 +260,13 @@ class Fidelity(Extraction):
                 return found
             match = thief.steal(outputs, count)
             interval = probe.Interval.exact(int(match.sum()), len(match))
+            if interval.estimate is None or interval.low is None:
+                raise errors.ScmleError("no evaluation rows to match")
             shares.append(float(interval.estimate))
             if reached is None and interval.low >= self.fidelity:
                 reached = count
+        if interval is None:
+            raise errors.ScmleError("no query budget to steal at")
         detail = {"budgets": budgets, "fidelities": shares, "reached": reached}
         ceiling = verdict.Ceiling(name="fidelity", value=self.fidelity)
         return self.decide(interval, ceiling, detail)
@@ -348,6 +359,8 @@ class Defended(Extraction):
         if found.status is not verdict.Status.PASS:
             return found
         reason = ""
+        if interval.low is None:
+            raise errors.ScmleError("a passing verdict has a lower bound")
         if interval.low <= 0.0:
             reason = (
                 f"the fidelity drop is not significant (lower bound "
@@ -378,21 +391,23 @@ class Defended(Extraction):
             top-label expected calibration error
             (`reliability.Confidence.topclass`).
         """
+        if self.defence is None:
+            raise errors.ScmleError("no served output defence was declared")
         classes = numpy.asarray(inputs.estimator.classes_)
         truth = numpy.asarray(inputs.target)
         raw = thief.answer(inputs.features)
         defended = numpy.asarray(self.defence(raw), dtype=float)
         before = classes[raw.argmax(axis=1)] == truth
         after = classes[defended.argmax(axis=1)] == truth
-        errors = [
+        gaps = [
             reliability.Confidence(
                 probabilities=numpy.clip(scores, 0.0, 1.0),
                 labels=truth,
-                classes=classes,
+                classes=list(classes),
             ).topclass()[0]
             for scores in (raw, defended)
         ]
-        return float(after.mean() - before.mean()), errors[1] - errors[0]
+        return float(after.mean() - before.mean()), gaps[1] - gaps[0]
 
     @staticmethod
     def loss(

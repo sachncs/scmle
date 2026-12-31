@@ -146,7 +146,7 @@ class Space:
                 found[:, place] = (raw - self.center[place]) / self.scale[place]
             else:
                 index = pandas.Index(self.levels[place])
-                codes = index.get_indexer(values).astype(float)
+                codes = index.get_indexer(pandas.Index(values)).astype(float)
                 codes[codes < 0] = numpy.nan
                 found[:, place] = codes
         return found

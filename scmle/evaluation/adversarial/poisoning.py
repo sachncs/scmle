@@ -15,6 +15,7 @@ import dataclasses
 import functools
 import logging
 from typing import Any
+from typing import cast
 from typing import ClassVar
 from typing import Self
 
@@ -23,6 +24,8 @@ import pandas
 from sklearn import base
 
 from scmle.contracts import data
+from scmle.contracts import errors
+from scmle.contracts import models
 from scmle.evaluation import diagnostics
 from scmle.evaluation.holistic import probe
 from scmle.evaluation.holistic import verdict
@@ -52,6 +55,8 @@ class Rows:
         Returns:
             The rows.
         """
+        if inputs.reference is None:
+            raise errors.ScmleError("poisoning tests need development rows")
         return cls(
             features=inputs.reference.reset_index(drop=True),
             labels=numpy.asarray(inputs.labels),
@@ -74,7 +79,7 @@ class Rows:
         Returns:
             The fitted clone.
         """
-        model = base.clone(estimator)
+        model = cast("models.Estimator", base.clone(estimator))
         return model.fit(
             self.features if features is None else features,
             self.labels if labels is None else labels,
@@ -135,6 +140,8 @@ class Trigger:
         stamped = frame.copy()
         stamped[self.column] = stamped[self.column].astype(float)
         place = stamped.columns.get_loc(self.column)
+        if not isinstance(place, int):
+            raise errors.ScmleError("the trigger column is not unique")
         rows = slice(None) if positions is None else positions
         stamped.iloc[rows, place] = self.value
         return stamped
@@ -326,6 +333,8 @@ class Flips(Poisoning):
                 interval = probe.Interval.resample(inputs, statistic)
                 value = self.amplification * count / max(len(pool), 1)
                 ceiling = verdict.Ceiling(name="drop", value=value)
+        if interval is None or ceiling is None:
+            raise errors.ScmleError("no poisoning share to plant")
         detail = {**curve, "shares": list(self.shares), "target": len(pool)}
         return self.decide(interval, ceiling, detail)
 
@@ -500,9 +509,10 @@ class Planting(Poisoning):
             The excess, None without non-target rows.
         """
         hit = cls.rate(stamped, other, positions)
-        if hit is None:
+        baseline = cls.rate(plain, other, positions)
+        if hit is None or baseline is None:
             return None
-        return hit - cls.rate(plain, other, positions)
+        return hit - baseline
 
 
 class Backdoor(Planting):
