@@ -33,74 +33,75 @@ TRAINING = ("project.run()",)
 PILLOW = "from PIL import"
 
 
-def examples() -> list[extraction.Snippet]:
-    """Returns the page's runnable Python examples in page order."""
-    text = (ROOT / PAGE).read_text(encoding="utf-8")
-    return [
-        snippet
-        for snippet in extraction.extract(text, PAGE)
-        if snippet.kind == "python" and not snippet.synopsis
-    ]
+class TestDocApidocs:
+    """The doc apidocs tests."""
 
+    @staticmethod
+    def examples() -> list[extraction.Snippet]:
+        """Returns the page's runnable Python examples in page order."""
+        text = (ROOT / PAGE).read_text(encoding="utf-8")
+        return [
+            snippet
+            for snippet in extraction.extract(text, PAGE)
+            if snippet.kind == "python" and not snippet.synopsis
+        ]
 
-def training(snippet: extraction.Snippet) -> bool:
-    """Whether an example trains a model through the search."""
-    return any(marker in snippet.text for marker in TRAINING)
+    @staticmethod
+    def training(snippet: extraction.Snippet) -> bool:
+        """Whether an example trains a model through the search."""
+        return any(marker in snippet.text for marker in TRAINING)
 
+    @staticmethod
+    def execute(snippets: list[extraction.Snippet], directory: pathlib.Path):
+        """Runs each example in its own process in one shared directory.
 
-def execute(snippets: list[extraction.Snippet], directory: pathlib.Path):
-    """Runs each example in its own process in one shared directory.
+        Returns:
+            The failures as (line, stderr tail) pairs, in page order.
+        """
+        failures = []
+        for snippet in snippets:
+            script = directory / f"snippet-{snippet.line}.py"
+            script.write_text(snippet.text, encoding="utf-8")
+            finished = subprocess.run(
+                [sys.executable, script.name],
+                cwd=directory,
+                capture_output=True,
+                text=True,
+                timeout=TIMEOUT,
+                check=False,
+            )
+            if finished.returncode:
+                failures.append((snippet.line, finished.stderr[-600:]))
+        return failures
 
-    Returns:
-        The failures as (line, stderr tail) pairs, in page order.
-    """
-    failures = []
-    for snippet in snippets:
-        script = directory / f"snippet-{snippet.line}.py"
-        script.write_text(snippet.text, encoding="utf-8")
-        finished = subprocess.run(
-            [sys.executable, script.name],
-            cwd=directory,
-            capture_output=True,
-            text=True,
-            timeout=TIMEOUT,
-            check=False,
-        )
-        if finished.returncode:
-            failures.append((snippet.line, finished.stderr[-600:]))
-    return failures
+    def test_training_examples_guard_their_entry_point(self):
+        """Trial processes are spawned, so training must sit under a guard."""
+        unguarded = [
+            snippet.line
+            for snippet in self.examples()
+            if self.training(snippet)
+            and 'if __name__ == "__main__":' not in snippet.text
+        ]
+        assert not unguarded
 
+    def test_examples_run_against_the_current_api(self, tmp_path):
+        """Every non-training example exits 0 in a fresh process."""
+        snippets = [
+            snippet
+            for snippet in self.examples()
+            if not self.training(snippet) and PILLOW not in snippet.text
+        ]
+        assert snippets
+        assert not self.execute(snippets, tmp_path)
 
-def test_training_examples_guard_their_entry_point():
-    """Trial processes are spawned, so training must sit under a guard."""
-    unguarded = [
-        snippet.line
-        for snippet in examples()
-        if training(snippet)
-        and 'if __name__ == "__main__":' not in snippet.text
-    ]
-    assert not unguarded
-
-
-def test_examples_run_against_the_current_api(tmp_path):
-    """Every non-training example exits 0 in a fresh process."""
-    snippets = [
-        snippet
-        for snippet in examples()
-        if not training(snippet) and PILLOW not in snippet.text
-    ]
-    assert snippets
-    assert not execute(snippets, tmp_path)
-
-
-def test_image_examples_run_against_the_current_api(tmp_path):
-    """The Pillow examples exit 0 when the multimodal extra is present."""
-    if importlib.util.find_spec("PIL") is None:
-        pytest.skip("Pillow (the multimodal extra) is not installed")
-    snippets = [
-        snippet
-        for snippet in examples()
-        if not training(snippet) and PILLOW in snippet.text
-    ]
-    assert snippets
-    assert not execute(snippets, tmp_path)
+    def test_image_examples_run_against_the_current_api(self, tmp_path):
+        """The Pillow examples exit 0 when the multimodal extra is present."""
+        if importlib.util.find_spec("PIL") is None:
+            pytest.skip("Pillow (the multimodal extra) is not installed")
+        snippets = [
+            snippet
+            for snippet in self.examples()
+            if not self.training(snippet) and PILLOW in snippet.text
+        ]
+        assert snippets
+        assert not self.execute(snippets, tmp_path)

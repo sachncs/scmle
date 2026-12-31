@@ -12,19 +12,28 @@ class Shipped(naive_bayes.GaussianNB):
     """A module-level estimator class, importable by reference."""
 
 
-def test_a_registered_class_reaches_trials_only_if_defined_at_module_level():
-    """Enforces docs/TUTORIAL.md:524.
+class TestDocTutorial:
+    """The doc tutorial tests."""
 
-    Trial processes receive the adapter by pickle, which stores a class by
-    its import path, so a class defined inside a function cannot travel.
-    """
+    def test_a_registered_class_reaches_trials_only_if_defined_at_module_level(
+        self,
+    ):
+        """Enforces docs/TUTORIAL.md:524.
 
-    class Local(naive_bayes.GaussianNB):
-        pass
+        Trial processes receive the adapter by pickle, which stores a class by
+        its import path, so a class defined inside a function cannot travel.
+        """
 
-    shipped = custom.Registration(name="shipped", classifier=Shipped).adapter()
-    copy = pickle.loads(pickle.dumps(shipped))
-    assert copy.spec.classifier is Shipped
-    stranded = custom.Registration(name="stranded", classifier=Local).adapter()
-    with pytest.raises((pickle.PicklingError, AttributeError)):
-        pickle.dumps(stranded)
+        class Local(naive_bayes.GaussianNB):
+            pass
+
+        shipped = custom.Registration(
+            name="shipped", classifier=Shipped
+        ).adapter()
+        copy = pickle.loads(pickle.dumps(shipped))
+        assert copy.spec.classifier is Shipped
+        stranded = custom.Registration(
+            name="stranded", classifier=Local
+        ).adapter()
+        with pytest.raises((pickle.PicklingError, AttributeError)):
+            pickle.dumps(stranded)

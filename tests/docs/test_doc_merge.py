@@ -36,75 +36,79 @@ ESTIMATIONS = (
 SECONDS = 300
 
 
-def snippets(path: str) -> list[extraction.Snippet]:
-    """Extracts the snippets of one page.
+class TestDocMerge:
+    """The doc merge tests."""
 
-    Args:
-        path: The page, relative to the repository root.
+    @staticmethod
+    def snippets(path: str) -> list[extraction.Snippet]:
+        """Extracts the snippets of one page.
 
-    Returns:
-        Its snippets in page order.
-    """
-    text = (ROOT / path).read_text(encoding="utf-8")
-    return extraction.extract(text, path)
+        Args:
+            path: The page, relative to the repository root.
 
+        Returns:
+            Its snippets in page order.
+        """
+        text = (ROOT / path).read_text(encoding="utf-8")
+        return extraction.extract(text, path)
 
-def find(marker: str) -> extraction.Snippet:
-    """The modeling page's Python snippet containing a line.
+    @staticmethod
+    def find(marker: str) -> extraction.Snippet:
+        """The modeling page's Python snippet containing a line.
 
-    Args:
-        marker: Text the snippet contains.
+        Args:
+            marker: Text the snippet contains.
 
-    Returns:
-        The single matching snippet.
-    """
-    found = [
-        snippet
-        for snippet in snippets(PAGE)
-        if snippet.language == "python" and marker in snippet.text
-    ]
-    assert len(found) == 1, (marker, [snippet.line for snippet in found])
-    return found[0]
+        Returns:
+            The single matching snippet.
+        """
+        found = [
+            snippet
+            for snippet in TestDocMerge.snippets(PAGE)
+            if snippet.language == "python" and marker in snippet.text
+        ]
+        assert len(found) == 1, (marker, [snippet.line for snippet in found])
+        return found[0]
 
+    @pytest.mark.parametrize("marker", ESTIMATIONS)
+    def test_estimation_runs(self, marker: str, tmp_path: pathlib.Path) -> None:
+        """Enforces website/src/pages/docs/modeling.astro:195.
 
-@pytest.mark.parametrize("marker", ESTIMATIONS)
-def test_estimation_runs(marker: str, tmp_path: pathlib.Path) -> None:
-    """Enforces website/src/pages/docs/modeling.astro:195.
+        Also enforces website/src/pages/docs/modeling.astro:282,
+        website/src/pages/docs/modeling.astro:328 and
+        website/src/pages/docs/modeling.astro:383.
+        """
+        snippet = self.find(marker)
+        script = tmp_path / "snippet.py"
+        script.write_text(snippet.text, encoding="utf-8")
+        completed = subprocess.run(
+            [sys.executable, str(script)],
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            timeout=SECONDS,
+            check=False,
+        )
+        assert completed.returncode == 0, (
+            snippet.line,
+            completed.stderr[-2000:],
+        )
 
-    Also enforces website/src/pages/docs/modeling.astro:282,
-    website/src/pages/docs/modeling.astro:328 and
-    website/src/pages/docs/modeling.astro:383.
-    """
-    snippet = find(marker)
-    script = tmp_path / "snippet.py"
-    script.write_text(snippet.text, encoding="utf-8")
-    completed = subprocess.run(
-        [sys.executable, str(script)],
-        cwd=tmp_path,
-        capture_output=True,
-        text=True,
-        timeout=SECONDS,
-        check=False,
-    )
-    assert completed.returncode == 0, (snippet.line, completed.stderr[-2000:])
+    def test_project_attribute(self) -> None:
+        """Enforces website/src/pages/docs/modeling.astro:231."""
+        snippet = self.find("assert result.estimation is not None")
+        fields = {field.name for field in dataclasses.fields(results.Run)}
+        read = set(re.findall(r"\bresult\.(\w+)", snippet.text))
+        assert read, snippet.line
+        assert read <= fields, read - fields
 
-
-def test_project_attribute() -> None:
-    """Enforces website/src/pages/docs/modeling.astro:231."""
-    snippet = find("assert result.estimation is not None")
-    fields = {field.name for field in dataclasses.fields(results.Run)}
-    read = set(re.findall(r"\bresult\.(\w+)", snippet.text))
-    assert read, snippet.line
-    assert read <= fields, read - fields
-
-
-def test_conventions_clone() -> None:
-    """Enforces README.md:259."""
-    block = next(
-        snippet
-        for snippet in snippets("README.md")
-        if "uv run pytest" in snippet.text
-    )
-    lines = block.text.strip().splitlines()
-    assert lines[0] == "git clone https://github.com/sachncs/scmle"
-    assert lines[1] == "cd scmle"
+    def test_conventions_clone(self) -> None:
+        """Enforces README.md:259."""
+        block = next(
+            snippet
+            for snippet in self.snippets("README.md")
+            if "uv run pytest" in snippet.text
+        )
+        lines = block.text.strip().splitlines()
+        assert lines[0] == "git clone https://github.com/sachncs/scmle"
+        assert lines[1] == "cd scmle"
