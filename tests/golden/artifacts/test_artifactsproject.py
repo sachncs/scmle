@@ -51,6 +51,9 @@ CLOCK = (
     "pandas",
     "scmle",
     "latency",
+    # The holistic suite's reserve is a share of the spare seconds, which
+    # depend on the measured preparation time (`budget.Shape.assure`).
+    "holistic",
     # Digests of content that names the run's own temporary directory.
     "snapshot",
     "snapshot_id",

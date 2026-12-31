@@ -1029,24 +1029,6 @@
      "status": "unassessable"
     },
     {
-     "axis": "correctness",
-     "code": "<masked>",
-     "name": "value",
-     "optout": "",
-     "reason": "permuting a shadow column never changed a prediction of the refit model (a pipeline that drops unknown columns drops the shadows), so no feature is measured against noise",
-     "required": true,
-     "status": "unassessable"
-    },
-    {
-     "axis": "correctness",
-     "code": "<masked>",
-     "name": "value",
-     "optout": "",
-     "reason": "permuting a shadow column never changed a prediction of the refit model (a pipeline that drops unknown columns drops the shadows), so no feature is measured against noise",
-     "required": true,
-     "status": "unassessable"
-    },
-    {
      "axis": "behaviour",
      "code": "<masked>",
      "name": "invariance",
@@ -1410,6 +1392,24 @@
      "axis": "correctness",
      "code": "<masked>",
      "name": "baseline_classification",
+     "optout": "",
+     "reason": "",
+     "required": true,
+     "status": "pass"
+    },
+    {
+     "axis": "correctness",
+     "code": "<masked>",
+     "name": "value",
+     "optout": "",
+     "reason": "",
+     "required": true,
+     "status": "pass"
+    },
+    {
+     "axis": "correctness",
+     "code": "<masked>",
+     "name": "value",
      "optout": "",
      "reason": "",
      "required": true,
@@ -1807,7 +1807,7 @@
      "cost": "cheap",
      "detail": {
       "defects": [],
-      "statements": 345
+      "statements": 349
      },
      "family": "",
      "high": 0.0,
@@ -4634,39 +4634,6 @@
      },
      {
       "axis": "correctness",
-      "bar": "",
-      "citations": [
-       "[2]",
-       "[156]"
-      ],
-      "ids": [
-       "A3",
-       "H17"
-      ],
-      "name": "value",
-      "reason": "permuting a shadow column never changed a prediction of the refit model (a pipeline that drops unknown columns drops the shadows), so no feature is measured against noise",
-      "statements": [
-       {
-        "digest": "ae203d8309029c88e70e9bc34923ae15943dbbd5d901e15c31396c19ef19e270",
-        "field": "repeats",
-        "key": "value.repeats",
-        "section": "performance",
-        "source": "value",
-        "value": 5.0
-       },
-       {
-        "digest": "ae203d8309029c88e70e9bc34923ae15943dbbd5d901e15c31396c19ef19e270",
-        "field": "shadows",
-        "key": "value.shadows",
-        "section": "performance",
-        "source": "value",
-        "value": 4.0
-       }
-      ],
-      "status": "unassessable"
-     },
-     {
-      "axis": "correctness",
       "bar": "margin",
       "citations": [
        "[2]"
@@ -4796,6 +4763,71 @@
         "section": "performance",
         "source": "baseline_classification",
         "value": 400.0
+       }
+      ],
+      "status": "pass"
+     },
+     {
+      "axis": "correctness",
+      "bar": "valuable",
+      "citations": [
+       "[2]",
+       "[156]"
+      ],
+      "ids": [
+       "A3",
+       "H17"
+      ],
+      "name": "value",
+      "reason": "",
+      "statements": [
+       {
+        "digest": "b6e5880ff4bea28646a4c793bc05db77ca4acdaded995b5eecef83ed0d84b522",
+        "field": "statistic",
+        "key": "value.statistic",
+        "section": "performance",
+        "source": "value",
+        "value": 1.0
+       },
+       {
+        "digest": "b6e5880ff4bea28646a4c793bc05db77ca4acdaded995b5eecef83ed0d84b522",
+        "field": "low",
+        "key": "value.low",
+        "section": "performance",
+        "source": "value",
+        "value": 1.0
+       },
+       {
+        "digest": "b6e5880ff4bea28646a4c793bc05db77ca4acdaded995b5eecef83ed0d84b522",
+        "field": "high",
+        "key": "value.high",
+        "section": "performance",
+        "source": "value",
+        "value": 1.0
+       },
+       {
+        "digest": "b6e5880ff4bea28646a4c793bc05db77ca4acdaded995b5eecef83ed0d84b522",
+        "field": "threshold",
+        "key": "value.threshold",
+        "section": "performance",
+        "source": "value",
+        "value": 1.0
+       },
+       {
+        "digest": "b6e5880ff4bea28646a4c793bc05db77ca4acdaded995b5eecef83ed0d84b522",
+        "field": "repeats",
+        "key": "value.repeats",
+        "section": "performance",
+        "source": "value",
+        "value": 5.0
+       },
+       {
+        "digest": "b6e5880ff4bea28646a4c793bc05db77ca4acdaded995b5eecef83ed0d84b522",
+        "field": "shadow",
+        "key": "value.shadow",
+        "section": "performance",
+        "source": "value",
+        "value": 0.00727159002181
        }
       ],
       "status": "pass"
@@ -7628,7 +7660,7 @@
     "limit_seconds": 600,
     "reserve_seconds": {
      "diagnostics": 63.83648,
-     "holistic": 120.0,
+     "holistic": "<masked>",
      "package": 30.0112,
      "refit": 60.0
     },
