@@ -151,7 +151,9 @@ class TestScan:
         assert found.status is verdict.Status.FAIL
         assert found.detail["identifiers"] == ["key"]
 
-    @pytest.mark.parametrize(("distinct", "flagged"), [(190, False), (191, True)])
+    @pytest.mark.parametrize(
+        ("distinct", "flagged"), [(190, False), (191, True)]
+    )
     def test_an_identifier_fails_only_past_its_own_threshold(
         self, distinct, flagged
     ):
@@ -482,7 +484,9 @@ class TestDisparity:
         inputs = problem.inputs(estimator=Halves(problem))
         found = verdict.Verdict.decode(pii.Disparity().compute(inputs))
         powered = found.detail["powered"]
-        assert found.detail["level"] == pytest.approx(probe.LEVEL ** (1 / powered))
+        assert found.detail["level"] == pytest.approx(
+            probe.LEVEL ** (1 / powered)
+        )
         assert "planned" not in found.detail
         assert found.low <= found.statistic <= found.high
 
@@ -562,7 +566,8 @@ class Chance:
             for side in range(2)
         ]
         labels = [
-            pandas.Series(rng.integers(0, 2, groups * size)) for side in range(2)
+            pandas.Series(rng.integers(0, 2, groups * size))
+            for side in range(2)
         ]
         return planted.Planted(
             estimator=cls(seed),

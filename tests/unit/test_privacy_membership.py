@@ -18,6 +18,7 @@ from scmle.evaluation.holistic import probe
 from scmle.evaluation.holistic import verdict
 from scmle.evaluation.privacy import membership
 from scmle.evaluation.privacy import quantile
+from scmle.evaluation.privacy import separation
 from tests import planted
 
 ATTACKS = (membership.Loss, membership.Shadow, quantile.Quantile)
@@ -136,7 +137,7 @@ class TestRate:
         assert report["detail"]["tpr"].startswith("unassessable")
 
     def test_ties_at_the_threshold_raise_the_achieved_rate(self):
-        found = membership.Membership.of(
+        found = separation.Membership.of(
             numpy.ones(10), numpy.r_[numpy.ones(10), numpy.zeros(90)]
         )
         flagged, trials, achieved = found.rate(0.01)
@@ -145,7 +146,7 @@ class TestRate:
 
     def test_achieved_rate_never_falls_below_the_nominal_rate(self):
         for count in (300, 350, 999):
-            found = membership.Membership.of(
+            found = separation.Membership.of(
                 numpy.ones(5), numpy.linspace(0.0, 1.0, count)
             )
             assert found.rate(0.01)[2] >= 0.01, count
@@ -178,8 +179,8 @@ class TestRate:
     def test_area_matches_ranks(self):
         labels = numpy.array([1, 1, 0, 0])
         scores = numpy.array([0.9, 0.4, 0.5, 0.1])
-        assert membership.Membership.area(labels, scores) == 0.75
-        assert membership.Membership.area(numpy.ones(3), scores[:3]) is None
+        assert separation.Membership.area(labels, scores) == 0.75
+        assert separation.Membership.area(numpy.ones(3), scores[:3]) is None
 
 
 class TestSignal:

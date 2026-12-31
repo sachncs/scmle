@@ -35,6 +35,7 @@ from scmle.evaluation import diagnostics
 from scmle.evaluation.holistic import probe
 from scmle.evaluation.holistic import verdict
 from scmle.evaluation.privacy import membership
+from scmle.evaluation.privacy import separation
 from scmle.security import leaks
 
 logger = logging.getLogger(__name__)
@@ -637,7 +638,7 @@ class Disparity(probe.Probe):
 
     The loss-threshold AUC (G1) is computed within each group of the first
     sensitive column, each with a DeLong interval
-    (`membership.Membership.interval`) at the Sidak level `LEVEL` ** (1 /
+    (`separation.Membership.interval`) at the Sidak level `LEVEL` ** (1 /
     k) over the k powered groups. The groups hold disjoint rows, so their
     intervals are independent and all k cover their AUCs together with
     probability `LEVEL`. The spread (largest minus smallest group AUC) is
@@ -695,7 +696,7 @@ class Disparity(probe.Probe):
         signal = membership.Signal.pick(inputs.task, inputs.estimator)
         if signal.lack():
             return self.refuse(signal.lack())
-        found = membership.Membership.of(
+        found = separation.Membership.of(
             signal.score(inputs.reference, inputs.labels),
             signal.score(inputs.features, inputs.target),
         )
@@ -732,7 +733,7 @@ class Disparity(probe.Probe):
 
     @staticmethod
     def bound(
-        found: membership.Membership,
+        found: separation.Membership,
         groups: numpy.ndarray,
         kept: list[Any],
         level: float,
@@ -753,7 +754,7 @@ class Disparity(probe.Probe):
         members = groups[: len(found.members)]
         others = groups[len(found.members) :]
         areas = [
-            membership.Membership(
+            separation.Membership(
                 members=found.members[members == group],
                 others=found.others[others == group],
             ).interval(level)

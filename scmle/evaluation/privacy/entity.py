@@ -21,6 +21,7 @@ import pandas
 from scmle.evaluation import diagnostics
 from scmle.evaluation.holistic import verdict
 from scmle.evaluation.privacy import membership
+from scmle.evaluation.privacy import separation
 
 logger = logging.getLogger(__name__)
 
@@ -52,7 +53,7 @@ class Entity(membership.Attack):
     passes = 2.0
     entities: ClassVar[int] = 10
 
-    def attack(self, inputs: diagnostics.Input) -> membership.Membership:
+    def attack(self, inputs: diagnostics.Input) -> separation.Membership:
         """Scores every row, then averages the signal per entity.
 
         Args:
@@ -92,7 +93,7 @@ class Entity(membership.Attack):
         logger.debug(
             "entity attack over %d and %d entities", len(members), len(others)
         )
-        return membership.Membership.of(members, others)
+        return separation.Membership.of(members, others)
 
     @staticmethod
     def means(scores: numpy.ndarray, entities: pandas.Series) -> numpy.ndarray:

@@ -17,6 +17,7 @@ from scmle.evaluation import diagnostics
 from scmle.evaluation.holistic import probe
 from scmle.evaluation.holistic import verdict
 from scmle.evaluation.privacy import membership
+from scmle.evaluation.privacy import separation
 
 logger = logging.getLogger(__name__)
 
@@ -49,7 +50,7 @@ class Quantile(membership.Attack):
     rounds: ClassVar[int] = 100
     share: ClassVar[float] = 0.5
 
-    def attack(self, inputs: diagnostics.Input) -> membership.Membership:
+    def attack(self, inputs: diagnostics.Input) -> separation.Membership:
         """Fits q(x) on half the non-members and scores the rest.
 
         Args:
@@ -74,7 +75,7 @@ class Quantile(membership.Attack):
         model.fit(frame[fit], outside[fit])
         inside = signal.score(reference, labels)
         bound = model.predict(reference[columns].astype(float))
-        return membership.Membership.of(
+        return separation.Membership.of(
             inside - bound, outside[~fit] - model.predict(frame[~fit])
         )
 

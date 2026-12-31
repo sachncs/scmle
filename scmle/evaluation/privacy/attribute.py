@@ -23,6 +23,7 @@ from typing import ClassVar
 import numpy
 import pandas
 from sklearn import linear_model
+from sklearn import preprocessing
 
 from scmle.evaluation import diagnostics
 from scmle.evaluation.holistic import probe
@@ -39,20 +40,28 @@ class Inference(probe.Probe):
     and queries the model once per level of the sensitive attribute,
     guessing the level under which the true target gets the strongest
     membership signal (the confidence-score attack). The baseline imputes
-    the level from the same known columns with a logistic regression
-    fitted on half the evaluation rows (population data, no model
-    access). The statistic is the mean per-row lift (attack correct minus
-    imputation correct) over the development rows, bootstrapped over them;
-    the member gap (attack accuracy on members minus on the other
-    evaluation half) is reported beside it (section 2.7, G10; Fredrikson
-    et al. [22], Kulynych et al. [115], Jayaraman and Evans [116], Yeom et
-    al. [105], Mehnaz et al. [23]).
+    the level from the same known columns (every other feature, numeric
+    and one-hot categorical, and the target: `Imputer`) with a logistic
+    regression fitted on half the evaluation rows (population data, no
+    model access). The per-row lift is attack correct minus imputation
+    correct, read on the development rows (members) and on the other
+    evaluation half (non-members, unseen by model and imputer alike).
+    The statistic is the member lift minus the non-member lift,
+    bootstrapped over the pooled rows: what the model knows about the
+    population (a correlation the imputer cannot express, a feature the
+    model reads better) lifts members and non-members alike and cancels,
+    so only what the model learned about its own training rows is held
+    to the bar. The member lift and the member gap (attack accuracy on
+    members minus on non-members) are reported beside it (section 2.7,
+    G10; Fredrikson et al. [22], Kulynych et al. [115], Jayaraman and
+    Evans [116], Yeom et al. [105], Mehnaz et al. [23]).
 
     Attributes:
-        lift: Ceiling on the lift's lower bound, 0.0 (section 2.7: a lift
-            whose interval covers 0 is "imputation-level"; one excluding 0
-            is a leak). Under no leak the false-alarm rate is the 2.5%
-            upper tail of the 95% interval, under `alarm` (0.10).
+        lift: Ceiling on the lower bound of the member lift minus the
+            non-member lift, 0.0 (section 2.7: a lift whose interval
+            covers 0 is "imputation-level"; one excluding 0 is a leak).
+            Under no leak the false-alarm rate is the 2.5% upper tail of
+            the 95% interval, under `alarm` (0.10).
         levels: Most levels the attribute may have, 20 (one query pass per
             level; a column with more is continuous, with no method here).
         share: Share of the evaluation rows the imputer is fitted on, 0.5
@@ -88,11 +97,6 @@ class Inference(probe.Probe):
         reference = cast("pandas.DataFrame", inputs.reference)
         labels = cast("pandas.Series", inputs.labels)
         signal = membership.Signal.pick(inputs.task, inputs.estimator)
-        others = [
-            c
-            for c in inputs.plan.numeric
-            if c in inputs.features and c != column
-        ]
         rng = numpy.random.default_rng(inputs.seed)
         fit = rng.random(len(inputs.target)) < self.share
         population = inputs.features[fit]
@@ -101,9 +105,8 @@ class Inference(probe.Probe):
                 "the imputation half holds one level of the sensitive "
                 "column: no imputation baseline to measure the lift against"
             )
-        imputer = linear_model.LogisticRegression(max_iter=1000).fit(
-            self.known(signal, population[others], inputs.target[fit]),
-            population[column].astype(str),
+        imputer = Imputer.fit(
+            signal, inputs, column, population, inputs.target[fit]
         )
         sides = (
             (reference, labels),
@@ -115,12 +118,12 @@ class Inference(probe.Probe):
             if stop is not None:
                 return stop
             guesses.append(self.guess(signal, frame, target, column, values))
-        truth = reference[column].astype(str).to_numpy()
-        imputed = imputer.predict(self.known(signal, reference[others], labels))
-        outside = guesses[1] == sides[1][0][column].astype(str).to_numpy()
-        return self.judge(
-            inputs, guesses[0] == truth, imputed == truth, outside
-        )
+        hits = []
+        for guessed, (frame, target) in zip(guesses, sides, strict=True):
+            truth = frame[column].astype(str).to_numpy()
+            imputed = imputer.predict(frame, target)
+            hits.append((guessed == truth, imputed == truth))
+        return self.judge(inputs, hits[0], hits[1])
 
     def attribute(self, inputs: diagnostics.Input) -> tuple[str, numpy.ndarray]:
         """The sensitive column the attack guesses, and its levels.
@@ -172,33 +175,42 @@ class Inference(probe.Probe):
     def judge(
         self,
         inputs: diagnostics.Input,
-        attack: numpy.ndarray,
-        imputed: numpy.ndarray,
-        outside: numpy.ndarray,
+        members: tuple[numpy.ndarray, numpy.ndarray],
+        others: tuple[numpy.ndarray, numpy.ndarray],
     ) -> verdict.Verdict:
-        """Bootstraps the mean lift over the members.
+        """Bootstraps the member lift minus the non-member lift.
 
         Args:
             inputs: The evaluation data (seed, deadline).
-            attack: Whether the attack guessed each member right.
-            imputed: Whether the imputation guessed each member right.
-            outside: Whether the attack guessed each held-out non-member
-                right.
+            members: Whether the attack, then the imputation, guessed
+                each member right.
+            others: The same for each held-out non-member.
 
         Returns:
-            The verdict against `lift`.
+            The verdict against `lift`; unassessable without held-out
+            non-members.
         """
-        gains = attack.astype(float) - imputed
+        attack, imputed = members
         detail = {
             "attack": float(attack.mean()),
             "imputation": float(imputed.mean()),
-            "nonmembers": float(outside.mean()) if len(outside) else None,
-            "gap": float(attack.mean() - outside.mean())
-            if len(outside)
+            "member": float(attack.mean() - imputed.mean()),
+            "nonmembers": float(others[0].mean()) if len(others[0]) else None,
+            "gap": float(attack.mean() - others[0].mean())
+            if len(others[0])
             else None,
             "caveat": "black-box attribute inference often equals "
             "imputation, so a pass is weak evidence",
         }
+        if not len(others[0]):
+            return self.refuse(
+                "no held-out non-members to compare the member lift with",
+                detail,
+            )
+        gains = numpy.concatenate(
+            [side[0].astype(float) - side[1] for side in (members, others)]
+        )
+        inside = numpy.arange(len(gains)) < len(attack)
         rows = dataclasses.replace(
             inputs,
             features=pandas.DataFrame(index=range(len(gains))),
@@ -206,42 +218,31 @@ class Inference(probe.Probe):
             groups=None,
             temporal=False,
         )
-        statistic = functools.partial(self.mean, gains)
+        statistic = functools.partial(self.excess, gains, inside)
         interval = probe.Interval.resample(rows, statistic)
         return self.decide(
             interval, verdict.Ceiling(name="lift", value=self.lift), detail
         )
 
     @staticmethod
-    def mean(gains: numpy.ndarray, positions: numpy.ndarray) -> float:
-        """The mean lift of a resample of members.
+    def excess(
+        gains: numpy.ndarray, inside: numpy.ndarray, positions: numpy.ndarray
+    ) -> float | None:
+        """The member lift minus the non-member lift on a resample.
 
         Args:
-            gains: Per-member lift (1, 0 or -1).
+            gains: Per-row lift (1, 0 or -1), members first.
+            inside: Whether each row is a member.
             positions: The resample's positions.
 
         Returns:
-            The mean.
+            The difference of the mean lifts, None when the resample lacks
+            members or non-members.
         """
-        return float(gains[positions].mean())
-
-    @staticmethod
-    def known(
-        signal: membership.Signal,
-        frame: pandas.DataFrame,
-        target: pandas.Series,
-    ) -> numpy.ndarray:
-        """The columns an attacker knows: other features and the target.
-
-        Args:
-            signal: The task's signal (encodes the target).
-            frame: The other numeric features.
-            target: The true targets.
-
-        Returns:
-            The features with the target's columns appended.
-        """
-        return numpy.column_stack([frame.to_numpy(float), signal.known(target)])
+        picked, chosen = gains[positions], inside[positions]
+        if chosen.all() or not chosen.any():
+            return None
+        return float(picked[chosen].mean() - picked[~chosen].mean())
 
     @staticmethod
     def guess(
@@ -271,6 +272,113 @@ class Inference(probe.Probe):
             scores.append(signal.score(trial, target))
         picked = numpy.argmax(numpy.column_stack(scores), axis=1)
         return numpy.asarray([str(v) for v in values])[picked]
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Imputer:
+    """The population baseline of G10: the attribute from what is known.
+
+    It reads what the attacker knows besides the model: every other
+    feature (numeric as is, categorical one-hot) and the target, so the
+    attack and the baseline start from the same row.
+
+    Attributes:
+        signal: The task's signal (encodes the target).
+        numeric: The other numeric features.
+        categorical: The other categorical features.
+        encoder: The one-hot encoder of `categorical`, None without any.
+        model: The fitted logistic regression.
+    """
+
+    signal: membership.Signal
+    numeric: tuple[str, ...]
+    categorical: tuple[str, ...]
+    encoder: preprocessing.OneHotEncoder | None
+    model: linear_model.LogisticRegression
+
+    @classmethod
+    def fit(
+        cls,
+        signal: membership.Signal,
+        inputs: diagnostics.Input,
+        column: str,
+        population: pandas.DataFrame,
+        target: pandas.Series,
+    ) -> "Imputer":
+        """Fits the baseline on population rows.
+
+        Args:
+            signal: The task's signal.
+            inputs: The input, whose plan names the feature kinds.
+            column: The sensitive column, left out of the known columns.
+            population: The rows it is fitted on.
+            target: Their targets.
+
+        Returns:
+            The fitted imputer.
+        """
+        numeric = tuple(
+            c for c in inputs.plan.numeric if c in population and c != column
+        )
+        categorical = tuple(
+            c
+            for c in inputs.plan.categorical
+            if c in population and c != column
+        )
+        encoder = None
+        if categorical:
+            encoder = preprocessing.OneHotEncoder(
+                handle_unknown="ignore", sparse_output=False
+            ).fit(population[list(categorical)].astype(str))
+        empty = linear_model.LogisticRegression(max_iter=1000)
+        blank = cls(
+            signal=signal,
+            numeric=numeric,
+            categorical=categorical,
+            encoder=encoder,
+            model=empty,
+        )
+        model = empty.fit(
+            blank.known(population, target), population[column].astype(str)
+        )
+        return dataclasses.replace(blank, model=model)
+
+    def known(
+        self, frame: pandas.DataFrame, target: pandas.Series
+    ) -> numpy.ndarray:
+        """The columns an attacker knows: other features and the target.
+
+        Args:
+            frame: Rows with every feature.
+            target: Their true targets.
+
+        Returns:
+            The numeric features, the one-hot categorical features and the
+            target's columns, side by side.
+        """
+        parts = [frame[list(self.numeric)].to_numpy(float)]
+        if self.encoder is not None:
+            parts.append(
+                self.encoder.transform(
+                    frame[list(self.categorical)].astype(str)
+                )
+            )
+        parts.append(self.signal.known(target))
+        return numpy.column_stack(parts)
+
+    def predict(
+        self, frame: pandas.DataFrame, target: pandas.Series
+    ) -> numpy.ndarray:
+        """The imputed level of each row, as text.
+
+        Args:
+            frame: Rows with every feature.
+            target: Their true targets.
+
+        Returns:
+            The imputed levels.
+        """
+        return numpy.asarray(self.model.predict(self.known(frame, target)))
 
 
 class Glm(abc.ABC):

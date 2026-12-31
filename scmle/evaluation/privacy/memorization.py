@@ -26,6 +26,7 @@ from scmle.evaluation import diagnostics
 from scmle.evaluation.holistic import probe
 from scmle.evaluation.holistic import verdict
 from scmle.evaluation.privacy import membership
+from scmle.evaluation.privacy import separation
 
 logger = logging.getLogger(__name__)
 
@@ -162,7 +163,7 @@ class Pool:
             return floor
         return max(float(values.std(ddof=1)), floor)
 
-    def split(self, values: numpy.ndarray) -> membership.Membership:
+    def split(self, values: numpy.ndarray) -> separation.Membership:
         """Splits per-row attack scores into members and non-members.
 
         Args:
@@ -171,7 +172,7 @@ class Pool:
         Returns:
             The membership record (undefined scores dropped).
         """
-        return membership.Membership.of(
+        return separation.Membership.of(
             values[: self.members], values[self.members :]
         )
 
@@ -193,7 +194,7 @@ class Reference(membership.Attack):
     passes = 32.0
     units = 16
 
-    def attack(self, inputs: diagnostics.Input) -> membership.Membership:
+    def attack(self, inputs: diagnostics.Input) -> separation.Membership:
         """Builds (or reuses) the pool and turns it into attack scores.
 
         Args:
@@ -469,7 +470,7 @@ class Canary(probe.Probe):
             pandas.concat([inputs.labels, wrong[planted]], ignore_index=True),
         )
         signal = membership.Signal.pick(inputs.task, model)
-        found = membership.Membership.of(
+        found = separation.Membership.of(
             *(
                 signal.score(inputs.features[side], wrong[side])
                 for side in (planted, ~planted)
@@ -517,7 +518,7 @@ class Boundary(membership.Attack):
     queries: ClassVar[int] = 20
     jitter: ClassVar[float] = 0.02
 
-    def attack(self, inputs: diagnostics.Input) -> membership.Membership:
+    def attack(self, inputs: diagnostics.Input) -> separation.Membership:
         """Counts label agreement over jittered copies of every row.
 
         Args:
@@ -538,7 +539,7 @@ class Boundary(membership.Attack):
         sides = ((reference, labels), (inputs.features, inputs.target))
         counts = [signal.correct(*side).astype(float) for side in sides]
         for query in range(self.queries):
-            partial = membership.Membership.of(counts[0], counts[1])
+            partial = separation.Membership.of(counts[0], counts[1])
             stop = self.cutoff(
                 inputs,
                 done=query,
@@ -554,6 +555,6 @@ class Boundary(membership.Attack):
                     noise * scale * self.jitter
                 )
                 counts[index] += signal.correct(copy, target)
-        return membership.Membership.of(
+        return separation.Membership.of(
             counts[0] / (self.queries + 1), counts[1] / (self.queries + 1)
         )

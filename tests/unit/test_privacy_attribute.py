@@ -139,7 +139,9 @@ class Regions:
             task=tasks.Task.BINARY,
             seed=seed,
         )
-        plan = data.Blueprint(numeric=("group", "signal"), categorical=("region",))
+        plan = data.Blueprint(
+            numeric=("group", "signal"), categorical=("region",)
+        )
         return problem.inputs(plan=plan)
 
 
