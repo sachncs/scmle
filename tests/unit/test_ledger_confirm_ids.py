@@ -10,17 +10,17 @@ import pytest
 from scmle.assurance.custody import sealed
 from scmle.assurance.ledger import confirm
 from scmle.assurance.ledger import governed
-from tests.unit.test_charter_contracts import make_charter
-from tests.unit.test_ledger_governed import build
+from tests.unit.test_charter_contracts import CharterContracts
+from tests.unit.test_ledger_governed import LedgerGoverned
 
 
 class TestIds:
     """The confirmation source must state its row ids."""
 
     def test_a_source_without_ids_is_refused_before_it_opens(self):
-        features, target = build()
+        features, target = LedgerGoverned.build()
         explored = governed.Explored.scout(
-            charter=make_charter(),
+            charter=CharterContracts.make_charter(),
             features=features,
             target=target,
             classification=False,

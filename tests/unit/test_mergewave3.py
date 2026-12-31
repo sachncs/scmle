@@ -26,64 +26,67 @@ class Clock:
         return self.now
 
 
-def test_slices_tolerate_the_dispatch_after_admission(monkeypatch):
-    clock = Clock()
-    monkeypatch.setattr(diagnostics.Input, "clock", clock)
-    base = dataclasses.replace(
-        test_diagnostics.make_inputs(tasks.Task.BINARY), pace=0.1
-    )
-    diagnostic = slices.Slices()
-    granted = diagnostic.least(base)
-    inputs = dataclasses.replace(base, deadline=clock.now + granted)
-    clock.now += 0.9 * diagnostics.DISPATCH_SECONDS
+class TestMergewave3:
+    """The mergewave3 tests."""
 
-    report = diagnostic.compute(inputs)
+    def test_slices_tolerate_the_dispatch_after_admission(self, monkeypatch):
+        clock = Clock()
+        monkeypatch.setattr(diagnostics.Input, "clock", clock)
+        base = dataclasses.replace(
+            test_diagnostics.Diagnostics.make_inputs(tasks.Task.BINARY),
+            pace=0.1,
+        )
+        diagnostic = slices.Slices()
+        granted = diagnostic.least(base)
+        inputs = dataclasses.replace(base, deadline=clock.now + granted)
+        clock.now += 0.9 * diagnostics.DISPATCH_SECONDS
 
-    assert not report.get("skipped"), report
+        report = diagnostic.compute(inputs)
 
+        assert not report.get("skipped"), report
 
-def test_slices_are_skipped_without_time_for_the_overall_score(monkeypatch):
-    clock = Clock()
-    monkeypatch.setattr(diagnostics.Input, "clock", clock)
-    base = dataclasses.replace(
-        test_diagnostics.make_inputs(tasks.Task.BINARY), pace=1.0
-    )
-    diagnostic = slices.Slices()
-    room = diagnostic.least(base) - 2 * diagnostics.DISPATCH_SECONDS
-    inputs = dataclasses.replace(base, deadline=clock.now + room)
+    def test_slices_are_skipped_without_time_for_the_overall_score(
+        self, monkeypatch
+    ):
+        clock = Clock()
+        monkeypatch.setattr(diagnostics.Input, "clock", clock)
+        base = dataclasses.replace(
+            test_diagnostics.Diagnostics.make_inputs(tasks.Task.BINARY),
+            pace=1.0,
+        )
+        diagnostic = slices.Slices()
+        room = diagnostic.least(base) - 2 * diagnostics.DISPATCH_SECONDS
+        inputs = dataclasses.replace(base, deadline=clock.now + room)
 
-    report = diagnostic.compute(inputs)
+        report = diagnostic.compute(inputs)
 
-    assert report["skipped"], report
-    assert report["reason"] == (
-        "the deadline leaves no time for the overall score"
-    )
+        assert report["skipped"], report
+        assert report["reason"] == (
+            "the deadline leaves no time for the overall score"
+        )
 
+    def test_the_package_constants_match_the_stage(self):
+        assert budget.BUILD_COLUMN == cost.BUILD_COLUMN
+        assert budget.SEAL_COLUMN == cost.SEAL_COLUMN
 
-def test_the_package_constants_match_the_stage():
-    assert budget.BUILD_COLUMN == cost.BUILD_COLUMN
-    assert budget.SEAL_COLUMN == cost.SEAL_COLUMN
+    def test_the_package_reservation_holds_the_work_per_column(self):
+        rows, columns, classes, seconds = 1500, 10000, 50, 240.0
+        full = budget.Shape(
+            rows=rows, columns=columns, classes=classes
+        ).reservation(seconds)["package"]
+        sealed = cost.TAIL_SECONDS + (cost.SEAL_COLUMN + cost.BUILD_COLUMN) * (
+            columns
+        )
 
+        assert full >= sealed
+        assert full == (
+            budget.PACKAGE_SHARE * seconds
+            + (budget.BUILD_COLUMN + budget.SEAL_COLUMN) * columns
+        )
 
-def test_the_package_reservation_holds_the_work_per_column():
-    rows, columns, classes, seconds = 1500, 10000, 50, 240.0
-    full = budget.Shape(
-        rows=rows, columns=columns, classes=classes
-    ).reservation(seconds)["package"]
-    sealed = cost.TAIL_SECONDS + (cost.SEAL_COLUMN + cost.BUILD_COLUMN) * (
-        columns
-    )
+    def test_the_package_floor_leaves_admission_unchanged(self):
+        least = budget.Shape(rows=1500, columns=10000, classes=50).floor(240.0)[
+            "package"
+        ]
 
-    assert full >= sealed
-    assert full == (
-        budget.PACKAGE_SHARE * seconds
-        + (budget.BUILD_COLUMN + budget.SEAL_COLUMN) * columns
-    )
-
-
-def test_the_package_floor_leaves_admission_unchanged():
-    least = budget.Shape(rows=1500, columns=10000, classes=50).floor(240.0)[
-        "package"
-    ]
-
-    assert least == budget.PACKAGE_SHARE * 240.0
+        assert least == budget.PACKAGE_SHARE * 240.0

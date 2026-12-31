@@ -25,76 +25,82 @@ KEY = "swap-test-key"
 TRIPPED: list[str] = []
 
 
-def trip() -> None:
-    """Records that the swapped pickle was unpickled."""
-    TRIPPED.append("swapped payload ran")
+class PayloadSwap:
+    """Fixtures and helpers the payload swap tests share."""
+
+    @staticmethod
+    def trip() -> None:
+        """Records that the swapped pickle was unpickled."""
+        TRIPPED.append("swapped payload ran")
 
 
 class Swapped:
     """A pickle that calls `trip` when it is loaded."""
 
     def __reduce__(self):
-        return (trip, ())
+        return (PayloadSwap.trip, ())
 
 
-def dumped(value: object) -> bytes:
-    buffer = io.BytesIO()
-    joblib.dump(value, buffer)
-    return buffer.getvalue()
+class TestPayloadSwap:
+    """The payload swap tests."""
 
+    @staticmethod
+    def dumped(value: object) -> bytes:
+        buffer = io.BytesIO()
+        joblib.dump(value, buffer)
+        return buffer.getvalue()
 
-@pytest.fixture
-def swap(monkeypatch):
-    """Swaps the payload for `Swapped` when its first open is closed."""
-    TRIPPED.clear()
-    real = builtins.open
-    opened: list[pathlib.Path] = []
+    @pytest.fixture
+    def swap(self, monkeypatch):
+        """Swaps the payload for `Swapped` when its first open is closed."""
+        TRIPPED.clear()
+        real = builtins.open
+        opened: list[pathlib.Path] = []
 
-    def arm(model: pathlib.Path) -> None:
-        def wrapper(file, mode="r", *args, **kwargs):
-            stream = real(file, mode, *args, **kwargs)
-            if (
-                isinstance(file, (str, os.PathLike))
-                and pathlib.Path(file) == model
-                and not opened
-            ):
-                opened.append(model)
-                close = stream.close
+        def arm(model: pathlib.Path) -> None:
+            def wrapper(file, mode="r", *args, **kwargs):
+                stream = real(file, mode, *args, **kwargs)
+                if (
+                    isinstance(file, (str, os.PathLike))
+                    and pathlib.Path(file) == model
+                    and not opened
+                ):
+                    opened.append(model)
+                    close = stream.close
 
-                def closed() -> None:
-                    if stream.closed:
-                        return
-                    close()
-                    staged = model.with_suffix(".swap")
-                    staged.write_bytes(dumped(Swapped()))
-                    staged.replace(model)
+                    def closed() -> None:
+                        if stream.closed:
+                            return
+                        close()
+                        staged = model.with_suffix(".swap")
+                        staged.write_bytes(self.dumped(Swapped()))
+                        staged.replace(model)
 
-                stream.close = closed
-            return stream
+                    stream.close = closed
+                return stream
 
-        monkeypatch.setattr(builtins, "open", wrapper)
-        monkeypatch.setattr(io, "open", wrapper)
+            monkeypatch.setattr(builtins, "open", wrapper)
+            monkeypatch.setattr(io, "open", wrapper)
 
-    yield arm
-    assert opened, "the payload was never opened"
-    assert opened[0].read_bytes() == dumped(Swapped()), "never swapped"
+        yield arm
+        assert opened, "the payload was never opened"
+        assert opened[0].read_bytes() == self.dumped(Swapped()), "never swapped"
 
-
-@pytest.mark.parametrize("module", [documents, images])
-def test_a_package_payload_swapped_after_hashing_never_loads(
-    tmp_path, swap, module
-):
-    model = tmp_path / "model.joblib"
-    model.write_bytes(dumped({"not": "a classifier"}))
-    manifest = envelope.Manifest(
-        content={
-            "schema_version": module.archive.MANIFEST,
-            "model_path": "model.joblib",
-            "artifact_digest": module.Classifier.checksum(model),
-        }
-    ).sign(KEY)
-    (tmp_path / "manifest.json").write_text(json.dumps(manifest))
-    swap(model)
-    with pytest.raises(errors.KindError):
-        module.Classifier.load(tmp_path, signing_key=KEY)
-    assert not TRIPPED
+    @pytest.mark.parametrize("module", [documents, images])
+    def test_a_package_payload_swapped_after_hashing_never_loads(
+        self, tmp_path, swap, module
+    ):
+        model = tmp_path / "model.joblib"
+        model.write_bytes(self.dumped({"not": "a classifier"}))
+        manifest = envelope.Manifest(
+            content={
+                "schema_version": module.archive.MANIFEST,
+                "model_path": "model.joblib",
+                "artifact_digest": module.Classifier.checksum(model),
+            }
+        ).sign(KEY)
+        (tmp_path / "manifest.json").write_text(json.dumps(manifest))
+        swap(model)
+        with pytest.raises(errors.KindError):
+            module.Classifier.load(tmp_path, signing_key=KEY)
+        assert not TRIPPED

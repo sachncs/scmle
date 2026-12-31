@@ -18,9 +18,7 @@ from scmle.evaluation.holistic import probe
 from scmle.evaluation.holistic import verdict
 from scmle.governance import model_card
 from scmle.pipeline.stages import documentation
-from tests.unit.test_model_card import build
-from tests.unit.test_model_card import conduct
-from tests.unit.test_model_card import define
+from tests.unit.test_model_card import ModelCard
 from tests.unit.test_model_card import RECORD
 
 
@@ -171,15 +169,18 @@ class TestSurvey:
         assert bare.reforms()["reproducibility"] is None
 
 
-@pytest.fixture
-def lineup(monkeypatch):
-    monkeypatch.setattr(probe.Probe, "registry", {})
-    define("heldout", ("A1",), verdict.Axis.CORRECTNESS)
+class ReportingChecklists:
+    """Fixtures and helpers the reporting checklists tests share."""
+
+    @pytest.fixture
+    def lineup(self, monkeypatch):
+        monkeypatch.setattr(probe.Probe, "registry", {})
+        ModelCard.define("heldout", ("A1",), verdict.Axis.CORRECTNESS)
 
 
-class TestReporting:
+class TestReporting(ReportingChecklists):
     def test_lay_adds_two_cells_that_are_not_required(self, lineup):
-        assessed = conduct()
+        assessed = ModelCard.conduct()
         checked = model_card.Reporting.answer(
             Kit.survey().datasheet(), Kit.survey().reforms()
         )
@@ -199,7 +200,7 @@ class TestReporting:
             Kit.survey().datasheet(), Kit.survey().reforms()
         )
         card = dataclasses.replace(
-            build(checked.lay(conduct())), reporting=checked
+            ModelCard.build(checked.lay(ModelCard.conduct())), reporting=checked
         )
         codes = {row.code for row in card.evidence.coverage}
         assert {"N3", "N4"} <= codes
@@ -210,12 +211,12 @@ class TestReporting:
         assert model_card.Card.decode(stored) == card
 
 
-class TestReportLine:
+class TestReportLine(ReportingChecklists):
     def test_each_checklist_names_its_missing_items(self, lineup):
         checked = model_card.Reporting.answer(
             Kit.survey().datasheet(), Kit.survey().reforms()
         )
-        layout = checked.lay(conduct()).encode()
+        layout = checked.lay(ModelCard.conduct()).encode()
         result = types.SimpleNamespace(assessment=layout)
         text = report.Renderer.reporting(result)
         assert (

@@ -16,14 +16,6 @@ from scmle.pipeline.kinds import explanation
 NAMES = tuple(f"f{index}" for index in range(5))
 
 
-def rows():
-    """A seeded feature table with a two-feature linear signal."""
-    generator = numpy.random.default_rng(0)
-    table = generator.normal(size=(200, len(NAMES)))
-    labels = (table[:, 0] + 0.5 * table[:, 1] > 0).astype(int)
-    return table, labels
-
-
 class Constant:
     """A model whose probabilities never move."""
 
@@ -74,51 +66,64 @@ class Stub:
         return pandas.DataFrame(list(samples), columns=list(NAMES))
 
 
-@pytest.mark.parametrize(
-    "estimator",
-    [
-        RandomForestClassifier(50, random_state=0),
-        HistGradientBoostingClassifier(),
-    ],
-)
-def test_a_piecewise_constant_model_does_not_pass_vacuously(estimator):
-    """Samples whose attributions are all zero are reported and fail."""
-    table, labels = rows()
-    estimator.fit(table, labels)
+class TestLifecycleExplanation:
+    """The lifecycle explanation tests."""
 
-    found = explanation.Explainer(model=Stub(Fitted(estimator))).explain(
-        table[:20]
+    @staticmethod
+    def rows():
+        """A seeded feature table with a two-feature linear signal."""
+        generator = numpy.random.default_rng(0)
+        table = generator.normal(size=(200, len(NAMES)))
+        labels = (table[:, 0] + 0.5 * table[:, 1] > 0).astype(int)
+        return table, labels
+
+    @pytest.mark.parametrize(
+        "estimator",
+        [
+            RandomForestClassifier(50, random_state=0),
+            HistGradientBoostingClassifier(),
+        ],
     )
+    def test_a_piecewise_constant_model_does_not_pass_vacuously(
+        self, estimator
+    ):
+        """Samples whose attributions are all zero are reported and fail."""
+        table, labels = self.rows()
+        estimator.fit(table, labels)
 
-    stability = found["stability"]
-    assert stability["uninformative"] > 0
-    assert stability["informative"] is False
-    assert stability["passed"] is False
+        found = explanation.Explainer(model=Stub(Fitted(estimator))).explain(
+            table[:20]
+        )
 
+        stability = found["stability"]
+        assert stability["uninformative"] > 0
+        assert stability["informative"] is False
+        assert stability["passed"] is False
 
-def test_a_smooth_model_is_informative_for_every_sample():
-    """A logistic model has non-zero attributions everywhere and passes."""
-    table, labels = rows()
-    estimator = LogisticRegression().fit(table, labels)
+    def test_a_smooth_model_is_informative_for_every_sample(self):
+        """A logistic model has non-zero attributions everywhere and passes."""
+        table, labels = self.rows()
+        estimator = LogisticRegression().fit(table, labels)
 
-    found = explanation.Explainer(model=Stub(Fitted(estimator))).explain(
-        table[:20]
-    )
+        found = explanation.Explainer(model=Stub(Fitted(estimator))).explain(
+            table[:20]
+        )
 
-    stability = found["stability"]
-    assert stability["uninformative"] == 0
-    assert stability["informative"] is True
-    assert stability["passed"] is (stability["score"] >= explanation.THRESHOLD)
+        stability = found["stability"]
+        assert stability["uninformative"] == 0
+        assert stability["informative"] is True
+        assert stability["passed"] is (
+            stability["score"] >= explanation.THRESHOLD
+        )
 
+    def test_independent_references_need_informative_attributions(self):
+        """A constant model cannot satisfy the independent ground-truth option."""
+        table = self.rows()[0]
 
-def test_independent_references_need_informative_attributions():
-    """A constant model cannot satisfy the independent ground-truth option."""
-    table = rows()[0]
+        explainer = explanation.Explainer(model=Stub(Constant(), Witness()))
+        found = explainer.explain(table[:4])
+        assert found["independent_ground_truth"]["passed"] is True
+        assert found["stability"]["uninformative"] == 4
 
-    explainer = explanation.Explainer(model=Stub(Constant(), Witness()))
-    found = explainer.explain(table[:4])
-    assert found["independent_ground_truth"]["passed"] is True
-    assert found["stability"]["uninformative"] == 4
-
-    with pytest.raises(errors.InputError, match="informative"):
-        explainer.explain(table[:4], independent=True)
+        with pytest.raises(errors.InputError, match="informative"):
+            explainer.explain(table[:4], independent=True)

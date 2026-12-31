@@ -24,9 +24,8 @@ from scmle.assurance.ledger.confirm import thresholdout
 import scmle.assurance.ledger.ledger
 from scmle.contracts import errors
 from scmle.contracts import signing
-from tests.unit.test_charter_contracts import make_charter
-from tests.unit.test_ledger_governed import build
-from tests.unit.test_ledger_governed import locate
+from tests.unit.test_charter_contracts import CharterContracts
+from tests.unit.test_ledger_governed import LedgerGoverned
 
 
 class Runs:
@@ -42,9 +41,9 @@ class Runs:
     @classmethod
     def scout(cls, folder, registry, charter=None, seed=0, data=None):
         """Scouts the rows drawn with `seed` from dataset `data` (default `seed`)."""
-        features, target = build(seed=seed)
+        features, target = LedgerGoverned.build(seed=seed)
         return governed.Explored.scout(
-            charter=charter or make_charter(),
+            charter=charter or CharterContracts.make_charter(),
             features=features,
             target=target,
             classification=False,
@@ -145,7 +144,9 @@ class TestAnchor:
             Runs.scout(
                 tmp_path / "two",
                 tmp_path,
-                charter=make_charter(budget=budget.Alpha.create(0.05, 0.2)),
+                charter=CharterContracts.make_charter(
+                    budget=budget.Alpha.create(0.05, 0.2)
+                ),
             )
         assert "runs under the rule" in caplog.text
         assert not (
@@ -280,7 +281,7 @@ class TestIdentity:
         second = Runs.scout(
             tmp_path / "two",
             tmp_path,
-            charter=make_charter(seed=8),
+            charter=CharterContracts.make_charter(seed=8),
             seed=3,
             data=0,
         )
@@ -293,7 +294,9 @@ class TestIdentity:
         second = Runs.scout(
             tmp_path / "two",
             tmp_path,
-            charter=make_charter(question="Which customers upgrade?"),
+            charter=CharterContracts.make_charter(
+                question="Which customers upgrade?"
+            ),
         )
         Runs.continues(first, second)
         assert second.ledger.header["charter_hash"] != first.charter.digest
@@ -306,7 +309,7 @@ class TestIdentity:
             caplog,
             tmp_path / "one",
             tmp_path,
-            charter=make_charter(seed=8),
+            charter=CharterContracts.make_charter(seed=8),
         )
         assert "belongs to charter" in caplog.text
 
@@ -350,7 +353,7 @@ class TestIdentity:
         )
 
     def test_a_registry_without_an_identity_is_refused(self, tmp_path, caplog):
-        features, target = build()
+        features, target = LedgerGoverned.build()
         with (
             caplog.at_level(logging.ERROR),
             pytest.raises(
@@ -359,7 +362,7 @@ class TestIdentity:
             ),
         ):
             governed.Explored.scout(
-                charter=make_charter(),
+                charter=CharterContracts.make_charter(),
                 features=features,
                 target=target,
                 classification=False,
@@ -468,9 +471,9 @@ class TestExposure:
     def test_c_holding_the_exploration_rows_is_refused_before_evidence(
         self, caplog
     ):
-        features, target = build()
+        features, target = LedgerGoverned.build()
         explored = Runs.scout(None, None)
-        source = locate(features, target)
+        source = LedgerGoverned.locate(features, target)
         with (
             caplog.at_level(logging.WARNING),
             pytest.raises(errors.LeakageError, match="already seen"),
@@ -485,8 +488,8 @@ class TestExposure:
         ledger.verify()
 
     def test_rows_recorded_as_seen_keep_c_sealed(self):
-        cfeatures, ctarget = build(rows=400, seed=9)
-        source = locate(cfeatures, ctarget)
+        cfeatures, ctarget = LedgerGoverned.build(rows=400, seed=9)
+        source = LedgerGoverned.locate(cfeatures, ctarget)
         explored = Runs.scout(None, None)
         ids = sorted(source.ids)
         explored.ledger.expose("C", (signing.Signer.digest({"ids": ids}),))
@@ -495,9 +498,11 @@ class TestExposure:
         assert not source.opened
 
     def test_unseen_rows_give_the_evidence(self):
-        cfeatures, ctarget = build(rows=400, seed=9)
+        cfeatures, ctarget = LedgerGoverned.build(rows=400, seed=9)
         explored = Runs.scout(None, None)
-        run = explored.finalise(source=locate(cfeatures, ctarget))
+        run = explored.finalise(
+            source=LedgerGoverned.locate(cfeatures, ctarget)
+        )
         assert run.confirmation.outcome == confirm.CONFIRMED
         assert explored.ledger.refusals == []
 
@@ -516,8 +521,8 @@ class TestSecondOpening:
     def test_the_refusal_follows_the_confirmation_in_the_chain(
         self, tmp_path, caplog
     ):
-        cfeatures, ctarget = build(rows=400, seed=9)
-        source = locate(cfeatures, ctarget)
+        cfeatures, ctarget = LedgerGoverned.build(rows=400, seed=9)
+        source = LedgerGoverned.locate(cfeatures, ctarget)
         run = tmp_path / "one"
         explored = Runs.scout(run, tmp_path)
         first = explored.finalise(source=source)
@@ -573,9 +578,9 @@ class TestReuse:
         )
         assert limited.encode()["reuse"] == {"queries": 3, "budget": 2}
         assert budget.Alpha.decode(limited.encode()) == limited
-        charter = make_charter(budget=limited)
+        charter = CharterContracts.make_charter(budget=limited)
         assert type(charter).decode(charter.encode()) == charter
-        assert make_charter().digest != charter.digest
+        assert CharterContracts.make_charter().digest != charter.digest
 
     @pytest.mark.parametrize(
         ("queries", "spent"), [(0, 1), (1, 0), (1, 2), (True, 1)]
@@ -588,10 +593,10 @@ class TestReuse:
         self, tmp_path
     ):
         limits = budget.Reuse(queries=1, budget=1)
-        charter = make_charter(
+        charter = CharterContracts.make_charter(
             budget=budget.Alpha.create(0.05, 0.1, reuse=limits)
         )
-        features, target = build()
+        features, target = LedgerGoverned.build()
         explored = governed.Explored.scout(
             charter=charter,
             features=features,
@@ -605,9 +610,11 @@ class TestReuse:
         session = governed.Replication.session(explored, features, target)
         assert (session.queries, session.budget) == (1, 1)
         holdout = thresholdout.Terms.minimum(queries=1, budget=1)
-        cfeatures, ctarget = build(rows=max(400, holdout + holdout % 2), seed=9)
+        cfeatures, ctarget = LedgerGoverned.build(
+            rows=max(400, holdout + holdout % 2), seed=9
+        )
         run = explored.finalise(
-            source=locate(cfeatures, ctarget),
+            source=LedgerGoverned.locate(cfeatures, ctarget),
             policy=confirm.THRESHOLDOUT,
             reuse=session,
             registry=tmp_path,

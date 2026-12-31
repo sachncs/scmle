@@ -16,19 +16,23 @@ from scmle.models import registry
 from scmle.pipeline import stacking
 
 
-def trial(trial_id, model, score):
-    return experiments.Trial(
-        trial_id,
-        model,
-        experiments.Termination.OK,
-        "m",
-        score,
-        0.0,
-        [score],
-        1.0,
-        params={},
-        strategy=experiments.DEFAULT_STRATEGY,
-    )
+class EnsembleTasks:
+    """Fixtures and helpers the ensemble tasks tests share."""
+
+    @staticmethod
+    def trial(trial_id, model, score):
+        return experiments.Trial(
+            trial_id,
+            model,
+            experiments.Termination.OK,
+            "m",
+            score,
+            0.0,
+            [score],
+            1.0,
+            params={},
+            strategy=experiments.DEFAULT_STRATEGY,
+        )
 
 
 class Search(stacking.Stacker):
@@ -56,31 +60,41 @@ class Search(stacking.Stacker):
 
     def run(self, trial_id, combiner, params):
         self.ran.append(combiner)
-        return trial(trial_id, combiner, 0.0)
+        return EnsembleTasks.trial(trial_id, combiner, 0.0)
 
 
-def test_ordinal_members_are_never_stacked_or_blended():
-    search = Search(tasks.Task.ORDINAL)
-    search.search(
-        [
-            trial("1", "ordinal_ridge", 0.8),
-            trial("2", "ordinal_random_forest", 0.7),
+class TestEnsembleTasks:
+    """The ensemble tasks tests."""
+
+    def test_ordinal_members_are_never_stacked_or_blended(self):
+        search = Search(tasks.Task.ORDINAL)
+        search.search(
+            [
+                EnsembleTasks.trial("1", "ordinal_ridge", 0.8),
+                EnsembleTasks.trial("2", "ordinal_random_forest", 0.7),
+            ]
+        )
+        assert search.ran == []
+        assert search.entered == [
+            ("stacking", experiments.Edict.REJECT, "does not support ordinal"),
+            ("blending", experiments.Edict.REJECT, "does not support ordinal"),
         ]
-    )
-    assert search.ran == []
-    assert search.entered == [
-        ("stacking", experiments.Edict.REJECT, "does not support ordinal"),
-        ("blending", experiments.Edict.REJECT, "does not support ordinal"),
-    ]
 
+    def test_supported_tasks_still_run_both_combiners(self):
+        search = Search(tasks.Task.REGRESSION)
+        search.search(
+            [
+                EnsembleTasks.trial("1", "ridge", 0.8),
+                EnsembleTasks.trial("2", "random_forest", 0.7),
+            ]
+        )
+        assert search.ran == ["stacking", "blending"]
 
-def test_supported_tasks_still_run_both_combiners():
-    search = Search(tasks.Task.REGRESSION)
-    search.search([trial("1", "ridge", 0.8), trial("2", "random_forest", 0.7)])
-    assert search.ran == ["stacking", "blending"]
-
-
-def test_combiners_support_no_task_without_probabilities_of_their_own():
-    for task in (tasks.Task.ORDINAL, tasks.Task.SURVIVAL, tasks.Task.RANKING):
-        assert task not in ensembles.Stacking.capabilities.tasks
-        assert task not in ensembles.Blending.capabilities.tasks
+    def test_combiners_support_no_task_without_probabilities_of_their_own(self):
+        for task in (
+            tasks.Task.ORDINAL,
+            tasks.Task.SURVIVAL,
+            tasks.Task.RANKING,
+        ):
+            assert task not in ensembles.Stacking.capabilities.tasks
+            assert task not in ensembles.Blending.capabilities.tasks

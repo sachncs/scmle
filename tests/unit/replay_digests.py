@@ -21,9 +21,9 @@ def file_digest(path: pathlib.Path) -> str:
 
 def digests() -> dict[str, str]:
     """Charter hash and artifact digests of the seeded framing draft."""
-    frame = test_framing_draft.table()
+    frame = test_framing_draft.FramingDraft.table()
     result = draft.Framer(
-        request=test_framing_draft.request(frame),
+        request=test_framing_draft.FramingDraft.request(frame),
         sample=frame,
         cost=test_framing_draft.MODEL,
         column="current_rule",

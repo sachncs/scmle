@@ -19,44 +19,52 @@ from scmle.pipeline import orchestrator
 import scmle.pipeline.stages.defaults
 
 
-def failing(frame, tmp_path, error):
-    """Runs the stock stages with a first stage that raises `error`."""
+class TestInputErrorOrchestrator:
+    """The input error orchestrator tests."""
 
-    first, *rest = scmle.pipeline.stages.defaults.Confined.sequence()
+    @staticmethod
+    def failing(frame, tmp_path, error):
+        """Runs the stock stages with a first stage that raises `error`."""
 
-    class Failing(type(first)):
-        def execute(self, context):
-            raise error
+        first, *rest = scmle.pipeline.stages.defaults.Confined.sequence()
 
-    stages = (Failing(), *rest)
-    spec = support.make_project(frame, "y").spec
-    engine = orchestrator.Orchestrator(spec, frame, stages=stages)
-    with pytest.raises(errors.ScmleError) as caught:
-        engine.run(tmp_path)
-    path = pathlib.Path(caught.value.details["run_dir"], "events.jsonl")
-    with path.open(encoding="utf-8") as handle:
-        last = [json.loads(line) for line in handle][-1]
-    return caught.value, last
+        class Failing(type(first)):
+            def execute(self, context):
+                raise error
 
+        stages = (Failing(), *rest)
+        spec = support.make_project(frame, "y").spec
+        engine = orchestrator.Orchestrator(spec, frame, stages=stages)
+        with pytest.raises(errors.ScmleError) as caught:
+            engine.run(tmp_path)
+        path = pathlib.Path(caught.value.details["run_dir"], "events.jsonl")
+        with path.open(encoding="utf-8") as handle:
+            last = [json.loads(line) for line in handle][-1]
+        return caught.value, last
 
-@pytest.mark.parametrize(
-    "error",
-    [
-        errors.InputError("bad column"),
-        errors.KindError("bad column"),
-        errors.OrderError("bad column"),
-    ],
-)
-def test_an_input_error_fails_the_run_as_input(binary_frame, tmp_path, error):
-    raised, last = failing(binary_frame, tmp_path, error)
-    assert raised is error and raised.category == "input"
-    assert last["kind"] == "state.FAILED"
-    assert "input: bad column" in json.dumps(last)
-    assert "recoverable_trials" in raised.details
+    @pytest.mark.parametrize(
+        "error",
+        [
+            errors.InputError("bad column"),
+            errors.KindError("bad column"),
+            errors.OrderError("bad column"),
+        ],
+    )
+    def test_an_input_error_fails_the_run_as_input(
+        self, binary_frame, tmp_path, error
+    ):
+        raised, last = self.failing(binary_frame, tmp_path, error)
+        assert raised is error and raised.category == "input"
+        assert last["kind"] == "state.FAILED"
+        assert "input: bad column" in json.dumps(last)
+        assert "recoverable_trials" in raised.details
 
-
-def test_a_plain_value_error_still_fails_as_internal(binary_frame, tmp_path):
-    raised, last = failing(binary_frame, tmp_path, ValueError("defect"))
-    assert type(raised) is errors.ScmleError
-    assert isinstance(raised.__cause__, ValueError)
-    assert "internal: ValueError" in json.dumps(last)
+    def test_a_plain_value_error_still_fails_as_internal(
+        self, binary_frame, tmp_path
+    ):
+        raised, last = self.failing(
+            binary_frame, tmp_path, ValueError("defect")
+        )
+        assert type(raised) is errors.ScmleError
+        assert isinstance(raised.__cause__, ValueError)
+        assert "internal: ValueError" in json.dumps(last)

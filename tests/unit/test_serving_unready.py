@@ -46,33 +46,37 @@ FAILFAST_SECONDS = 2 * (
 GUARD_SECONDS = int(fixture.READY_TIMEOUT_SECONDS + FAILFAST_SECONDS)
 
 
-@pytest.fixture
-def corrupted(tmp_path):
-    golden = parity.Model(spec=parity.Goldens.load(GOLDEN).spec).handwrite()
-    folder = packaging.Service.scaffold(
-        golden, tmp_path / "service", key=fixture.DEMO_SIGNING_KEY
-    )
-    with (folder / "model" / bundle.MODEL_FILE).open("ab") as handle:
-        handle.write(b"tampered")
-    return folder
+class TestServingUnready:
+    """The serving unready tests."""
 
+    @pytest.fixture
+    def corrupted(self, tmp_path):
+        golden = parity.Model(spec=parity.Goldens.load(GOLDEN).spec).handwrite()
+        folder = packaging.Service.scaffold(
+            golden, tmp_path / "service", key=fixture.DEMO_SIGNING_KEY
+        )
+        with (folder / "model" / bundle.MODEL_FILE).open("ab") as handle:
+            handle.write(b"tampered")
+        return folder
 
-@pytest.mark.timeout(GUARD_SECONDS)
-def test_serve_fails_fast_with_the_reason_of_a_service_never_ready(corrupted):
-    live = stages.Live(workdir=corrupted.parent)
-    log = live.transcript
-    processes = live.children
-    started = time.monotonic()
-    try:
-        with pytest.raises(errors.ArtifactError) as caught:
-            live.serve(corrupted)
-    finally:
-        for item in processes:
-            item.halt()
-    elapsed = time.monotonic() - started
-    assert elapsed < FAILFAST_SECONDS, (
-        f"a never-ready service held serve for {elapsed:.1f} s"
-    )
-    assert "checksum mismatch" in str(caught.value)
-    assert log.steps[0].ok is False
-    assert all(item.process.poll() is not None for item in processes)
+    @pytest.mark.timeout(GUARD_SECONDS)
+    def test_serve_fails_fast_with_the_reason_of_a_service_never_ready(
+        self, corrupted
+    ):
+        live = stages.Live(workdir=corrupted.parent)
+        log = live.transcript
+        processes = live.children
+        started = time.monotonic()
+        try:
+            with pytest.raises(errors.ArtifactError) as caught:
+                live.serve(corrupted)
+        finally:
+            for item in processes:
+                item.halt()
+        elapsed = time.monotonic() - started
+        assert elapsed < FAILFAST_SECONDS, (
+            f"a never-ready service held serve for {elapsed:.1f} s"
+        )
+        assert "checksum mismatch" in str(caught.value)
+        assert log.steps[0].ok is False
+        assert all(item.process.poll() is not None for item in processes)

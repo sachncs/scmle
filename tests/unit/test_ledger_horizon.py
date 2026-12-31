@@ -12,18 +12,18 @@ from scmle.assurance.ledger import explore
 from scmle.assurance.ledger import governed
 from scmle.assurance.ledger import online_fdr
 from scmle.assurance.ledger.ledger import records
-from tests.unit.test_charter_contracts import make_charter
+from tests.unit.test_charter_contracts import CharterContracts
 from tests.unit.test_ledger_decisions import LATE
-from tests.unit.test_ledger_governed import build
+from tests.unit.test_ledger_governed import LedgerGoverned
 
 
 class TestHorizon:
     """The governed run stores the declared horizon in the rule."""
 
     def test_the_declared_horizon_reaches_the_ledger(self, tmp_path):
-        features, target = build()
+        features, target = LedgerGoverned.build()
         explored = governed.Explored.scout(
-            charter=make_charter(),
+            charter=CharterContracts.make_charter(),
             features=features,
             target=target,
             classification=False,
@@ -38,9 +38,9 @@ class TestHorizon:
         assert not any(r.exhausted for r in tested[:3])
 
     def test_an_in_memory_ledger_keeps_the_horizon(self):
-        features, target = build()
+        features, target = LedgerGoverned.build()
         explored = governed.Explored.scout(
-            charter=make_charter(),
+            charter=CharterContracts.make_charter(),
             features=features,
             target=target,
             classification=False,
@@ -53,9 +53,9 @@ class TestHorizon:
         assert all(r.exhausted for r in tested[3:])
 
     def test_reopening_with_another_horizon_is_refused(self, tmp_path):
-        features, target = build()
+        features, target = LedgerGoverned.build()
         arguments = {
-            "charter": make_charter(),
+            "charter": CharterContracts.make_charter(),
             "features": features,
             "target": target,
             "classification": False,
@@ -66,7 +66,7 @@ class TestHorizon:
             governed.Explored.scout(**arguments, horizon=4)
 
     def test_the_survey_counts_the_late_rejections(self, monkeypatch):
-        features, target = build()
+        features, target = LedgerGoverned.build()
         plan = explore.Plan.hypothesize(features[["f0", "f1"]], "numeric")
         monkeypatch.setattr(
             bivariate.Spearman,
@@ -75,7 +75,7 @@ class TestHorizon:
                 p=LATE, statistic=0.3, effect=0.3, n=100
             ),
         )
-        charter = make_charter()
+        charter = CharterContracts.make_charter()
         ledger = governed.Explored.book(
             charter, None, online_fdr.EBH, horizon=2
         )

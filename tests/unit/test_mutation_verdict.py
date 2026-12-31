@@ -3,37 +3,43 @@
 from scmle.artifacts.claims_audit import verdict
 
 
-def test_a_verification_writes_every_key():
-    findings = (
-        verdict.Finding(name="hash", status=verdict.PASS, detail="matches"),
-        verdict.Finding(name="plot", status=verdict.SKIPPED, detail="absent"),
-        verdict.Finding(name="score", status=verdict.FAIL, detail="differs"),
-    )
+class TestMutationVerdict:
+    """The mutation verdict tests."""
 
-    record = verdict.Verification(
-        directory="runs/a", findings=findings
-    ).encode()
+    def test_a_verification_writes_every_key(self):
+        findings = (
+            verdict.Finding(name="hash", status=verdict.PASS, detail="matches"),
+            verdict.Finding(
+                name="plot", status=verdict.SKIPPED, detail="absent"
+            ),
+            verdict.Finding(
+                name="score", status=verdict.FAIL, detail="differs"
+            ),
+        )
 
-    assert record == {
-        "directory": "runs/a",
-        "ok": False,
-        "passed": 1,
-        "findings": [
-            {"name": "hash", "status": "pass", "detail": "matches"},
-            {"name": "plot", "status": "skipped", "detail": "absent"},
-            {"name": "score", "status": "fail", "detail": "differs"},
-        ],
-    }
+        record = verdict.Verification(
+            directory="runs/a", findings=findings
+        ).encode()
 
+        assert record == {
+            "directory": "runs/a",
+            "ok": False,
+            "passed": 1,
+            "findings": [
+                {"name": "hash", "status": "pass", "detail": "matches"},
+                {"name": "plot", "status": "skipped", "detail": "absent"},
+                {"name": "score", "status": "fail", "detail": "differs"},
+            ],
+        }
 
-def test_a_verification_without_failures_is_ok():
-    findings = (
-        verdict.Finding(name="hash", status=verdict.PASS, detail="matches"),
-    )
+    def test_a_verification_without_failures_is_ok(self):
+        findings = (
+            verdict.Finding(name="hash", status=verdict.PASS, detail="matches"),
+        )
 
-    record = verdict.Verification(
-        directory="runs/b", findings=findings
-    ).encode()
+        record = verdict.Verification(
+            directory="runs/b", findings=findings
+        ).encode()
 
-    assert record["ok"] is True
-    assert record["passed"] == 1
+        assert record["ok"] is True
+        assert record["passed"] == 1

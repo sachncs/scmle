@@ -25,23 +25,24 @@ NEW_NAMES = {
 }
 
 
-def test_no_previously_pinned_name_changed():
-    # Enforces website/src/pages/docs/api-stability.astro:36.
-    pinned = json.loads(SNAPSHOT.read_text(encoding="utf-8"))["surfaces"]
-    current = check_api_compatibility.current_snapshot()["surfaces"]
+class TestQualificationApiRule:
+    """The qualification api rule tests."""
 
-    assert pinned
-    for module_name, names in pinned.items():
-        for name, record in names.items():
-            assert current[module_name][name] == record, (module_name, name)
+    def test_no_previously_pinned_name_changed(self):
+        # Enforces website/src/pages/docs/api-stability.astro:36.
+        pinned = json.loads(SNAPSHOT.read_text(encoding="utf-8"))["surfaces"]
+        current = check_api_compatibility.current_snapshot()["surfaces"]
 
+        assert pinned
+        for module_name, names in pinned.items():
+            for name, record in names.items():
+                assert current[module_name][name] == record, (module_name, name)
 
-def test_new_types_are_not_package_root_names():
-    # Enforces website/src/pages/docs/api-stability.astro:36.
-    assert all(not hasattr(scmle, name) for name in NEW_NAMES)
+    def test_new_types_are_not_package_root_names(self):
+        # Enforces website/src/pages/docs/api-stability.astro:36.
+        assert all(not hasattr(scmle, name) for name in NEW_NAMES)
 
-
-def test_new_modules_expose_the_documented_names():
-    assert qualification.Check and qualification.Claim
-    assert qualification.Certificate and qualification.Tier
-    assert budget.Alpha and randomness.Stream.spawn
+    def test_new_modules_expose_the_documented_names(self):
+        assert qualification.Check and qualification.Claim
+        assert qualification.Certificate and qualification.Tier
+        assert budget.Alpha and randomness.Stream.spawn

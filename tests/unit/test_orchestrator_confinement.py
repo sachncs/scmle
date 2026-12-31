@@ -81,67 +81,69 @@ class Peek(interface.Stage):
         Peek.seen["rows"] = len(locked.open(locked.mint(), "peek")[1])
 
 
-def build(frame: pandas.DataFrame, *extra: Any) -> orchestrator.Orchestrator:
-    spec = support.make_project(frame, "y").spec
-    stages = (*defaults.Confined.sequence(), *extra)
-    return orchestrator.Orchestrator(spec, frame, stages=stages)
+class TestOrchestratorConfinement:
+    """The orchestrator confinement tests."""
 
+    @staticmethod
+    def build(
+        frame: pandas.DataFrame, *extra: Any
+    ) -> orchestrator.Orchestrator:
+        spec = support.make_project(frame, "y").spec
+        stages = (*defaults.Confined.sequence(), *extra)
+        return orchestrator.Orchestrator(spec, frame, stages=stages)
 
-def test_a_directly_passed_stage_cannot_open_the_locked_set(
-    binary_frame, tmp_path
-):
-    Peek.seen.clear()
-    engine = build(binary_frame, Peek())
-    found = [s for s in engine.stages if isinstance(s, Peek)]
-    assert len(found) == 1
-    assert isinstance(found[0], defaults.Confined)
-    board = Board(tmp_path)
-    with pytest.raises(errors.LeakageError, match="test set is locked"):
-        found[0].execute(board)
-    assert Peek.seen == {}
-    assert board.locked.binding is None
-    assert board.locked.opened is False
-    assert board.partition.split.test is board.locked
-    refused = [e for e in board.journal.read() if e["kind"] == "refused"]
-    assert len(refused) == 1
-    assert "bind" in refused[0]["reason"]
+    def test_a_directly_passed_stage_cannot_open_the_locked_set(
+        self, binary_frame, tmp_path
+    ):
+        Peek.seen.clear()
+        engine = self.build(binary_frame, Peek())
+        found = [s for s in engine.stages if isinstance(s, Peek)]
+        assert len(found) == 1
+        assert isinstance(found[0], defaults.Confined)
+        board = Board(tmp_path)
+        with pytest.raises(errors.LeakageError, match="test set is locked"):
+            found[0].execute(board)
+        assert Peek.seen == {}
+        assert board.locked.binding is None
+        assert board.locked.opened is False
+        assert board.partition.split.test is board.locked
+        refused = [e for e in board.journal.read() if e["kind"] == "refused"]
+        assert len(refused) == 1
+        assert "bind" in refused[0]["reason"]
 
+    def test_a_directly_passed_stage_is_refused_in_a_real_run(
+        self, binary_frame, tmp_path
+    ):
+        Peek.seen.clear()
+        engine = self.build(binary_frame, Peek())
+        with pytest.raises(errors.LeakageError, match="test set is locked"):
+            engine.run(tmp_path)
+        assert Peek.seen == {}
 
-def test_a_directly_passed_stage_is_refused_in_a_real_run(
-    binary_frame, tmp_path
-):
-    Peek.seen.clear()
-    engine = build(binary_frame, Peek())
-    with pytest.raises(errors.LeakageError, match="test set is locked"):
-        engine.run(tmp_path)
-    assert Peek.seen == {}
+    def test_a_subclass_of_a_stock_stage_is_confined(self, binary_frame):
+        class Recording(packaging.Packaging):
+            pass
 
+        engine = self.build(binary_frame)
+        swapped = tuple(
+            Recording() if type(s) is packaging.Packaging else s
+            for s in engine.stages
+        )
+        spec = support.make_project(binary_frame, "y").spec
+        engine = orchestrator.Orchestrator(spec, binary_frame, stages=swapped)
+        found = [s for s in engine.stages if isinstance(s, Recording)]
+        assert len(found) == 1 and isinstance(found[0], defaults.Confined)
 
-def test_a_subclass_of_a_stock_stage_is_confined(binary_frame):
-    class Recording(packaging.Packaging):
-        pass
-
-    engine = build(binary_frame)
-    swapped = tuple(
-        Recording() if type(s) is packaging.Packaging else s
-        for s in engine.stages
-    )
-    spec = support.make_project(binary_frame, "y").spec
-    engine = orchestrator.Orchestrator(spec, binary_frame, stages=swapped)
-    found = [s for s in engine.stages if isinstance(s, Recording)]
-    assert len(found) == 1 and isinstance(found[0], defaults.Confined)
-
-
-def test_the_stock_stages_are_left_unconfined(binary_frame):
-    engine = build(binary_frame)
-    stock = [type(s) for s in defaults.Confined.sequence()]
-    assert [type(s) for s in engine.stages] == [
-        type(s)
-        for s in orchestrator.Orchestrator(
-            support.make_project(binary_frame, "y").spec, binary_frame
-        ).stages
-    ]
-    assert not any(isinstance(s, defaults.Confined) for s in engine.stages)
-    assert sorted(k.__name__ for k in stock) == sorted(
-        type(s).__name__ for s in engine.stages
-    )
+    def test_the_stock_stages_are_left_unconfined(self, binary_frame):
+        engine = self.build(binary_frame)
+        stock = [type(s) for s in defaults.Confined.sequence()]
+        assert [type(s) for s in engine.stages] == [
+            type(s)
+            for s in orchestrator.Orchestrator(
+                support.make_project(binary_frame, "y").spec, binary_frame
+            ).stages
+        ]
+        assert not any(isinstance(s, defaults.Confined) for s in engine.stages)
+        assert sorted(k.__name__ for k in stock) == sorted(
+            type(s).__name__ for s in engine.stages
+        )

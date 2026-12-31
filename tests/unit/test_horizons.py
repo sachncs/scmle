@@ -90,27 +90,27 @@ class TestPromotion:
             self.build(horizon=0)
 
     def test_the_loop_writes_its_declared_promotion_horizon(self, tmp_path):
-        policy = test_loop.make_policy(
+        policy = test_loop.Loop.make_policy(
             promotion={"alpha": ALPHA, "delta": 0.0, "horizon": 3}
         )
-        loop = test_loop.open_loop(tmp_path, policy)
+        loop = test_loop.Loop.open_loop(tmp_path, policy)
         assert loop.ledger.header["horizon"] == 3
 
     def test_a_challenger_past_the_loop_horizon_escalates_at_once(
         self, tmp_path
     ):
-        policy = test_loop.make_policy(
+        policy = test_loop.Loop.make_policy(
             reference=0.2,
             tolerance=0.3,
             budget=10,
             timeout=1000,
             promotion={"alpha": ALPHA, "delta": 0.0, "horizon": 1},
         )
-        loop = test_loop.open_loop(tmp_path, policy)
-        stream, sequence = test_loop.paired([0.0, 0.12])
+        loop = test_loop.Loop.open_loop(tmp_path, policy)
+        stream, sequence = test_loop.Loop.paired([0.0, 0.12])
         loop.enroll("null")
         loop.enroll("late")
-        test_loop.feed(
+        test_loop.Loop.feed(
             loop,
             stream,
             last=40,
@@ -121,10 +121,14 @@ class TestPromotion:
         )
         actions = [e.question["action"] for e in loop.survey()]
         assert "promotion_budget_exhausted" in actions
-        assert not test_loop.rows(loop, deployment_ledger.PROMOTION_PROPOSAL)
+        assert not test_loop.Loop.rows(
+            loop, deployment_ledger.PROMOTION_PROPOSAL
+        )
         decided = {
             r["body"]["name"]: r["body"]
-            for r in test_loop.rows(loop, deployment_ledger.CHALLENGER_RESULT)
+            for r in test_loop.Loop.rows(
+                loop, deployment_ledger.CHALLENGER_RESULT
+            )
             if r["body"]["phase"] == deployment_ledger.DECIDED
         }
         assert decided["late"]["level"] == "0"
@@ -181,14 +185,16 @@ class TestLoop:
     """The loop declares the drift horizon and halts when it is spent."""
 
     def test_a_spent_monitor_halts_and_escalates(self, tmp_path):
-        loop = test_loop.open_loop(tmp_path, test_loop.make_policy(horizon=3))
-        stream = streams.simulate(test_loop.spec(batches=6, seed=3))
-        test_loop.feed(loop, stream)
+        loop = test_loop.Loop.open_loop(
+            tmp_path, test_loop.Loop.make_policy(horizon=3)
+        )
+        stream = streams.simulate(test_loop.Loop.spec(batches=6, seed=3))
+        test_loop.Loop.feed(loop, stream)
         assert loop.halted
         assert loop.reason == scmle.governance.loop.terms.HALT_HORIZON
         alarms = [
             r["body"]
-            for r in test_loop.rows(loop, deployment_ledger.ALARM)
+            for r in test_loop.Loop.rows(loop, deployment_ledger.ALARM)
             if r["body"]["rule"] == "horizon"
         ]
         assert len(alarms) == 1
@@ -197,7 +203,9 @@ class TestLoop:
         assert actions.count("drift_monitor_horizon_reached") == 1
 
     def test_the_monitors_carry_the_policy_horizon(self, tmp_path):
-        loop = test_loop.open_loop(tmp_path, test_loop.make_policy(horizon=9))
+        loop = test_loop.Loop.open_loop(
+            tmp_path, test_loop.Loop.make_policy(horizon=9)
+        )
         assert {t.horizon for t in loop.monitors.values()} == {9}
 
     @pytest.mark.parametrize(
@@ -211,4 +219,4 @@ class TestLoop:
     )
     def test_invalid_horizons_and_keys_are_refused(self, changes):
         with pytest.raises(ValueError):
-            test_loop.make_policy(**changes)
+            test_loop.Loop.make_policy(**changes)

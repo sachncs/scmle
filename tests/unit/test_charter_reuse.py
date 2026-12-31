@@ -13,7 +13,7 @@ from scmle.assurance.charter import contracts
 from scmle.assurance.charter import sealing
 from scmle.assurance.ledger import budget
 from scmle.contracts import errors
-from tests.unit.test_charter_contracts import make_charter
+from tests.unit.test_charter_contracts import CharterContracts
 from tests.unit.test_charter_ingest import PINNED_HASH
 
 
@@ -21,7 +21,7 @@ class TestEdition:
     """The format a charter is stored at follows its reuse limits."""
 
     def test_reuse_limits_need_the_newest_format(self):
-        charter = make_charter(
+        charter = CharterContracts.make_charter(
             budget=budget.Alpha.create(
                 0.05, 0.1, reuse=budget.Reuse(queries=3, budget=2)
             )
@@ -30,13 +30,13 @@ class TestEdition:
         assert contracts.FORMAT_VERSION == sealing.REUSE_FORMAT
 
     def test_a_charter_without_limits_keeps_its_format_and_hash(self):
-        plain = make_charter()
+        plain = CharterContracts.make_charter()
         assert plain.edition == 2
         assert plain.digest == PINNED_HASH
         assert "reuse" not in plain.encode()["budget"]
 
     def test_the_wrapper_round_trips_at_format_twelve(self, tmp_path):
-        charter = make_charter(
+        charter = CharterContracts.make_charter(
             budget=budget.Alpha.create(
                 0.05, 0.1, reuse=budget.Reuse(queries=3, budget=2)
             )
@@ -48,7 +48,7 @@ class TestEdition:
         ).charter == (charter)
 
     def test_an_older_wrapper_carrying_limits_is_refused(self, tmp_path):
-        charter = make_charter(
+        charter = CharterContracts.make_charter(
             budget=budget.Alpha.create(
                 0.05, 0.1, reuse=budget.Reuse(queries=3, budget=2)
             )

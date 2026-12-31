@@ -17,7 +17,7 @@ from scmle.assurance.ledger import online_fdr
 import scmle.assurance.ledger.ledger
 from scmle.assurance.ledger.ledger import records
 from scmle.contracts import signing
-from tests.unit.test_ledger_governed import build
+from tests.unit.test_ledger_governed import LedgerGoverned
 
 # A p-value whose calibrated e-value, 1 / (2 sqrt(0.002)) = 11.18, needs
 # k = ceil(1 / (e alpha gamma)) = 2 under alpha = 1/10 and gamma = 1/2
@@ -159,7 +159,7 @@ class TestLate:
             Books.replay(Books.rechain(rows))
 
     def test_the_negative_control_counts_the_late_rejections(self, monkeypatch):
-        features, target = build()
+        features, target = LedgerGoverned.build()
         plan = explore.Plan.hypothesize(features[["f0", "f1"]], "numeric")
         codes = explore.Target(values=target, classification=False).vectorize()
         monkeypatch.setattr(

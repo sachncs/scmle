@@ -34,87 +34,91 @@ JOB_DIGEST = "7f9f25072040c409ad824e3df462c4e0b515190100bd1eca547332549dcaa35b"
 ALERT_ID = "ef33f54b7fca6323d9d9bbdc79f220112d13d4e6ca6ec1e80592525134418bb0"
 
 
-def seen() -> observation.Observation:
-    return observation.Observation(
-        provider="aws",
-        service="serve",
-        revision="serve:12",
-        image_digest=DIGEST,
-        ready=True,
-        traffic=(observation.Traffic(revision="serve:12", percent=100),),
-        observed=NOW,
-    )
+class GovernanceRecords:
+    """Fixtures and helpers the governance records tests share."""
 
+    @staticmethod
+    def seen() -> observation.Observation:
+        return observation.Observation(
+            provider="aws",
+            service="serve",
+            revision="serve:12",
+            image_digest=DIGEST,
+            ready=True,
+            traffic=(observation.Traffic(revision="serve:12", percent=100),),
+            observed=NOW,
+        )
 
-def approval() -> registry.Sanction:
-    return registry.Sanction(
-        model="churn",
-        version=3,
-        content="9" * 64,
-        reviewer="reviewer-1",
-        decision=registry.Verdict.APPROVED,
-        reason="evidence reviewed",
-        evidence=("ticket-17",),
-        approved=NOW,
-    )
+    @staticmethod
+    def approval() -> registry.Sanction:
+        return registry.Sanction(
+            model="churn",
+            version=3,
+            content="9" * 64,
+            reviewer="reviewer-1",
+            decision=registry.Verdict.APPROVED,
+            reason="evidence reviewed",
+            evidence=("ticket-17",),
+            approved=NOW,
+        )
 
+    @staticmethod
+    def target() -> slo.Slo:
+        return slo.Slo(
+            name="latency",
+            metric="p95_latency_ms",
+            kind=observability.Indicator.LATENCY,
+            maximum=200.0,
+            window=7,
+            samples=2,
+            owner="ml-on-call",
+            runbook="https://runbooks.example/latency",
+            route="on-call",
+        )
 
-def target() -> slo.Slo:
-    return slo.Slo(
-        name="latency",
-        metric="p95_latency_ms",
-        kind=observability.Indicator.LATENCY,
-        maximum=200.0,
-        window=7,
-        samples=2,
-        owner="ml-on-call",
-        runbook="https://runbooks.example/latency",
-        route="on-call",
-    )
+    @staticmethod
+    def assessment() -> slo.Assessment:
+        return slo.Assessment(
+            target=GovernanceRecords.target(),
+            observed=NOW,
+            status=slo.Status.BREACHED,
+            samples=3,
+            windowed=2,
+            maximum=300.0,
+            remaining=0.0,
+            reason="over",
+        )
 
+    @staticmethod
+    def alert() -> alerts.Alert:
+        return alerts.Alert.assemble(
+            route="ops",
+            severity="high",
+            title="breach",
+            details={"k": 1},
+            evidence={"e": 2},
+            created_at=NOW,
+        )
 
-def assessment() -> slo.Assessment:
-    return slo.Assessment(
-        target=target(),
-        observed=NOW,
-        status=slo.Status.BREACHED,
-        samples=3,
-        windowed=2,
-        maximum=300.0,
-        remaining=0.0,
-        reason="over",
-    )
+    @staticmethod
+    def delivery() -> notify.Delivery:
+        return notify.Delivery(
+            kind="pager",
+            delivered=True,
+            attempts=1,
+            code=202,
+            reason="delivered",
+            idempotency="k-1",
+        )
 
-
-def alert() -> alerts.Alert:
-    return alerts.Alert.assemble(
-        route="ops",
-        severity="high",
-        title="breach",
-        details={"k": 1},
-        evidence={"e": 2},
-        created_at=NOW,
-    )
-
-
-def delivery() -> notify.Delivery:
-    return notify.Delivery(
-        kind="pager",
-        delivered=True,
-        attempts=1,
-        code=202,
-        reason="delivered",
-        idempotency="k-1",
-    )
-
-
-def job() -> base.Job:
-    return base.Job(
-        identifier="run-1",
-        name="train",
-        project={"task": "binary", "target": "y"},
-        identity="role",
-    )
+    @staticmethod
+    def job() -> base.Job:
+        return base.Job(
+            identifier="run-1",
+            name="train",
+            project={"task": "binary", "target": "y"},
+            identity="role",
+        )
 
 
 class Verdict:
@@ -127,7 +131,7 @@ class Verdict:
 # record, the written keys it gains, the version-1 keys it loses
 CASES = {
     "observation": (
-        seen(),
+        GovernanceRecords.seen(),
         {"digests", "observed"},
         {"image_digest", "observed_at"},
     ),
@@ -152,7 +156,7 @@ CASES = {
         {"r_star"},
     ),
     "approval": (
-        approval(),
+        GovernanceRecords.approval(),
         {"content", "approved"},
         {"content_id", "approved_at"},
     ),
@@ -171,7 +175,7 @@ CASES = {
         {"control_score", "treatment_score", "control_rows", "treatment_rows"},
     ),
     "alert": (
-        alert(),
+        GovernanceRecords.alert(),
         {"identifier", "digests", "created"},
         {"alert_id", "evidence_digest", "created_at"},
     ),
@@ -206,12 +210,12 @@ CASES = {
         },
     ),
     "slo": (
-        target(),
+        GovernanceRecords.target(),
         {"metric", "window", "samples", "route"},
         {"metric_name", "window_days", "minimum_samples", "alert_route"},
     ),
     "assessment": (
-        assessment(),
+        GovernanceRecords.assessment(),
         {"observed", "samples", "windowed", "maximum", "remaining"},
         {
             "observed_at",
@@ -235,7 +239,7 @@ CASES = {
         {"held_back", "escalation_id", "alarm_gates_retrain"},
     ),
     "notify": (
-        delivery(),
+        GovernanceRecords.delivery(),
         {"code", "idempotency"},
         {"http_status", "idempotency_key"},
     ),
@@ -255,7 +259,7 @@ CASES = {
         respond.Response(
             incident="i-1",
             classification=Verdict(),
-            deliveries=(delivery(),),
+            deliveries=(GovernanceRecords.delivery(),),
             digest="t" * 64,
             head="h" * 64,
         ),
@@ -263,7 +267,7 @@ CASES = {
         {"incident_id", "telemetry_digest", "audit_head"},
     ),
     "job": (
-        job(),
+        GovernanceRecords.job(),
         {"identifier", "timeout", "digests"},
         {"run_id", "timeout_seconds", "project_digest"},
     ),
@@ -286,16 +290,18 @@ CASES = {
 }
 
 
-def test_the_assessment_names_the_incident_path_and_route_once():
-    written = assessment().encode()
-    assert written["escalate"] is True
-    assert written["alert_route"] == "on-call"
-    assert written["target"]["route"] == "on-call"
+class TestGovernanceRecords:
+    """The governance records tests."""
 
+    def test_the_assessment_names_the_incident_path_and_route_once(self):
+        written = GovernanceRecords.assessment().encode()
+        assert written["escalate"] is True
+        assert written["alert_route"] == "on-call"
+        assert written["target"]["route"] == "on-call"
 
-def test_the_workflow_steps_are_written_with_the_step_keys():
-    written = definition.Workflow.scaffold().encode()
-    train = next(s for s in written["steps"] if s["name"] == "train")
-    assert train["needs"] == ["ingest"] and train["concurrency"] == "train"
-    restored = definition.Workflow.spelling.read(written)
-    assert restored["steps"][0]["depends_on"] == []
+    def test_the_workflow_steps_are_written_with_the_step_keys(self):
+        written = definition.Workflow.scaffold().encode()
+        train = next(s for s in written["steps"] if s["name"] == "train")
+        assert train["needs"] == ["ingest"] and train["concurrency"] == "train"
+        restored = definition.Workflow.spelling.read(written)
+        assert restored["steps"][0]["depends_on"] == []

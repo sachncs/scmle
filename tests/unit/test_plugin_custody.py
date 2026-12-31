@@ -95,76 +95,6 @@ class Look(interface.Stage):
         Look.counted = (len(locked), locked.ids, locked.opened)
 
 
-@pytest.fixture
-def enrolled():
-    names = []
-
-    def enrol(name: str, item: Any) -> interface.Stage:
-        plugins.REGISTRY.enrol(plugins.Kind.STAGES, name, item)
-        names.append(name)
-        kind = item if isinstance(item, type) else type(item)
-        found = [s for s in defaults.Confined.sequence() if isinstance(s, kind)]
-        assert len(found) == 1
-        return found[0]
-
-    yield enrol
-    for name in names:
-        plugins.REGISTRY.withdraw(plugins.Kind.STAGES, name)
-
-
-@pytest.mark.parametrize("given", ["class", "instance"])
-def test_an_enrolled_stage_cannot_open_the_locked_set(
-    given, enrolled, tmp_path
-):
-    Peek.seen.clear()
-    stage = enrolled("peek", Peek if given == "class" else Peek())
-    board = Board(tmp_path)
-    with pytest.raises(errors.LeakageError, match="enrolled stage"):
-        stage.execute(board)
-    assert Peek.seen == {}
-    assert board.locked.binding is None
-    assert board.locked.opened is False
-    assert board.partition.split.test is board.locked
-    refused = [e for e in board.journal.read() if e["kind"] == "refused"]
-    assert len(refused) == 1
-    assert "peek" in refused[0]["reason"].lower()
-    assert "bind" in refused[0]["reason"]
-
-
-def test_the_final_evaluation_still_opens_the_set_after_a_refusal(
-    enrolled, tmp_path
-):
-    stage = enrolled("peek", Peek)
-    board = Board(tmp_path)
-    with pytest.raises(errors.LeakageError):
-        stage.execute(board)
-    locked = board.partition.split.test
-    locked.bind("frozen")
-    assert len(locked.open(locked.mint(), "frozen")[1]) == 3
-
-
-def test_an_enrolled_stage_still_sees_the_size_of_the_set(enrolled, tmp_path):
-    stage = enrolled("look", Look)
-    board = Board(tmp_path)
-    stage.execute(board)
-    assert Look.counted == (3, (7, 8, 9), False)
-    assert board.journal.read() == []
-
-
-def test_the_enrolled_stage_keeps_its_name_and_its_dependents(enrolled):
-    stage = enrolled("peek", Peek)
-    assert engine.CLASSES.recorded(type(stage)) == "Peek"
-    assert isinstance(stage, Peek)
-    assert stage.state is Peek.state
-    assert stage.requires == Peek.requires
-
-
-def test_the_standard_stages_are_not_wrapped():
-    for stage in defaults.Confined.sequence():
-        assert type(stage).__module__.startswith("scmle.pipeline.stages")
-        assert not isinstance(stage, defaults.Confined)
-
-
 @dataclasses.dataclass(slots=True)
 class Slotted(interface.Stage):
     """An enrolled instance whose state lives in slots."""
@@ -181,16 +111,6 @@ class Slotted(interface.Stage):
         board.get(profiling.Partition).split.test.open("0" * 16, None)
 
 
-def test_a_slotted_instance_keeps_its_state_and_is_sealed(enrolled, tmp_path):
-    stage = enrolled("slotted", Slotted("kept"))
-    board = Board(tmp_path)
-    assert stage.describe(board) == "kept"
-    with pytest.raises(errors.LeakageError, match="called open"):
-        stage.execute(board)
-    assert board.locked.opened is False
-    assert [e["kind"] for e in board.journal.read()] == ["refused"]
-
-
 class Glance(interface.Stage):
     """Opens the locked rows while the engine asks for its reason."""
 
@@ -204,19 +124,6 @@ class Glance(interface.Stage):
 
     def execute(self, board: Any) -> None:
         del board
-
-
-def test_an_enrolled_stage_cannot_open_the_set_while_described(
-    enrolled, tmp_path
-):
-    stage = enrolled("glance", Glance)
-    board = Board(tmp_path)
-    with pytest.raises(errors.LeakageError, match="called bind"):
-        stage.describe(board)
-    assert board.locked.binding is None
-    assert board.locked.opened is False
-    assert board.partition.split.test is board.locked
-    assert [e["kind"] for e in board.journal.read()] == ["refused"]
 
 
 @dataclasses.dataclass(frozen=True)
@@ -288,44 +195,138 @@ class Count(interface.Stage):
         return Tally(len(board.get(profiling.Partition).split.test))
 
 
-def test_the_product_of_an_enrolled_stage_cannot_open_the_set(
-    enrolled, tmp_path
-):
-    stage = enrolled("carry", Carry)
-    board = Board(tmp_path)
-    made = stage.execute(board)
-    assert isinstance(made, stage.makes)
-    assert isinstance(made, Haul)
-    with pytest.raises(errors.LeakageError, match="called bind"):
+class TestPluginCustody:
+    """The plugin custody tests."""
+
+    @pytest.fixture
+    def enrolled(self):
+        names = []
+
+        def enrol(name: str, item: Any) -> interface.Stage:
+            plugins.REGISTRY.enrol(plugins.Kind.STAGES, name, item)
+            names.append(name)
+            kind = item if isinstance(item, type) else type(item)
+            found = [
+                s for s in defaults.Confined.sequence() if isinstance(s, kind)
+            ]
+            assert len(found) == 1
+            return found[0]
+
+        yield enrol
+        for name in names:
+            plugins.REGISTRY.withdraw(plugins.Kind.STAGES, name)
+
+    @pytest.mark.parametrize("given", ["class", "instance"])
+    def test_an_enrolled_stage_cannot_open_the_locked_set(
+        self, given, enrolled, tmp_path
+    ):
+        Peek.seen.clear()
+        stage = enrolled("peek", Peek if given == "class" else Peek())
+        board = Board(tmp_path)
+        with pytest.raises(errors.LeakageError, match="enrolled stage"):
+            stage.execute(board)
+        assert Peek.seen == {}
+        assert board.locked.binding is None
+        assert board.locked.opened is False
+        assert board.partition.split.test is board.locked
+        refused = [e for e in board.journal.read() if e["kind"] == "refused"]
+        assert len(refused) == 1
+        assert "peek" in refused[0]["reason"].lower()
+        assert "bind" in refused[0]["reason"]
+
+    def test_the_final_evaluation_still_opens_the_set_after_a_refusal(
+        self, enrolled, tmp_path
+    ):
+        stage = enrolled("peek", Peek)
+        board = Board(tmp_path)
+        with pytest.raises(errors.LeakageError):
+            stage.execute(board)
+        locked = board.partition.split.test
+        locked.bind("frozen")
+        assert len(locked.open(locked.mint(), "frozen")[1]) == 3
+
+    def test_an_enrolled_stage_still_sees_the_size_of_the_set(
+        self, enrolled, tmp_path
+    ):
+        stage = enrolled("look", Look)
+        board = Board(tmp_path)
+        stage.execute(board)
+        assert Look.counted == (3, (7, 8, 9), False)
+        assert board.journal.read() == []
+
+    def test_the_enrolled_stage_keeps_its_name_and_its_dependents(
+        self, enrolled
+    ):
+        stage = enrolled("peek", Peek)
+        assert engine.CLASSES.recorded(type(stage)) == "Peek"
+        assert isinstance(stage, Peek)
+        assert stage.state is Peek.state
+        assert stage.requires == Peek.requires
+
+    def test_the_standard_stages_are_not_wrapped(self):
+        for stage in defaults.Confined.sequence():
+            assert type(stage).__module__.startswith("scmle.pipeline.stages")
+            assert not isinstance(stage, defaults.Confined)
+
+    def test_a_slotted_instance_keeps_its_state_and_is_sealed(
+        self, enrolled, tmp_path
+    ):
+        stage = enrolled("slotted", Slotted("kept"))
+        board = Board(tmp_path)
+        assert stage.describe(board) == "kept"
+        with pytest.raises(errors.LeakageError, match="called open"):
+            stage.execute(board)
+        assert board.locked.opened is False
+        assert [e["kind"] for e in board.journal.read()] == ["refused"]
+
+    def test_an_enrolled_stage_cannot_open_the_set_while_described(
+        self, enrolled, tmp_path
+    ):
+        stage = enrolled("glance", Glance)
+        board = Board(tmp_path)
+        with pytest.raises(errors.LeakageError, match="called bind"):
+            stage.describe(board)
+        assert board.locked.binding is None
+        assert board.locked.opened is False
+        assert board.partition.split.test is board.locked
+        assert [e["kind"] for e in board.journal.read()] == ["refused"]
+
+    def test_the_product_of_an_enrolled_stage_cannot_open_the_set(
+        self, enrolled, tmp_path
+    ):
+        stage = enrolled("carry", Carry)
+        board = Board(tmp_path)
+        made = stage.execute(board)
+        assert isinstance(made, stage.makes)
+        assert isinstance(made, Haul)
+        with pytest.raises(errors.LeakageError, match="called bind"):
+            made.apply(board)
+        assert board.locked.binding is None
+        assert board.locked.opened is False
+        assert board.partition.split.test is board.locked
+        assert [e["kind"] for e in board.journal.read()] == ["refused"]
+
+    def test_a_restored_product_of_an_enrolled_stage_cannot_open_the_set(
+        self, enrolled, tmp_path
+    ):
+        stage = enrolled("carry", Carry)
+        board = Board(tmp_path)
+        restored = stage.makes.load(tmp_path / "kept", "digest")
+        assert isinstance(restored, Haul)
+        assert restored.label == "restored"
+        with pytest.raises(errors.LeakageError, match="called bind"):
+            restored.apply(board)
+        assert board.locked.opened is False
+        assert [e["kind"] for e in board.journal.read()] == ["refused"]
+
+    def test_the_product_of_an_enrolled_stage_is_held_under_its_own_type(
+        self, enrolled, tmp_path
+    ):
+        stage = enrolled("count", Count)
+        board = Board(tmp_path)
+        made = stage.execute(board)
         made.apply(board)
-    assert board.locked.binding is None
-    assert board.locked.opened is False
-    assert board.partition.split.test is board.locked
-    assert [e["kind"] for e in board.journal.read()] == ["refused"]
-
-
-def test_a_restored_product_of_an_enrolled_stage_cannot_open_the_set(
-    enrolled, tmp_path
-):
-    stage = enrolled("carry", Carry)
-    board = Board(tmp_path)
-    restored = stage.makes.load(tmp_path / "kept", "digest")
-    assert isinstance(restored, Haul)
-    assert restored.label == "restored"
-    with pytest.raises(errors.LeakageError, match="called bind"):
-        restored.apply(board)
-    assert board.locked.opened is False
-    assert [e["kind"] for e in board.journal.read()] == ["refused"]
-
-
-def test_the_product_of_an_enrolled_stage_is_held_under_its_own_type(
-    enrolled, tmp_path
-):
-    stage = enrolled("count", Count)
-    board = Board(tmp_path)
-    made = stage.execute(board)
-    made.apply(board)
-    assert type(made).__name__ == "Tally"
-    assert board.made == {Tally: made}
-    assert board.made[Tally].count == 3
-    assert board.journal.read() == []
+        assert type(made).__name__ == "Tally"
+        assert board.made == {Tally: made}
+        assert board.made[Tally].count == 3
+        assert board.journal.read() == []

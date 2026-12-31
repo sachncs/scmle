@@ -25,40 +25,40 @@ STORES = {
 }
 
 
-def load():
-    """Imports the script as a module, since `scripts/` is not a package."""
-    spec = importlib.util.spec_from_file_location("parity", SCRIPT)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+class TestParityScript:
+    """The parity script tests."""
 
+    @staticmethod
+    def load():
+        """Imports the script as a module, since `scripts/` is not a package."""
+        spec = importlib.util.spec_from_file_location("parity", SCRIPT)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
 
-def test_every_store_ships_inside_the_package():
-    shipped = {p.name for p in scmle.certificates.DIRECTORY.glob("*.json")}
-    assert shipped == STORES
-    package = ROOT / "scmle"
-    assert scmle.certificates.DIRECTORY.is_relative_to(package)
+    def test_every_store_ships_inside_the_package(self):
+        shipped = {p.name for p in scmle.certificates.DIRECTORY.glob("*.json")}
+        assert shipped == STORES
+        package = ROOT / "scmle"
+        assert scmle.certificates.DIRECTORY.is_relative_to(package)
 
+    def test_every_reader_defaults_to_the_shipped_folder(self):
+        folder = scmle.certificates.DIRECTORY
+        assert settings.STORE_PATH.parent == folder
+        assert certified.STORE_PATH.parent == folder
+        assert certified.SUBGROUP_STORE_PATH.parent == folder
+        assert coverage_slices.STORE_PATH.parent == folder
 
-def test_every_reader_defaults_to_the_shipped_folder():
-    folder = scmle.certificates.DIRECTORY
-    assert settings.STORE_PATH.parent == folder
-    assert certified.STORE_PATH.parent == folder
-    assert certified.SUBGROUP_STORE_PATH.parent == folder
-    assert coverage_slices.STORE_PATH.parent == folder
+    def test_the_survey_finds_every_gate_family(self):
+        found = self.load().survey()
+        assert set(found["stores"]) == STORES
+        assert found["detectors"] == "loaded"
+        assert found["robustness"] == "loaded"
+        assert found["screen"] == "current"
+        assert found["identification"]
+        assert self.load().main() == 0
 
-
-def test_the_survey_finds_every_gate_family():
-    found = load().survey()
-    assert set(found["stores"]) == STORES
-    assert found["detectors"] == "loaded"
-    assert found["robustness"] == "loaded"
-    assert found["screen"] == "current"
-    assert found["identification"]
-    assert load().main() == 0
-
-
-def test_a_missing_store_fails(monkeypatch, tmp_path):
-    module = load()
-    monkeypatch.setattr(scmle.certificates, "DIRECTORY", tmp_path)
-    assert module.main() == 1
+    def test_a_missing_store_fails(self, monkeypatch, tmp_path):
+        module = self.load()
+        monkeypatch.setattr(scmle.certificates, "DIRECTORY", tmp_path)
+        assert module.main() == 1

@@ -25,19 +25,21 @@ SPELLED = (
 FORMER = ("top_models", "exclude_families", "time_budget")
 
 
-@pytest.mark.parametrize(
-    "path", SPELLED, ids=lambda p: str(p.relative_to(ROOT))
-)
-def test_integration_tests_write_current_spellings(path):
-    text = path.read_text(encoding="utf-8")
-    assert not [word for word in FORMER if word in text]
+class TestTidy:
+    """The tidy tests."""
 
+    @pytest.mark.parametrize(
+        "path", SPELLED, ids=lambda p: str(p.relative_to(ROOT))
+    )
+    def test_integration_tests_write_current_spellings(self, path):
+        text = path.read_text(encoding="utf-8")
+        assert not [word for word in FORMER if word in text]
 
-def test_fast_models_read_without_a_former_name():
-    with warnings.catch_warnings():
-        warnings.simplefilter("error", DeprecationWarning)
-        families = support.FAST_MODELS.families
-        loaded = tasks.Candidates.model_validate(
-            {"exclude": {"families": families}}
-        )
-    assert loaded.families == families
+    def test_fast_models_read_without_a_former_name(self):
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", DeprecationWarning)
+            families = support.FAST_MODELS.families
+            loaded = tasks.Candidates.model_validate(
+                {"exclude": {"families": families}}
+            )
+        assert loaded.families == families

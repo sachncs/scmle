@@ -65,54 +65,55 @@ class Journal:
         self.notes.append((work, reason))
 
 
-def board(source, governor):
-    data = types.SimpleNamespace(training="stream", target="y")
-    validation = types.SimpleNamespace(seed=0, test=0.0)
-    spec = types.SimpleNamespace(data=data, validation=validation)
-    intake = types.SimpleNamespace(stream=(source, None))
-    return types.SimpleNamespace(
-        get=lambda kind: intake if kind is ingestion.Intake else None,
-        services=types.SimpleNamespace(spec=spec, governor=governor),
-        journal=Journal(),
-    )
+class TestRelearnBound:
+    """The relearn bound tests."""
 
+    @staticmethod
+    def board(source, governor):
+        data = types.SimpleNamespace(training="stream", target="y")
+        validation = types.SimpleNamespace(seed=0, test=0.0)
+        spec = types.SimpleNamespace(data=data, validation=validation)
+        intake = types.SimpleNamespace(stream=(source, None))
+        return types.SimpleNamespace(
+            get=lambda kind: intake if kind is ingestion.Intake else None,
+            services=types.SimpleNamespace(spec=spec, governor=governor),
+            journal=Journal(),
+        )
 
-def fitted():
-    model = pipeline.Pipeline(
-        [
-            ("scale", preprocessing.StandardScaler()),
-            ("model", linear_model.SGDClassifier(random_state=0)),
-        ]
-    )
-    x = numpy.linspace(-1, 1, 20)
-    return model.fit(pandas.DataFrame({"x": x}), (x > 0) * 1)
+    @staticmethod
+    def fitted():
+        model = pipeline.Pipeline(
+            [
+                ("scale", preprocessing.StandardScaler()),
+                ("model", linear_model.SGDClassifier(random_state=0)),
+            ]
+        )
+        x = numpy.linspace(-1, 1, 20)
+        return model.fit(pandas.DataFrame({"x": x}), (x > 0) * 1)
 
+    @pytest.fixture
+    def held(self, monkeypatch):
+        monkeypatch.setattr(cost.Schedule, "hold", lambda self: 10.0)
 
-@pytest.fixture
-def held(monkeypatch):
-    monkeypatch.setattr(cost.Schedule, "hold", lambda self: 10.0)
+    def test_the_pass_ends_once_the_stage_end_has_passed(self, held):
+        source = Source()
+        # Before batch 1 and 2 time is left beyond the reserve; before batch 3
+        # it is not.
+        run = self.board(source, Governor([100.0, 50.0, 5.0]))
+        assessment.Assessment().relearn(run, self.fitted())
+        assert source.read == 3
+        [(kind, ignored, data)] = run.journal.events
+        assert kind == "training.streamed"
+        assert data["rows"] == 2 * BATCH
+        [(work, reason)] = run.journal.notes
+        assert work == "relearn"
+        assert f"{2 * BATCH} development rows" in reason
 
-
-def test_the_pass_ends_once_the_stage_end_has_passed(held):
-    source = Source()
-    # Before batch 1 and 2 time is left beyond the reserve; before batch 3
-    # it is not.
-    run = board(source, Governor([100.0, 50.0, 5.0]))
-    assessment.Assessment().relearn(run, fitted())
-    assert source.read == 3
-    [(kind, ignored, data)] = run.journal.events
-    assert kind == "training.streamed"
-    assert data["rows"] == 2 * BATCH
-    [(work, reason)] = run.journal.notes
-    assert work == "relearn"
-    assert f"{2 * BATCH} development rows" in reason
-
-
-def test_the_pass_reads_every_batch_while_time_is_left(held):
-    source = Source()
-    run = board(source, Governor([100.0] * BATCHES))
-    assessment.Assessment().relearn(run, fitted())
-    assert source.read == BATCHES
-    [(ignored, ignored, data)] = run.journal.events
-    assert data["rows"] == BATCHES * BATCH
-    assert not run.journal.notes
+    def test_the_pass_reads_every_batch_while_time_is_left(self, held):
+        source = Source()
+        run = self.board(source, Governor([100.0] * BATCHES))
+        assessment.Assessment().relearn(run, self.fitted())
+        assert source.read == BATCHES
+        [(ignored, ignored, data)] = run.journal.events
+        assert data["rows"] == BATCHES * BATCH
+        assert not run.journal.notes

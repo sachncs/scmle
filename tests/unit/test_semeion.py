@@ -34,66 +34,68 @@ FIDELITY = 0.85
 BUDGET = 30
 
 
-def table(seed: int = 0) -> pandas.DataFrame:
-    """A semeion-shaped table: binary pixels and a ten-class label.
+class TestSemeion:
+    """The semeion tests."""
 
-    Args:
-        seed: Seed of the generator.
+    @staticmethod
+    def table(seed: int = 0) -> pandas.DataFrame:
+        """A semeion-shaped table: binary pixels and a ten-class label.
 
-    Returns:
-        `ROWS` rows of `COLUMNS` 0/1 integer columns `V1..` and a `Class`
-        label 1-10, with the classes balanced.
-    """
-    generator = numpy.random.default_rng(seed)
-    prototypes = generator.integers(0, 2, size=(CLASSES, COLUMNS))
-    labels = numpy.arange(ROWS) % CLASSES
-    generator.shuffle(labels)
-    keep = generator.random((ROWS, COLUMNS)) < FIDELITY
-    noise = generator.integers(0, 2, size=(ROWS, COLUMNS))
-    pixels = numpy.where(keep, prototypes[labels], noise)
-    frame = pandas.DataFrame(
-        pixels, columns=[f"V{index + 1}" for index in range(COLUMNS)]
-    )
-    frame["Class"] = (labels + 1).astype(str)
-    return frame
+        Args:
+            seed: Seed of the generator.
 
+        Returns:
+            `ROWS` rows of `COLUMNS` 0/1 integer columns `V1..` and a `Class`
+            label 1-10, with the classes balanced.
+        """
+        generator = numpy.random.default_rng(seed)
+        prototypes = generator.integers(0, 2, size=(CLASSES, COLUMNS))
+        labels = numpy.arange(ROWS) % CLASSES
+        generator.shuffle(labels)
+        keep = generator.random((ROWS, COLUMNS)) < FIDELITY
+        noise = generator.integers(0, 2, size=(ROWS, COLUMNS))
+        pixels = numpy.where(keep, prototypes[labels], noise)
+        frame = pandas.DataFrame(
+            pixels, columns=[f"V{index + 1}" for index in range(COLUMNS)]
+        )
+        frame["Class"] = (labels + 1).astype(str)
+        return frame
 
-def kill(supervisor, function, argument):
-    """Stands in for `Supervisor.run` on a machine too loaded to finish.
+    @staticmethod
+    def kill(supervisor, function, argument):
+        """Stands in for `Supervisor.run` on a machine too loaded to finish.
 
-    Raises:
-        TrialError: Always, with the message the supervisor writes when
-            the hard time ceiling kills a trial.
-    """
-    raise limits.TrialError(
-        f"trial exceeded its {supervisor.ceiling:.1f}s "
-        f"{limits.CEILING} and was killed"
-    )
+        Raises:
+            TrialError: Always, with the message the supervisor writes when
+                the hard time ceiling kills a trial.
+        """
+        raise limits.TrialError(
+            f"trial exceeded its {supervisor.ceiling:.1f}s "
+            f"{limits.CEILING} and was killed"
+        )
 
-
-def test_a_semeion_shaped_table_yields_a_model(tmp_path):
-    result = project.Project(
-        data=table(),
-        target="Class",
-        budget=BUDGET,
-        directory=tmp_path,
-        task="classification",
-    ).run()
-    assert result.model
-
-
-def test_a_first_chunk_killed_at_its_ceiling_refuses_at_the_gate(
-    tmp_path, monkeypatch
-):
-    monkeypatch.setattr(limits.Supervisor, "run", kill)
-    with pytest.raises(errors.BlockedError) as raised:
-        project.Project(
-            data=table(),
+    def test_a_semeion_shaped_table_yields_a_model(self, tmp_path):
+        result = project.Project(
+            data=self.table(),
             target="Class",
             budget=BUDGET,
             directory=tmp_path,
             task="classification",
         ).run()
-    assert "left no time for a first trial" in str(raised.value)
-    assert limits.CEILING in str(raised.value)
-    assert raised.value.details["smallest_budget_seconds"] > 0
+        assert result.model
+
+    def test_a_first_chunk_killed_at_its_ceiling_refuses_at_the_gate(
+        self, tmp_path, monkeypatch
+    ):
+        monkeypatch.setattr(limits.Supervisor, "run", self.kill)
+        with pytest.raises(errors.BlockedError) as raised:
+            project.Project(
+                data=self.table(),
+                target="Class",
+                budget=BUDGET,
+                directory=tmp_path,
+                task="classification",
+            ).run()
+        assert "left no time for a first trial" in str(raised.value)
+        assert limits.CEILING in str(raised.value)
+        assert raised.value.details["smallest_budget_seconds"] > 0

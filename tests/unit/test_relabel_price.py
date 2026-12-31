@@ -35,65 +35,69 @@ class Governor:
         self.priced.append(seconds)
 
 
-def board(governor):
-    split = types.SimpleNamespace(
-        features=pandas.DataFrame({"x": range(DEVELOPED)}),
-        target=pandas.Series([0, 1] * (DEVELOPED // 2)),
-        manifest=types.SimpleNamespace(folds=[None] * FOLDS),
-    )
-    metric = types.SimpleNamespace(scorer=lambda positive: None)
-    products = {
-        labelling.Resolution: types.SimpleNamespace(
-            unlabeled=pandas.DataFrame({"x": range(UNLABELED)})
-        ),
-        profiling.Partition: types.SimpleNamespace(
-            split=split,
-            task="binary",
-            metric=metric,
-            profile=types.SimpleNamespace(plan=None),
-        ),
-        ingestion.Intake: types.SimpleNamespace(
-            kind=types.SimpleNamespace(featurise=None)
-        ),
-    }
-    data = types.SimpleNamespace(unlabeled="pseudo_label", confidence=0.9)
-    spec = types.SimpleNamespace(
-        data=data, validation=types.SimpleNamespace(seed=0)
-    )
-    return types.SimpleNamespace(
-        get=products.__getitem__,
-        services=types.SimpleNamespace(
-            spec=spec,
-            governor=governor,
-            registry=types.SimpleNamespace(get=lambda name: None),
-        ),
-    )
+class TestRelabelPrice:
+    """The relabel price tests."""
 
+    @staticmethod
+    def board(governor):
+        split = types.SimpleNamespace(
+            features=pandas.DataFrame({"x": range(DEVELOPED)}),
+            target=pandas.Series([0, 1] * (DEVELOPED // 2)),
+            manifest=types.SimpleNamespace(folds=[None] * FOLDS),
+        )
+        metric = types.SimpleNamespace(scorer=lambda positive: None)
+        products = {
+            labelling.Resolution: types.SimpleNamespace(
+                unlabeled=pandas.DataFrame({"x": range(UNLABELED)})
+            ),
+            profiling.Partition: types.SimpleNamespace(
+                split=split,
+                task="binary",
+                metric=metric,
+                profile=types.SimpleNamespace(plan=None),
+            ),
+            ingestion.Intake: types.SimpleNamespace(
+                kind=types.SimpleNamespace(featurise=None)
+            ),
+        }
+        data = types.SimpleNamespace(unlabeled="pseudo_label", confidence=0.9)
+        spec = types.SimpleNamespace(
+            data=data, validation=types.SimpleNamespace(seed=0)
+        )
+        return types.SimpleNamespace(
+            get=products.__getitem__,
+            services=types.SimpleNamespace(
+                spec=spec,
+                governor=governor,
+                registry=types.SimpleNamespace(get=lambda name: None),
+            ),
+        )
 
-@pytest.fixture
-def judged(monkeypatch):
-    """Runs the step with each check called once and the judgement empty."""
+    @pytest.fixture
+    def judged(self, monkeypatch):
+        """Runs the step with each check called once and the judgement empty."""
 
-    def judge(*args):
-        args[-1]()
+        def judge(*args):
+            args[-1]()
 
-    monkeypatch.setattr(pseudo_labeling.Outcome, "judge", judge)
-    monkeypatch.setattr(
-        cost.Schedule, "foldcost", staticmethod(lambda trial: FOLD)
-    )
-    monkeypatch.setattr(cost.Schedule, "hold", lambda self: 0.0)
-    monkeypatch.setattr(
-        strategies.Strategy,
-        "lookup",
-        lambda name: types.SimpleNamespace(build=lambda *a, **k: None),
-    )
+        monkeypatch.setattr(pseudo_labeling.Outcome, "judge", judge)
+        monkeypatch.setattr(
+            cost.Schedule, "foldcost", staticmethod(lambda trial: FOLD)
+        )
+        monkeypatch.setattr(cost.Schedule, "hold", lambda self: 0.0)
+        monkeypatch.setattr(
+            strategies.Strategy,
+            "lookup",
+            lambda name: types.SimpleNamespace(build=lambda *a, **k: None),
+        )
 
-
-def test_a_fold_is_priced_as_a_plain_and_a_self_trained_fit(judged):
-    governor = Governor()
-    selected = types.SimpleNamespace(
-        strategy="plain", model="m", params={}, folds=[], seconds=1.0
-    )
-    assessment.Assessment().pseudolabel(board(governor), selected, None)
-    rows = DEVELOPED * (FOLDS - 1) / FOLDS
-    assert governor.priced == [pytest.approx(FOLD * (2 + UNLABELED / rows))]
+    def test_a_fold_is_priced_as_a_plain_and_a_self_trained_fit(self, judged):
+        governor = Governor()
+        selected = types.SimpleNamespace(
+            strategy="plain", model="m", params={}, folds=[], seconds=1.0
+        )
+        assessment.Assessment().pseudolabel(
+            self.board(governor), selected, None
+        )
+        rows = DEVELOPED * (FOLDS - 1) / FOLDS
+        assert governor.priced == [pytest.approx(FOLD * (2 + UNLABELED / rows))]

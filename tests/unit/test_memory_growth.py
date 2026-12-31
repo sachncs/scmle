@@ -96,41 +96,44 @@ print(json.dumps({
 """
 
 
-def probe(rows):
-    """Runs the probe in a fresh process.
+class TestMemoryGrowth:
+    """The memory growth tests."""
 
-    Returns:
-        The process's peak resident set in bytes and the table's size in bytes.
-    """
-    done = subprocess.run(
-        [sys.executable, "-c", PROBE, str(rows), str(BUDGET_SECONDS)],
-        capture_output=True,
-        check=False,
-        cwd=ROOT,
-        text=True,
-        timeout=PROBE_TIMEOUT_SECONDS,
-    )
-    assert done.returncode == 0, (
-        f"the {rows}-row probe exited {done.returncode}:\n{done.stderr[-3000:]}"
-    )
-    reported = json.loads(done.stdout.strip().splitlines()[-1])
-    unit = 1 if sys.platform == "darwin" else KILOBYTE
-    return reported["peak"] * unit, reported["table"]
+    @staticmethod
+    def probe(rows):
+        """Runs the probe in a fresh process.
 
+        Returns:
+            The process's peak resident set in bytes and the table's size in bytes.
+        """
+        done = subprocess.run(
+            [sys.executable, "-c", PROBE, str(rows), str(BUDGET_SECONDS)],
+            capture_output=True,
+            check=False,
+            cwd=ROOT,
+            text=True,
+            timeout=PROBE_TIMEOUT_SECONDS,
+        )
+        assert done.returncode == 0, (
+            f"the {rows}-row probe exited {done.returncode}:\n{done.stderr[-3000:]}"
+        )
+        reported = json.loads(done.stdout.strip().splitlines()[-1])
+        unit = 1 if sys.platform == "darwin" else KILOBYTE
+        return reported["peak"] * unit, reported["table"]
 
-@pytest.mark.timeout(2 * PROBE_TIMEOUT_SECONDS + 60)
-@pytest.mark.skipif(
-    sys.platform == "win32",
-    reason="the probe reads resource.getrusage, which Windows does not have",
-)
-def test_peak_memory_grows_by_a_bounded_amount_per_row():
-    small_peak = probe(SMALL_ROWS)[0]
-    large_peak, large_table = probe(LARGE_ROWS)
-    growth_per_row = (large_peak - small_peak) / (LARGE_ROWS - SMALL_ROWS)
-    table_per_row = large_table / LARGE_ROWS
-    assert growth_per_row > 0
-    assert growth_per_row <= CEILING_TABLE_MULTIPLE * table_per_row, (
-        f"peak memory grows {growth_per_row:.0f} bytes per row, "
-        f"{growth_per_row / table_per_row:.1f} times the table's "
-        f"{table_per_row:.0f} bytes per row"
+    @pytest.mark.timeout(2 * PROBE_TIMEOUT_SECONDS + 60)
+    @pytest.mark.skipif(
+        sys.platform == "win32",
+        reason="the probe reads resource.getrusage, which Windows does not have",
     )
+    def test_peak_memory_grows_by_a_bounded_amount_per_row(self):
+        small_peak = self.probe(SMALL_ROWS)[0]
+        large_peak, large_table = self.probe(LARGE_ROWS)
+        growth_per_row = (large_peak - small_peak) / (LARGE_ROWS - SMALL_ROWS)
+        table_per_row = large_table / LARGE_ROWS
+        assert growth_per_row > 0
+        assert growth_per_row <= CEILING_TABLE_MULTIPLE * table_per_row, (
+            f"peak memory grows {growth_per_row:.0f} bytes per row, "
+            f"{growth_per_row / table_per_row:.1f} times the table's "
+            f"{table_per_row:.0f} bytes per row"
+        )

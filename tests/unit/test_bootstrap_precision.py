@@ -93,7 +93,7 @@ class TestPrecision:
 
     def test_grouped_interval_is_studentized_around_the_scorer(self):
         inputs = dataclasses.replace(
-            test_diagnostics.make_clustered_inputs(),
+            test_diagnostics.Diagnostics.make_clustered_inputs(),
             metric=metrics.CATALOG.resolve("pr_auc", tasks.Task.BINARY),
         )
         sample = bootstrap.Sample.align(inputs)

@@ -6,8 +6,7 @@ import json
 import pytest
 
 from scmle.contracts import reliability
-from tests.unit.test_reliability_contracts import make_evidence
-from tests.unit.test_reliability_contracts import make_plan
+from tests.unit.test_reliability_contracts import ReliabilityContracts
 
 DECLARED = (
     (
@@ -103,165 +102,181 @@ DECLARED = (
 )
 
 
-def test_the_declared_fault_plan_is_exactly_the_reviewed_table():
-    plans = reliability.Plan.drills()
+class TestReliabilityMutants:
+    """The reliability mutants tests."""
 
-    assert (
-        tuple(
-            (
-                plan.scenario.name,
-                plan.outcome.name,
-                plan.recoverability.name,
-                plan.requirements,
+    def test_the_declared_fault_plan_is_exactly_the_reviewed_table(self):
+        plans = reliability.Plan.drills()
+
+        assert (
+            tuple(
+                (
+                    plan.scenario.name,
+                    plan.outcome.name,
+                    plan.recoverability.name,
+                    plan.requirements,
+                )
+                for plan in plans
             )
-            for plan in plans
+            == DECLARED
         )
-        == DECLARED
-    )
-    assert all(plan.blocking is True for plan in plans)
+        assert all(plan.blocking is True for plan in plans)
 
+    def test_plan_enum_fields_are_type_checked_under_their_own_names(self):
+        good = {
+            "scenario": reliability.Contingency.PROCESS_DEATH,
+            "outcome": (reliability.Expectation.RESUME_DURABLE_CHECKPOINT),
+            "recoverability": reliability.Recoverability.AUTOMATIC,
+            "requirements": ("a",),
+            "blocking": True,
+            "verification": reliability.Verification.PLANNED,
+        }
+        for name, expected in (
+            ("scenario", "Contingency"),
+            ("outcome", "Expectation"),
+            ("recoverability", "Recoverability"),
+            ("verification", "Verification"),
+        ):
+            with pytest.raises(TypeError, match=f"^{name} must be {expected}$"):
+                reliability.Plan(**{**good, name: "wrong"})
+        with pytest.raises(TypeError, match="blocking must be bool"):
+            reliability.Plan(**{**good, "blocking": 1})
 
-def test_plan_enum_fields_are_type_checked_under_their_own_names():
-    good = {
-        "scenario": reliability.Contingency.PROCESS_DEATH,
-        "outcome": (reliability.Expectation.RESUME_DURABLE_CHECKPOINT),
-        "recoverability": reliability.Recoverability.AUTOMATIC,
-        "requirements": ("a",),
-        "blocking": True,
-        "verification": reliability.Verification.PLANNED,
-    }
-    for name, expected in (
-        ("scenario", "Contingency"),
-        ("outcome", "Expectation"),
-        ("recoverability", "Recoverability"),
-        ("verification", "Verification"),
-    ):
-        with pytest.raises(TypeError, match=f"^{name} must be {expected}$"):
-            reliability.Plan(**{**good, name: "wrong"})
-    with pytest.raises(TypeError, match="blocking must be bool"):
-        reliability.Plan(**{**good, "blocking": 1})
+    def test_blank_or_non_text_requirements_are_rejected_individually(self):
+        with pytest.raises(ValueError, match="must contain text"):
+            reliability.Plan.require(("ok", " "))
+        with pytest.raises(ValueError, match="must contain text"):
+            reliability.Plan.require(("ok", 3))
+        with pytest.raises(ValueError, match="must be unique"):
+            reliability.Plan.require(("ok", "ok"))
+        with pytest.raises(ValueError, match="must not be empty"):
+            reliability.Plan.require(())
+        reliability.Plan.require(("ok", "also"))
 
-
-def test_blank_or_non_text_requirements_are_rejected_individually():
-    with pytest.raises(ValueError, match="must contain text"):
-        reliability.Plan.require(("ok", " "))
-    with pytest.raises(ValueError, match="must contain text"):
-        reliability.Plan.require(("ok", 3))
-    with pytest.raises(ValueError, match="must be unique"):
-        reliability.Plan.require(("ok", "ok"))
-    with pytest.raises(ValueError, match="must not be empty"):
-        reliability.Plan.require(())
-    reliability.Plan.require(("ok", "also"))
-
-
-def test_plan_error_messages_name_the_gap():
-    with pytest.raises(
-        ValueError, match=r"^verification status requires execution evidence$"
-    ):
-        make_plan(status=reliability.Verification.FAILED)
-    with pytest.raises(
-        ValueError,
-        match=r"^passed scenario is missing evidence requirements: "
-        "checkpoint_resume$",
-    ):
-        make_plan(
-            status=reliability.Verification.PASSED,
-            evidence=(make_evidence("process_termination"),),
-        )
-    with pytest.raises(
-        ValueError,
-        match=r"^passed scenario requires safe outcome evidence only$",
-    ):
-        make_plan(
-            status=reliability.Verification.PASSED,
-            evidence=(
-                make_evidence("process_termination"),
-                make_evidence(
-                    "checkpoint_resume",
-                    reliability.Outcome.INCONCLUSIVE,
+    def test_plan_error_messages_name_the_gap(self):
+        with pytest.raises(
+            ValueError,
+            match=r"^verification status requires execution evidence$",
+        ):
+            ReliabilityContracts.make_plan(
+                status=reliability.Verification.FAILED
+            )
+        with pytest.raises(
+            ValueError,
+            match=r"^passed scenario is missing evidence requirements: "
+            "checkpoint_resume$",
+        ):
+            ReliabilityContracts.make_plan(
+                status=reliability.Verification.PASSED,
+                evidence=(
+                    ReliabilityContracts.make_evidence("process_termination"),
                 ),
-            ),
+            )
+        with pytest.raises(
+            ValueError,
+            match=r"^passed scenario requires safe outcome evidence only$",
+        ):
+            ReliabilityContracts.make_plan(
+                status=reliability.Verification.PASSED,
+                evidence=(
+                    ReliabilityContracts.make_evidence("process_termination"),
+                    ReliabilityContracts.make_evidence(
+                        "checkpoint_resume",
+                        reliability.Outcome.INCONCLUSIVE,
+                    ),
+                ),
+            )
+
+    def test_plan_round_trip_keeps_status_and_evidence(self):
+        evidence = (
+            ReliabilityContracts.make_evidence("process_termination"),
+            ReliabilityContracts.make_evidence("checkpoint_resume"),
+        )
+        plan = ReliabilityContracts.make_plan(
+            status=reliability.Verification.PASSED, evidence=evidence
         )
 
+        restored = reliability.Plan.decode(plan.encode())
 
-def test_plan_round_trip_keeps_status_and_evidence():
-    evidence = (
-        make_evidence("process_termination"),
-        make_evidence("checkpoint_resume"),
-    )
-    plan = make_plan(status=reliability.Verification.PASSED, evidence=evidence)
+        assert restored == plan
+        assert restored.verification is reliability.Verification.PASSED
+        assert restored.evidence == evidence
 
-    restored = reliability.Plan.decode(plan.encode())
-
-    assert restored == plan
-    assert restored.verification is reliability.Verification.PASSED
-    assert restored.evidence == evidence
-
-
-def test_record_evidence_validates_its_input_with_specific_messages():
-    registry = reliability.Registry.prerelease()
-    scenario = reliability.Contingency.PROCESS_DEATH
-    with pytest.raises(
-        ValueError, match=r"^evidence must be a non-empty tuple$"
-    ):
-        registry.log(scenario, ())
-    with pytest.raises(
-        ValueError, match=r"^evidence must be a non-empty tuple$"
-    ):
-        registry.log(scenario, [make_evidence("process_termination")])
-    other = dataclasses.replace(
-        make_evidence("checkpoint_resume"), execution="different"
-    )
-    with pytest.raises(
-        ValueError,
-        match=r"^evidence for one scenario must share an execution$",
-    ):
-        registry.log(scenario, (make_evidence("process_termination"), other))
-    with pytest.raises(
-        ValueError,
-        match=r"^evidence has unexpected requirements: a_extra, b_extra$",
-    ):
-        registry.log(
-            scenario,
-            (make_evidence("b_extra"), make_evidence("a_extra")),
+    def test_record_evidence_validates_its_input_with_specific_messages(self):
+        registry = reliability.Registry.prerelease()
+        scenario = reliability.Contingency.PROCESS_DEATH
+        with pytest.raises(
+            ValueError, match=r"^evidence must be a non-empty tuple$"
+        ):
+            registry.log(scenario, ())
+        with pytest.raises(
+            ValueError, match=r"^evidence must be a non-empty tuple$"
+        ):
+            registry.log(
+                scenario,
+                [ReliabilityContracts.make_evidence("process_termination")],
+            )
+        other = dataclasses.replace(
+            ReliabilityContracts.make_evidence("checkpoint_resume"),
+            execution="different",
         )
+        with pytest.raises(
+            ValueError,
+            match=r"^evidence for one scenario must share an execution$",
+        ):
+            registry.log(
+                scenario,
+                (
+                    ReliabilityContracts.make_evidence("process_termination"),
+                    other,
+                ),
+            )
+        with pytest.raises(
+            ValueError,
+            match=r"^evidence has unexpected requirements: a_extra, b_extra$",
+        ):
+            registry.log(
+                scenario,
+                (
+                    ReliabilityContracts.make_evidence("b_extra"),
+                    ReliabilityContracts.make_evidence("a_extra"),
+                ),
+            )
 
+    def test_incomplete_registry_names_missing_scenarios_in_value_order(self):
+        registry = reliability.Registry()
+        registry.register(ReliabilityContracts.make_plan())
 
-def test_incomplete_registry_names_missing_scenarios_in_value_order():
-    registry = reliability.Registry()
-    registry.register(make_plan())
+        with pytest.raises(ValueError) as info:
+            registry.insist()
 
-    with pytest.raises(ValueError) as info:
-        registry.insist()
+        names = str(info.value).split(": ", 1)[1].split(", ")
+        assert names == sorted(names)
+        assert "process_death" not in names
+        assert len(names) == len(reliability.Contingency) - 1
 
-    names = str(info.value).split(": ", 1)[1].split(", ")
-    assert names == sorted(names)
-    assert "process_death" not in names
-    assert len(names) == len(reliability.Contingency) - 1
+    def test_canonize_escapes_non_ascii_evidence_text(self):
+        registry = reliability.Registry.prerelease()
+        scenario = reliability.Contingency.PROCESS_DEATH
+        evidence = dataclasses.replace(
+            ReliabilityContracts.make_evidence("process_termination"),
+            observation="résumé",
+        )
+        registry.log(scenario, (evidence,))
 
+        text = registry.canonize()
 
-def test_canonize_escapes_non_ascii_evidence_text():
-    registry = reliability.Registry.prerelease()
-    scenario = reliability.Contingency.PROCESS_DEATH
-    evidence = dataclasses.replace(
-        make_evidence("process_termination"), observation="résumé"
-    )
-    registry.log(scenario, (evidence,))
+        assert text.isascii()
+        assert "r\\u00e9sum\\u00e9" in text
 
-    text = registry.canonize()
+    def test_canonize_is_compact_sorted_ascii(self):
+        registry = reliability.Registry.prerelease()
+        text = registry.canonize()
 
-    assert text.isascii()
-    assert "r\\u00e9sum\\u00e9" in text
-
-
-def test_canonize_is_compact_sorted_ascii():
-    registry = reliability.Registry.prerelease()
-    text = registry.canonize()
-
-    assert ", " not in text and ": " not in text
-    record = json.loads(text)
-    assert text == json.dumps(
-        record, ensure_ascii=True, separators=(",", ":"), sort_keys=True
-    )
-    unsorted_dump = json.dumps(registry.encode(), separators=(",", ":"))
-    assert text != unsorted_dump
+        assert ", " not in text and ": " not in text
+        record = json.loads(text)
+        assert text == json.dumps(
+            record, ensure_ascii=True, separators=(",", ":"), sort_keys=True
+        )
+        unsorted_dump = json.dumps(registry.encode(), separators=(",", ":"))
+        assert text != unsorted_dump
