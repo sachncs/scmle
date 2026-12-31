@@ -7,12 +7,14 @@ build on the same base class in `scmle.explainability`.
 """
 
 import abc
+from collections.abc import Mapping
 import dataclasses
 import logging
 import time
 from typing import Any
 from typing import cast
 from typing import ClassVar
+from typing import Self
 
 import numpy
 import pandas
@@ -56,6 +58,10 @@ MARGIN = 1.5
 # processes on 12 cores (macOS arm64, 2026-12-04); this is three times the
 # loaded maximum, rounded up, as `STALL_SECONDS` in the summary stage is.
 DISPATCH_SECONDS = 0.035
+# The config section holding the release gate variables (`assurance.gates`),
+# which a diagnostic naming them in `variables` holds as its own bars, so a
+# probe and the gate that judges it read one value.
+GATES = "gates"
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
@@ -86,6 +92,10 @@ class Input:
             reduce or skip what cannot fit, saying so (None = no limit).
         pace: Seconds one prediction over the evaluation rows takes, as
             timed by `Suite.run` (None = not timed).
+        profile: The development rows' dataset profile, holding the
+            results of the checks run before training (the leakage
+            screen, the label-noise check), for the probes that report
+            them; None when the caller passes none.
     """
 
     estimator: Any
@@ -102,6 +112,7 @@ class Input:
     sensitive: tuple[str, ...] = ()
     deadline: float | None = None
     pace: float | None = None
+    profile: data.Portrait | None = None
 
     @staticmethod
     def clock() -> float:
@@ -165,6 +176,10 @@ class Diagnostic(abc.ABC):
         rowcost: Further seconds per evaluation row.
         units: Equal parts the full report divides into; the smallest
             useful report is one of them.
+        variables: Release gate variables (`assurance.gates`) the
+            diagnostic holds as its own bars, each in the attribute of the
+            same name, so the probe and the gate judging it read one value
+            (`configure`).
     """
 
     name: ClassVar[str]
@@ -173,6 +188,7 @@ class Diagnostic(abc.ABC):
     passes: ClassVar[float] = 1.0
     rowcost: ClassVar[float] = 0.0
     units: ClassVar[int] = 1
+    variables: ClassVar[tuple[str, ...]] = ()
 
     @staticmethod
     def skipped(reason: str) -> dict[str, str | bool]:
@@ -188,6 +204,26 @@ class Diagnostic(abc.ABC):
             release gates read as an unavailable diagnostic.
         """
         return {"available": False, "skipped": True, "reason": reason}
+
+    @classmethod
+    def configure(cls, sections: Mapping[str, Mapping[str, Any]]) -> Self:
+        """Builds the diagnostic from the config sections it reads.
+
+        Args:
+            sections: Config section name to its fields (the holistic
+                lineup's `assessment.Lineup.sections`).
+
+        Returns:
+            The diagnostic at its defaults, with each of its `variables`
+            the `gates` section declares (`GATES`) set from it; the
+            fairness probes override this and read `fairness`.
+        """
+        built = cls()
+        declared = sections.get(GATES) or {}
+        for name in cls.variables:
+            if declared.get(name) is not None:
+                setattr(built, name, declared[name])
+        return built
 
     def estimate(self, inputs: Input) -> float:
         """Predicts the seconds of the full report.
