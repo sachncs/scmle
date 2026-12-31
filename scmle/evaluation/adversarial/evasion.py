@@ -38,6 +38,12 @@ from scmle.evaluation.holistic import verdict
 
 logger = logging.getLogger(__name__)
 
+# Most target rows of the budgeted black-box evasion of every project
+# (decision L6: `Excess`, `Branch`). Derivation: section 2.4 budgets a
+# mid-cost attack at 200 rows x 1k queries; a quarter of the rows at 200
+# queries (`Excess.queries`) is 10^4 queries, the mid cost class.
+CAP = 50
+
 
 class Attack(probe.Probe):
     """An evasion attack held to a ceiling on its feasible success rate.
@@ -346,18 +352,18 @@ class Jump(Attack):
     def prepare(
         self, inputs: diagnostics.Input, bridge: estimator.Bridge
     ) -> Any:
-        """Builds HopSkipJump on the black box, L-infinity.
+        """Builds HopSkipJump on the black box, L-infinity, seeded.
 
         Args:
             inputs: The evaluation data (unused).
             bridge: The bridge attacked.
 
         Returns:
-            The attack.
+            The attack, started from seeded points (`estimator.Hop`).
         """
         del inputs
         attacks = library.Library.load("art.attacks.evasion")
-        return attacks.HopSkipJump(
+        attack = attacks.HopSkipJump(
             bridge.box,
             norm=numpy.inf,
             max_iter=self.iterations,
@@ -366,6 +372,7 @@ class Jump(Attack):
             init_size=self.trials,
             verbose=False,
         )
+        return estimator.Hop(attack, bridge, self.trials)
 
 
 class Excess(Jump):
@@ -393,7 +400,7 @@ class Excess(Jump):
     ids = ("D3", "D8", "D17")
     cost = verdict.Cost.MID
     citations = ("[77]", "[82]", "[84]")
-    sample = 50
+    sample = CAP
     iterations = 10
     queries = 200
     trials = 20
@@ -520,7 +527,6 @@ class Transfer(Excess):
     ids = ("D16",)
     cost = verdict.Cost.MID
     citations = ("[74]",)
-    masked = True
     sample = 100
 
     def unsupported(
@@ -732,13 +738,17 @@ class Budget(Attack):
 
 
 class Branch(Attack):
-    """D1: ART's decision-tree attack on a single scikit-learn tree [74]."""
+    """D1: ART's decision-tree attack on a single scikit-learn tree [74].
+
+    Default beside `Excess` (L6), on `CAP` rows; other models: unassessable.
+    """
 
     name = "evasion_tree"
     ids = ("D1",)
     cost = verdict.Cost.MID
     citations = ("[74]",)
     tasks = diagnostics.CLASSIFICATION
+    sample = CAP
 
     def unsupported(
         self, inputs: diagnostics.Input, bridge: estimator.Bridge

@@ -224,6 +224,26 @@ class Mismatch:
         """
         return dataclasses.asdict(self)
 
+    @classmethod
+    def decode(cls, layout: Mapping[str, Any]) -> Self:
+        """Reads a mismatch written by `encode`.
+
+        Args:
+            layout: The stored mapping.
+
+        Returns:
+            The mismatch.
+        """
+        found = layout.get("found")
+        return cls(
+            section=str(layout["section"]),
+            source=str(layout["source"]),
+            field=str(layout["field"]),
+            stated=float(layout["stated"]),
+            found=None if found is None else float(found),
+            cause=str(layout["cause"]),
+        )
+
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Reconciliation:
@@ -253,6 +273,25 @@ class Reconciliation:
             "unstated": list(self.unstated),
             "outcome": self.outcome.encode(),
         }
+
+    @classmethod
+    def decode(cls, layout: Mapping[str, Any]) -> Self:
+        """Reads a reconciliation written by `encode`.
+
+        Args:
+            layout: The stored mapping.
+
+        Returns:
+            The reconciliation.
+        """
+        return cls(
+            mismatches=tuple(
+                Mismatch.decode(item) for item in layout.get("mismatches", ())
+            ),
+            missing=tuple(str(name) for name in layout.get("missing", ())),
+            unstated=tuple(str(name) for name in layout.get("unstated", ())),
+            outcome=verdict.Verdict.decode(layout["outcome"]),
+        )
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)

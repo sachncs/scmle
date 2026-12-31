@@ -496,6 +496,79 @@ class Opaque(Bridge):
         return self.box
 
 
+class Hop:
+    """HopSkipJump started from seeded points, so a run replays.
+
+    ART's HopSkipJump draws each row's first adversarial point from an
+    unseeded `numpy.random.RandomState()`, so the same seed gave other
+    perturbations on every run. `generate` draws those points first, from
+    numpy's global generator, which `Bridge.seeded` has seeded, and hands
+    them to the attack as `x_adv_init`.
+
+    Attributes:
+        attack: ART's HopSkipJump on `bridge.box`.
+        bridge: The bridge attacked.
+        tries: Uniform draws per row for a starting point.
+    """
+
+    def __init__(self, attack: Any, bridge: Bridge, tries: int) -> None:
+        """Holds the attack and where it draws its starting points.
+
+        Args:
+            attack: ART's HopSkipJump.
+            bridge: The bridge attacked.
+            tries: Uniform draws per row, the attack's own `init_size`.
+        """
+        self.attack = attack
+        self.bridge = bridge
+        self.tries = tries
+
+    def generate(self, x: numpy.ndarray, mask: numpy.ndarray) -> numpy.ndarray:
+        """Attacks rows from seeded starting points.
+
+        Args:
+            x: The rows, scaled (ART's argument name).
+            mask: 1.0 where a column may move, per row.
+
+        Returns:
+            The adversarial rows, scaled.
+        """
+        return self.attack.generate(
+            x=x, mask=mask, x_adv_init=self.starts(x, mask)
+        )
+
+    def starts(
+        self, matrix: numpy.ndarray, mask: numpy.ndarray
+    ) -> numpy.ndarray:
+        """One starting point per row: the first draw that changes it.
+
+        Up to `tries` uniform points in the clip box, immutable columns
+        kept at the row's values, as ART draws them. A row no draw changes
+        keeps itself, and ART then searches for it as before.
+
+        Args:
+            matrix: The rows, scaled.
+            mask: 1.0 where a column may move, per row.
+
+        Returns:
+            The starting points, one per row.
+        """
+        low, high = self.bridge.constraints.clip()
+        decision = self.bridge.decision
+        clean = decision.labels(matrix)
+        found = matrix.copy()
+        pending = numpy.ones(len(matrix), dtype=bool)
+        for step in range(self.tries):  # noqa: B007 -- one draw per step
+            if not pending.any():
+                break
+            drawn = numpy.random.uniform(low, high, size=matrix.shape)  # noqa: NPY002 -- Bridge.seeded seeded it
+            drawn = drawn * mask + matrix * (1 - mask)
+            changed = pending & (decision.labels(drawn) != clean)
+            found[changed] = drawn[changed]
+            pending &= ~changed
+        return found
+
+
 class Conformance(probe.Probe):
     """D0: the ART bridge must reproduce the native predictions [73].
 
