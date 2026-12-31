@@ -12,6 +12,63 @@ marked `Breaking:` and listed first in their group.
 
 ### Breaking changes
 
+* **Fairness comes from AIF360; the in-house rate, group-threshold and
+  reweighing code is deleted.** Every fairness metric and mitigation AIF360
+  supports is now AIF360's (`aif360`, a core dependency); SCMLE adds the
+  bootstrap interval, the C19 power rule and the decision, and writes its
+  own code only where AIF360 has a gap (survival, intervals, regression
+  reweighing bands), each class naming its gap. The package
+  `scmle.evaluation.equity` is renamed `scmle.evaluation.fairness` and its
+  tests `equity_*` are renamed `fairness_*`; the modules
+  `evaluation/fairness.py`, `evaluation/mitigation.py` and
+  `evaluation/reweighing.py` are removed (the report is
+  `fairness.report.Report`, the weights `fairness.weights.Weights`).
+  `fairness.mitigation` names an AIF360 class (`Reweighing`,
+  `RejectOptionClassification`, ...); LFR, PrejudiceRemover and
+  OptimPreproc are now refused with their reasons. The group-thresholds
+  mitigation is gone: `Examination.corroborate` is removed,
+  `Remedy.outfold` is renamed `Remedy.bench`, `Remedy.mitigate` takes no
+  `decision`, and the remedy stage
+  judges the configured mitigation and its CM13 cost on a development fold.
+  Only `Reweighing` changes the shipped model; the other mitigations are
+  judged, not deployed. See docs/FAIRNESS.md and docs/RENAMES.md.
+
+* **Every run conducts the holistic assessment, and three report
+  diagnostics are replaced by its tests.** After the report diagnostics,
+  the summary stage runs the default holistic suite within
+  `assurance.budget` of the run budget, plus the opt-in groups declared
+  under `assurance.extended`, and writes one verdict per test to
+  `diagnostics/<name>.json`, the whole assessment to
+  `diagnostics/assessment.json` and the SHAP and permutation top-10 to
+  `diagnostics/attribution.json`. Every registered test reads exactly one
+  status (pass, fail, truncated, skipped, unassessable, optout); none is
+  left out of the coverage matrix. `robustness.json`,
+  `adversarial_validation.json` and `fairness.json` are no longer written:
+  read `corruption_severity.json`, `drift_domain.json` and the
+  `fairness_*.json` verdicts. The multiclass calibration report is renamed
+  `reliability.json`. `summary.Summary` (the report diagnostics) is renamed
+  `summary.Inspection`. See docs/EVALUATION.md, docs/ROBUSTNESS.md,
+  docs/PRIVACY.md and docs/EXPLAINABILITY.md.
+
+* **The model card is version 3, filled from the holistic assessment; older
+  cards are now refused.** `model_card.json` holds one section per axis
+  (performance, behaviour, calibration, uncertainty, robustness, shift,
+  slices, fairness, privacy, explanations, data), the coverage matrix, the
+  gate rulings, the gate and test opt-outs and the card reconciliation
+  (N2); every number it states is reconciled exactly with its verdict, and
+  the card gate blocks release on a mismatch. `Card.assemble` takes
+  keyword arguments (`manifest`, `profile`, `bundle`, `fingerprint`,
+  `assessed`); `Card.evaluation` and `Card.resources` are removed. A card
+  without `schema_version`, or of another version, is refused, never
+  migrated. See docs/MODEL_CARD.md.
+
+* **The run report opens with the coverage matrix.** `report.html` shows
+  the holistic coverage matrix first (failures first), then one block per
+  axis and the multiplicity summary, read from the new
+  `results.Run.assessment` (`scmle.artifacts.coverage`); it no longer has
+  the development-versus-test, robustness and fairness-flag sections that
+  read the removed reports.
+
 * **`scmle.api` has no module-level functions.** `scmle.api.predict` is
   removed: load with `scmle.artifacts.bundle.Bundle.load(...)` and call
   `predict` or `score` on the bundle. Clustering is
