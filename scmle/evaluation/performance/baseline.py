@@ -158,6 +158,7 @@ class Superiority(probe.Probe):
             release choice.
     """
 
+    variables = ("margin",)
     axis = verdict.Axis.CORRECTNESS
     cost = verdict.Cost.CHEAP
     citations = ("[2]",)

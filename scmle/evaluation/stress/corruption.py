@@ -19,7 +19,6 @@ to `fragile`.
 
 import abc
 from collections.abc import Callable
-import dataclasses
 import logging
 import math
 from typing import Any
@@ -33,6 +32,7 @@ from scmle.evaluation import diagnostics
 from scmle.evaluation import robustness
 from scmle.evaluation.holistic import probe
 from scmle.evaluation.holistic import verdict
+from scmle.evaluation.stress import grid
 
 logger = logging.getLogger(__name__)
 
@@ -527,40 +527,6 @@ class Drop(Graded):
         return damaged
 
 
-@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
-class Grid:
-    """The cells of the corruption grid as they are scored.
-
-    Attributes:
-        table: Per type and severity, the relative drop or the outcome
-            label (`inapplicable`, `refused`, `silent`).
-        scored: The relative drop of every scored cell.
-        silent: The silently mis-predicted cells, as `type@severity`.
-    """
-
-    table: dict[str, dict[str, float | str]]
-    scored: dict[tuple[str, int], float]
-    silent: list[str]
-
-    def record(
-        self, kind: str, severity: int, drop: float | None, label: str
-    ) -> None:
-        """Adds one cell.
-
-        Args:
-            kind: The corruption type.
-            severity: The severity.
-            drop: The relative drop, None when not scored.
-            label: The outcome label.
-        """
-        cells = self.table.setdefault(kind, {})
-        cells[str(severity)] = label if drop is None else drop
-        if drop is not None:
-            self.scored[kind, severity] = drop
-        if label == "silent":
-            self.silent.append(f"{kind}@{severity}")
-
-
 class Severity(probe.Probe):
     """I6: the model under every corruption type at severities 1, 3 and 5.
 
@@ -588,6 +554,7 @@ class Severity(probe.Probe):
             fails outright, ml_testing.md 2.9).
     """
 
+    variables = ("fragile",)
     name = "corruption_severity"
     ids = ("I6",)
     axis = verdict.Axis.SHIFT
@@ -704,7 +671,7 @@ class Severity(probe.Probe):
 
     def run(
         self, inputs: diagnostics.Input, clean: float
-    ) -> tuple[Grid, verdict.Verdict | None]:
+    ) -> tuple[grid.Grid, verdict.Verdict | None]:
         """Scores every corruption type at every severity.
 
         Args:
@@ -721,20 +688,20 @@ class Severity(probe.Probe):
             for kind in Graded.registry
             for severity in self.severities
         ]
-        grid = Grid(table={}, scored={}, silent=[])
+        found = grid.Grid(table={}, scored={}, silent=[])
         for done, (kind, severity) in enumerate(units):
             cut = self.cutoff(
                 inputs,
                 done=done,
                 planned=len(units),
-                detail={"table": grid.table},
+                detail={"table": found.table},
             )
             if cut is not None:
-                return grid, cut
+                return found, cut
             stressor = Graded.registry[kind].grade(severity)
             drop, label = self.outcome(inputs, stressor, clean, rng)
-            grid.record(kind, severity, drop, label)
-        return grid, None
+            found.record(kind, severity, drop, label)
+        return found, None
 
     def assess(self, inputs: diagnostics.Input) -> verdict.Verdict:
         """Runs the corruption grid and decides it.
@@ -753,17 +720,17 @@ class Severity(probe.Probe):
                 estimator, features, inputs.target, inputs.positive
             )
         )
-        grid, cut = self.run(inputs, clean)
+        found, cut = self.run(inputs, clean)
         if cut is not None:
             return cut
-        count = len(grid.silent)
+        count = len(found.silent)
         detail = {
             "metric": inputs.metric.name,
             "clean": clean,
             "declared": list(self.declared),
-            "table": grid.table,
+            "table": found.table,
             "silent": count,
-            "cells": grid.silent,
+            "cells": found.silent,
         }
         if count:
             return self.decide(
@@ -772,9 +739,9 @@ class Severity(probe.Probe):
                 detail,
             )
         drops = {
-            kind: grid.scored[kind, self.gate]
+            kind: found.scored[kind, self.gate]
             for kind in self.declared
-            if (kind, self.gate) in grid.scored
+            if (kind, self.gate) in found.scored
         }
         if not drops:
             return self.refuse(

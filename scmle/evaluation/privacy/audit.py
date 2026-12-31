@@ -61,6 +61,7 @@ class Audit(probe.Probe):
             on the fit is not diluted by neighbours).
     """
 
+    variables = ("beta",)
     axis = verdict.Axis.PRIVACY
     cost = verdict.Cost.OPTIN
     family = "dp"

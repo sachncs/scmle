@@ -168,6 +168,7 @@ class Heldout(probe.Probe):
             unassessable.
     """
 
+    variables = ("floor",)
     name = "heldout"
     ids = ("A1",)
     axis = verdict.Axis.CORRECTNESS

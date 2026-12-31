@@ -339,6 +339,7 @@ class Marginal(Coverage):
     size is reported. Cites [189].
     """
 
+    variables = ("cover",)
     name = "coverage_marginal"
     ids = ("J9",)
     citations = ("[189]",)
@@ -386,6 +387,7 @@ class Groupwise(Coverage):
             (ml_testing.md section 3.2, interval coverage gate).
     """
 
+    variables = ("slack",)
     name = "coverage_groups"
     ids = ("J10",)
     citations = ("[190]", "[191]", "[192]")

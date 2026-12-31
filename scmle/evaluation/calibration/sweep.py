@@ -332,7 +332,8 @@ class Consistency(probe.Probabilistic):
     probabilities `draws` times and counts how often the simulated error
     reaches the observed one (Bröcker and Smith's consistency resampling,
     as used by [178]). The verdict fails only when that p is below `alpha`
-    and the bootstrap interval clears the practical floor.
+    and the bootstrap interval clears the practical floor. Both read the
+    calibration gate's `assurance.gates.ece` and `alpha` (`variables`).
 
     Attributes:
         alpha: Size of the consistency test, 0.05 (ml_testing.md section
@@ -347,6 +348,7 @@ class Consistency(probe.Probabilistic):
 
     axis = verdict.Axis.CALIBRATION
     cost = verdict.Cost.CHEAP
+    variables = ("ece", "alpha")
     alpha: ClassVar[float] = 0.05
     ece: ClassVar[float] = 0.02
     draws: ClassVar[int] = 200

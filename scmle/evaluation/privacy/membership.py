@@ -659,6 +659,7 @@ class Loss(Attack):
     Yeom et al. [105], Shokri et al. [106], Carlini et al. [107]).
     """
 
+    variables = ("leak",)
     name = "membership"
     ids = ("G1",)
     cost = verdict.Cost.CHEAP

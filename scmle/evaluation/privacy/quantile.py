@@ -41,6 +41,7 @@ class Quantile(membership.Attack):
             score the attack, so no non-member is reused).
     """
 
+    variables = ("leak",)
     name = "quantile_membership"
     ids = ("G6",)
     cost = verdict.Cost.CHEAP
