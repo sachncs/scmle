@@ -11,6 +11,17 @@ a fitted model meets data unlike its development rows:
   shift estimation (I2), label-free performance estimation under shift
   with its caveat (I10) and calibration under input noise (J5).
 
+And the opt-in group `shift` of section 3.3:
+
+* `concept`: the shift's loss split into a covariate and a concept part
+  (I3, needs the target labels);
+* `domains`: the domain-held-out gap and the worst domain (I5);
+* `spurious`: a decayed shortcut column the model relies on (I7);
+* `spread`: seed refits whose scores spread under stress (I12);
+* `deferred`: the natural-shift benchmarks (I4) and benchmark placement
+  (M5), reported skipped: benchmark timings wait for the baseline-last
+  phase.
+
 Each test is a `scmle.evaluation.holistic.probe.Probe` registered under
 its catalogue id.
 """
