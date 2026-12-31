@@ -12,6 +12,7 @@ import logging
 from typing import Any
 
 import numpy
+import pandas
 
 from scmle.contracts import experiments
 from scmle.contracts import records
@@ -24,6 +25,7 @@ from scmle.evaluation.holistic import verdict
 from scmle.pipeline import engine
 from scmle.pipeline.stages import cost
 from scmle.pipeline.stages import examination
+from scmle.pipeline.stages import exploration
 from scmle.pipeline.stages import ingestion
 from scmle.pipeline.stages import profiling
 from scmle.preparation import strategies
@@ -143,7 +145,11 @@ class Remedy(examination.Examination):
 
         Returns:
             The fold's training rows as the development rows and its
-            held-out rows as the evaluation rows; None without a fold.
+            held-out rows as the evaluation rows, with the held-out rows'
+            entity groups (`entities`) and the temporal flag of the split,
+            so every bootstrap of the mitigation probe and CM13 draws
+            whole groups or circular blocks as the test-set probes do;
+            None without a fold.
         """
         partition = board.get(profiling.Partition)
         split, task = partition.split, partition.task
@@ -177,7 +183,34 @@ class Remedy(examination.Examination):
             reference=features.iloc[train].reset_index(drop=True),
             labels=split.target.iloc[train].reset_index(drop=True),
             sensitive=tuple(board.services.spec.fairness.sensitive),
+            groups=self.entities(board, features.iloc[held]),
+            temporal=split.manifest.strategy == "temporal",
         )
+
+    def entities(
+        self, board: engine.Board, features: pandas.DataFrame
+    ) -> pandas.Series | None:
+        """The entity labels resampling must keep together, if any.
+
+        The rule of the test-set probes (`summary.Inspection.inputs`): the
+        rows of one `data.group` entity are drawn together under a group
+        split or a charter custody that names an entity column.
+
+        Args:
+            board: The run's board, holding the split and custody.
+            features: The rows to label.
+
+        Returns:
+            The rows' `data.group` labels, indexed from zero; None when
+            rows are independent.
+        """
+        column = board.services.spec.data.group
+        custody = board.find(exploration.Custody)
+        clustered = custody is not None and custody.column is not None
+        strategy = board.get(profiling.Partition).split.manifest.strategy
+        if not column or not (strategy == "group" or clustered):
+            return None
+        return features[column].reset_index(drop=True)
 
     def relearn(
         self,
