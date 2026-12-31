@@ -64,7 +64,7 @@ Automated evidence: `tests/unit/test_reliability_harness.py`.
 4. Confirm the old key is rejected and no temporary signature file remains.
 5. Only then retire the old key in the secret manager.
 
-Automated evidence: `tests/unit/test_bundle.py::test_signing_key_rotation_preserves_bundle_and_rejects_old_key`.
+Automated evidence: `tests/unit/test_bundle.py::TestBundle::test_signing_key_rotation_preserves_bundle_and_rejects_old_key`.
 
 ## 6. Monitoring handoff
 

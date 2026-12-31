@@ -35,7 +35,7 @@ and are extension surfaces until promoted: `scmle.contracts.qualification`
 are added without touching any entry in `tests/fixtures/public_api.json`, and
 a name is pinned only deliberately, with a changelog entry (a review rule) and
 a regenerated snapshot (`scripts/check_api_compatibility.py --write`).
-`tests/unit/test_qualification_api_rule.py::test_no_previously_pinned_name_changed` enforces the first half, and `tests/unit/test_qualification_api_rule.py::test_new_types_are_not_package_root_names` that no qualification name is pinned at the package root.
+`tests/unit/test_qualification_api_rule.py::TestQualificationApiRule::test_no_previously_pinned_name_changed` enforces the first half, and `tests/unit/test_qualification_api_rule.py::TestQualificationApiRule::test_new_types_are_not_package_root_names` that no qualification name is pinned at the package root.
 
 One deliberate change to the pinned surface: `Project` gained the optional
 keyword `charter` (default `None`, so every existing call is unchanged) and the
@@ -400,7 +400,7 @@ Its preparers moved to the kinds path and its lifecycle is gone:
 `kinds.package.Model.load(adapter, directory / "model", key)` loads again.
 An extension (`modalities.Bespoke`) preparer can no longer be trained:
 `Modality` refuses it with `capabilities.UnsupportedError` because no kind
-is registered for it (`tests/unit/test_modality_project.py::test_modality_project_refuses_an_extension_without_a_kind`); `Curator` still curates it. See
+is registered for it (`tests/unit/test_modality_project.py::TestModalityProject::test_modality_project_refuses_an_extension_without_a_kind`); `Curator` still curates it. See
 changelog.d/lifecycle.md.
 
 ## Sequential estimation
@@ -425,7 +425,7 @@ Breaking: the regime means and covariance are now the cross-fitted AIPW
 of `sequential.augmentation` (`augment`, `audit`, `partition`, `FOLDS`),
 with influence-function variance. `weighting.overlap(covariates,
 propensity, period, minimum, periods)` refuses only beyond the fit's
-sampling error (`weighting.SUPPORT`) and returns the count within it (`tests/unit/test_sequential_aipw.py::test_a_propensity_confidently_outside_the_support_is_refused`).
+sampling error (`weighting.SUPPORT`) and returns the count within it (`tests/unit/test_sequential_aipw.py::TestSequentialAipw::test_a_propensity_confidently_outside_the_support_is_refused`).
 `weighting.confound` moved from `estimator`. `estimator.accumulate`
 returns per-period overlap counts instead of fits, and
 `estimator.compare` takes `cumulative` alone. `weighting.referee` is
@@ -493,7 +493,7 @@ attribute stored in every bundle, so a bundle written by an earlier build
 cannot be loaded or migrated: `Bundle.load` refuses it
 with an error that says to retrain and save again. A bundle whose pickled
 members name a module or class this build does not have is refused the same
-way, with `ArtifactError` (`tests/unit/test_unit_bundleparts.py::test_unpickle_explains_a_member_from_another_build`). The
+way, with `ArtifactError` (`tests/unit/test_unit_bundleparts.py::TestUnitBundleparts::test_unpickle_explains_a_member_from_another_build`). The
 loader has no option that reads an earlier format: `allow_legacy_format` was
 removed with the other backward-compatibility paths.
 

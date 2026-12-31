@@ -5,7 +5,7 @@
 </li><li>it completes ingestion, evaluation, packaging, deployment, monitoring and recovery;
 </li><li>its deployment requirement was declared by a named owner.
 </li></ol>
-<p><strong>Partial</strong> means some code exists and is tested but not all of that. <strong>Not supported</strong> means nothing in the repository does the job. An unsupported algorithm is never added to the production registry; the guard test <code>tests/unit/test_breadth.py::test_unsupported_algorithms_are_not_in_the_model_registry</code> fails if one is.</p>
+<p><strong>Partial</strong> means some code exists and is tested but not all of that. <strong>Not supported</strong> means nothing in the repository does the job. An unsupported algorithm is never added to the production registry; the guard test <code>tests/unit/test_breadth.py::TestBreadth::test_unsupported_algorithms_are_not_in_the_model_registry</code> fails if one is.</p>
 <h2 id="status">Status</h2>
 <p><code>Built</code> is the word in the definition file. <code>Qualified</code> is <code>no</code> for every slice. All fourteen benchmark definitions are <code>not_run</code>, and every threshold in them is unset until the owner fixes it.</p>
 <div class="model-table" role="region" aria-label="Status (table)" tabindex="0"><table style="min-width:720px"><thead><tr><th scope="col">Slice</th><th scope="col">Built</th><th scope="col">Qualified</th><th scope="col">What exists</th><th scope="col">What is missing</th></tr></thead><tbody>

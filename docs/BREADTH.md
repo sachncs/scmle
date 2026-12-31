@@ -21,7 +21,7 @@ A slice is **qualified** only when all three hold:
 **Partial** means some code exists and is tested but not all of that. **Not
 supported** means nothing in the repository does the job. An unsupported
 algorithm is never added to the production registry; the guard test
-`tests/unit/test_breadth.py::test_unsupported_algorithms_are_not_in_the_model_registry` fails if one is.
+`tests/unit/test_breadth.py::TestBreadth::test_unsupported_algorithms_are_not_in_the_model_registry` fails if one is.
 
 ## Status
 

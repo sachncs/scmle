@@ -254,7 +254,7 @@ group and must pass `scmle.models.conformance.Audit`.
 
 Google Python style (80 columns, Google docstrings, module imports), checked
 by `ruff` and `mypy`. No underscore-prefixed names anywhere, enforced by
-`tests/unit/test_conventions.py::test_no_private_names` and `tests/unit/test_conventions.py::test_no_private_file_names`.
+`tests/unit/test_conventions.py::TestConventions::test_no_private_names` and `tests/unit/test_conventions.py::TestConventions::test_no_private_file_names`.
 
 These commands run in a checkout of the repository; the full test suite and
 the benchmarks take a long time.

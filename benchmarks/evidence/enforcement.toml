@@ -10,7 +10,7 @@
 doc = "README.md"
 line = 151
 quote = "impossible constraints and rejected approvals put the run in `BLOCKED`"
-test = "tests/integration/test_constraints.py::test_impossible_constraints_block_the_run"
+test = "tests/integration/test_constraints.py::TestConstraints::test_impossible_constraints_block_the_run"
 falsifies = "a run whose constraints no candidate meets picks a candidate instead of blocking"
 [[probe.edit]]
 path = "scmle/pipeline/stages/selecting.py"
@@ -27,7 +27,7 @@ new = '''            if True:
 doc = "README.md"
 line = 199
 quote = "the leakage screen flags both"
-test = "tests/docs/test_doc_readme.py::test_titanic_boat_and_body_are_flagged_by_the_documented_mechanisms"
+test = "tests/docs/test_doc_readme.py::TestDocReadme::test_titanic_boat_and_body_are_flagged_by_the_documented_mechanisms"
 falsifies = "the record-purity hypothesis is never formed, so `body` is not flagged by record purity"
 [[probe.edit]]
 path = "scmle/assurance/admissibility/screen/hypotheses.py"
@@ -46,7 +46,7 @@ new = "        found: list[Pending] = []"
 doc = "docs/API_STABILITY.md"
 line = 50
 quote = "what blocks is now a typed result, `Portrait.blockers`"
-test = "tests/unit/test_screen_certification.py::test_block_stops_a_flagged_column_even_with_a_stale_certificate"
+test = "tests/unit/test_screen_certification.py::TestScreenCertification::test_block_stops_a_flagged_column_even_with_a_stale_certificate"
 falsifies = "the run no longer blocks on `Portrait.blockers` under `leakage=\"block\"`"
 [[probe.edit]]
 path = "scmle/pipeline/stages/screening.py"
@@ -59,7 +59,7 @@ new = '''            leaks = ()
 doc = "docs/ARCHITECTURE.md"
 line = 143
 quote = "a record-purity test for a value captured only for some outcomes"
-test = "tests/unit/test_leakage_screen.py::test_a_value_recorded_only_for_one_class_is_a_suspect"
+test = "tests/unit/test_leakage_screen.py::TestLeakageScreen::test_a_value_recorded_only_for_one_class_is_a_suspect"
 falsifies = "the record-purity hypothesis is never formed"
 [[probe.edit]]
 path = "scmle/assurance/admissibility/screen/hypotheses.py"
@@ -78,7 +78,7 @@ new = "        found: list[Pending] = []"
 doc = "docs/ARCHITECTURE.md"
 line = 267
 quote = "Registry locks are never held while a user estimator runs"
-test = "tests/docs/test_doc_architecture.py::test_the_registry_lock_is_free_while_a_user_estimator_fits"
+test = "tests/docs/test_doc_architecture.py::TestDocArchitecture::test_the_registry_lock_is_free_while_a_user_estimator_fits"
 falsifies = "the registry lock is held while the conformance suite fits the user estimator"
 [[probe.edit]]
 path = "scmle/models/custom.py"
@@ -92,7 +92,7 @@ new = '''        with plugins.REGISTRY.lock:
 doc = "docs/ARTIFACTS.md"
 line = 32
 quote = "in a run every suspect may block, whatever the state of the certificates"
-test = "tests/unit/test_profiling.py::test_leaky_feature_flagged"
+test = "tests/unit/test_profiling.py::TestProfiling::test_leaky_feature_flagged"
 falsifies = "a run's screen marks every mechanism descriptive, so a suspect may not block"
 [[probe.edit]]
 path = "scmle/assurance/admissibility/screen/vetting.py"
@@ -105,7 +105,7 @@ new = '''                dict.fromkeys(MECHANISM_DEFECTS, certificates.Authority
 doc = "docs/ARTIFACTS.md"
 line = 74
 quote = "otherwise `not_assessable`"
-test = "tests/integration/test_decision_reports_run.py::test_without_a_log_the_value_is_not_assessable_and_no_plan_no_design"
+test = "tests/integration/test_decision_reports_run.py::TestDecisionReportsRun::test_without_a_log_the_value_is_not_assessable_and_no_plan_no_design"
 falsifies = "without a randomized log the policy value is reported with another status"
 [[probe.edit]]
 path = "scmle/decision/reports.py"
@@ -118,7 +118,7 @@ new = '''                "status": "estimated",
 doc = "docs/ARTIFACTS.md"
 line = 90
 quote = "is refused if it was signed with a key the system holds"
-test = "tests/unit/test_deployment_ledger.py::test_an_attestation_signed_with_a_system_key_is_refused"
+test = "tests/unit/test_deployment_ledger.py::TestDeploymentLedger::test_an_attestation_signed_with_a_system_key_is_refused"
 falsifies = "an attestation signed with a system key is committed"
 [[probe.edit]]
 path = "scmle/governance/deployment_ledger/rules.py"
@@ -129,7 +129,7 @@ new = "        if False:"
 doc = "docs/ARTIFACTS.md"
 line = 108
 quote = "an unsigned bundle is refused unless trusted"
-test = "tests/docs/test_doc_artifacts.py::test_the_model_folder_is_checksummed_and_unsigned_needs_trust"
+test = "tests/docs/test_doc_artifacts.py::TestDocArtifacts::test_the_model_folder_is_checksummed_and_unsigned_needs_trust"
 falsifies = "an unsigned, untrusted bundle loads"
 [[probe.edit]]
 path = "scmle/artifacts/bundle/archive.py"
@@ -140,7 +140,7 @@ new = "        if False:"
 doc = "docs/ARTIFACTS.md"
 line = 140
 quote = "block at HIGH and above"
-test = "tests/docs/test_doc_artifacts.py::test_the_shipped_gate_policy_blocks_high_with_one_dated_waiver"
+test = "tests/docs/test_doc_artifacts.py::TestDocArtifacts::test_the_shipped_gate_policy_blocks_high_with_one_dated_waiver"
 falsifies = "the shipped policy blocks only at CRITICAL"
 [[probe.edit]]
 path = "scmle/deploy/vuln_gate.py"
@@ -151,8 +151,8 @@ new = '''    "fail_at_or_above": "CRITICAL",'''
 doc = "docs/BREADTH.md"
 line = 85
 quote = "the held-out test interval resamples rows, not spatial blocks"
-test = "tests/docs/test_doc_breadth.py::test_the_test_interval_of_a_block_split_resamples_rows"
-# Repointed from tests/docs/test_doc_breadth.py::test_an_experimental_kind_without_the_opt_in_is_refused, which did not enforce this statement.
+test = "tests/docs/test_doc_breadth.py::TestDocBreadth::test_the_test_interval_of_a_block_split_resamples_rows"
+# Repointed from tests/docs/test_doc_breadth.py::TestDocBreadth::test_an_experimental_kind_without_the_opt_in_is_refused, which did not enforce this statement.
 falsifies = "a block split hands the test-interval bootstrap a grouping, so it resamples blocks, not rows"
 [[probe.edit]]
 path = "scmle/pipeline/stages/summary.py"
@@ -172,7 +172,7 @@ new = '''            groups=(
 doc = "docs/GLOSSARY.md"
 line = 427
 quote = "so it may block without one"
-test = "tests/unit/test_admissibility_qualify.py::test_without_detector_certificates_only_the_screen_gates"
+test = "tests/unit/test_admissibility_qualify.py::TestAdmissibilityQualify::test_without_detector_certificates_only_the_screen_gates"
 falsifies = "without certificates the screen's suspects gate nothing"
 [[probe.edit]]
 path = "scmle/assurance/admissibility/qualify.py"
@@ -185,7 +185,7 @@ new = "        gates = {}"
 doc = "docs/GLOSSARY.md"
 line = 700
 quote = "and exits with code 2"
-test = "tests/docs/test_doc_glossary.py::test_a_blocked_release_exits_with_code_two"
+test = "tests/docs/test_doc_glossary.py::TestDocGlossary::test_a_blocked_release_exits_with_code_two"
 falsifies = "a refused command exits with code 3"
 [[probe.edit]]
 path = "scmle/cli/command.py"
@@ -196,7 +196,7 @@ new = "EXIT_BLOCKED = 3"
 doc = "docs/GOVERNED_DATA.md"
 line = 10
 quote = "Metadata always carries a SHA-256"
-test = "tests/docs/test_doc_governed_data.py::test_metadata_carries_a_hash_of_the_bytes_read"
+test = "tests/docs/test_doc_governed_data.py::TestDocGovernedData::test_metadata_carries_a_hash_of_the_bytes_read"
 falsifies = "the recorded SHA-256 is not that of the bytes"
 [[probe.edit]]
 path = "scmle/storage/objectstore.py"
@@ -207,7 +207,7 @@ new = "    return hashlib.sha256(data[:-1]).hexdigest()"
 doc = "docs/OPERATIONS.md"
 line = 84
 quote = "refuses unless the loop proposed the challenger"
-test = "tests/unit/test_continuous_evaluation.py::test_a_new_model_deploys_only_after_the_proposal_the_gate_and_the_approval"
+test = "tests/unit/test_continuous_evaluation.py::TestContinuousEvaluation::test_a_new_model_deploys_only_after_the_proposal_the_gate_and_the_approval"
 falsifies = "a challenger the loop did not propose can replace the champion"
 [[probe.edit]]
 path = "scmle/operations/continuous/evaluation.py"
@@ -218,7 +218,7 @@ new = "        if False:"
 doc = "docs/OPERATIONS.md"
 line = 84
 quote = "an offline comparison, if given, says promote"
-test = "tests/unit/test_continuous_evaluation.py::test_an_offline_comparison_that_keeps_the_champion_blocks_replacement"
+test = "tests/unit/test_continuous_evaluation.py::TestContinuousEvaluation::test_an_offline_comparison_that_keeps_the_champion_blocks_replacement"
 falsifies = "an offline comparison that keeps the champion does not stop the replacement"
 [[probe.edit]]
 path = "scmle/operations/continuous/evaluation.py"
@@ -229,7 +229,7 @@ new = "        if False:"
 doc = "docs/PORTABLE_TRAINING.md"
 line = 79
 quote = "run as uid 10001"
-test = "tests/docs/test_doc_portable_training.py::test_the_training_image_is_pinned_hashed_and_non_root"
+test = "tests/docs/test_doc_portable_training.py::TestDocPortableTraining::test_the_training_image_is_pinned_hashed_and_non_root"
 falsifies = "the training image runs as root"
 [[probe.edit]]
 path = "Dockerfile"
@@ -240,7 +240,7 @@ new = "USER 0:0"
 doc = "docs/SECURITY.md"
 line = 72
 quote = "a forger who recomputes the hash chain fails the MAC"
-test = "tests/unit/test_custody_sealed.py::test_a_forger_who_recomputes_the_chain_fails_the_mac"
+test = "tests/unit/test_custody_sealed.py::TestCustodySealed::test_a_forger_who_recomputes_the_chain_fails_the_mac"
 falsifies = "the MAC of a keyed log is not checked"
 [[probe.edit]]
 path = "scmle/assurance/custody/sealed.py"
@@ -251,7 +251,7 @@ new = "            if False and not hmac.compare_digest("
 doc = "docs/SERVICE_SLO.md"
 line = 135
 quote = "point `SCMLE_SIGNING_KEY_FILE` at a file"
-test = "tests/unit/test_attestation.py::test_an_unusable_configured_key_is_refused_and_named"
+test = "tests/unit/test_attestation.py::TestAttestation::test_an_unusable_configured_key_is_refused_and_named"
 falsifies = "SCMLE_SIGNING_KEY_FILE is ignored"
 [[probe.edit]]
 path = "scmle/contracts/signing.py"
@@ -264,7 +264,7 @@ new = '''    path = None
 doc = "docs/TENANT_ISOLATION.md"
 line = 64
 quote = "never a credential or a request body"
-test = "tests/docs/test_doc_tenant_isolation.py::test_audit_rows_carry_the_request_id_and_never_a_body"
+test = "tests/docs/test_doc_tenant_isolation.py::TestDocTenantIsolation::test_audit_rows_carry_the_request_id_and_never_a_body"
 falsifies = "an allowed access row records the Authorization header"
 [[probe.edit]]
 path = "scmle/security/access.py"
@@ -279,8 +279,8 @@ new = '''                200,
 doc = "docs/TENANT_ISOLATION.md"
 line = 118
 quote = "without a key source refuses to start"
-test = "tests/unit/test_security_service.py::test_no_unauthenticated_server_can_listen_beyond_loopback"
-# Repointed from tests/unit/test_security_service.py::test_the_generated_image_does_not_turn_authentication_off, which did not enforce this statement.
+test = "tests/unit/test_security_service.py::TestSecurityService::test_no_unauthenticated_server_can_listen_beyond_loopback"
+# Repointed from tests/unit/test_security_service.py::TestSecurityService::test_the_generated_image_does_not_turn_authentication_off, which did not enforce this statement.
 falsifies = "a server binds beyond loopback without a gateway"
 [[probe.edit]]
 path = "scmle/security/access.py"
@@ -291,7 +291,7 @@ new = "        if False:"
 doc = "docs/WHEN_THINGS_GO_WRONG.md"
 line = 766
 quote = "the 11 actions that always need a person"
-test = "tests/docs/test_doc_when_things_go_wrong.py::test_every_one_of_the_eleven_never_list_actions_needs_a_person"
+test = "tests/docs/test_doc_when_things_go_wrong.py::TestDocWhenThingsGoWrong::test_every_one_of_the_eleven_never_list_actions_needs_a_person"
 falsifies = "one never-list action (signing an attestation) runs without one"
 [[probe.edit]]
 path = "scmle/governance/never_list.py"
@@ -305,7 +305,7 @@ new = '''        if action is not Forbidden.ATTEST:
 doc = "docs/preregistration/README.md"
 line = 27
 quote = "C8 Controls cannot be bypassed"
-test = "tests/benchmarks/test_preregistration_rules.py::test_the_index_rows_match_the_scorecard_and_the_files"
+test = "tests/benchmarks/test_preregistration_rules.py::TestPreregistrationRules::test_the_index_rows_match_the_scorecard_and_the_files"
 falsifies = "the scorecard names claim C8 otherwise than the index row"
 [[probe.edit]]
 path = "benchmarks/scorecard.py"
@@ -316,8 +316,8 @@ new = '''            "C8 Controls resist bypass",'''
 doc = "docs/preregistration/c2.md"
 line = 48
 quote = "Holm is over the four stage-D Clopper-Pearson rows"
-test = "tests/benchmarks/test_evidence_leakage.py::test_holm_steps_down_over_the_four_stage_d_rows"
-# Repointed from tests/benchmarks/test_preregistration_rules.py::test_fewer_trials_than_the_minimum_cannot_pass, which did not enforce this statement.
+test = "tests/benchmarks/test_evidence_leakage.py::TestEvidenceLeakage::test_holm_steps_down_over_the_four_stage_d_rows"
+# Repointed from tests/benchmarks/test_preregistration_rules.py::TestPreregistrationRules::test_fewer_trials_than_the_minimum_cannot_pass, which did not enforce this statement.
 falsifies = "the stage-D Holm family has two rows"
 [[probe.edit]]
 path = "benchmarks/evidence/leakage.py"
@@ -330,7 +330,7 @@ new = '''FAMILY = 2
 doc = "website/src/learn/breadth.html"
 line = 30
 quote = "refused when time-ordered with `unseen` entities"
-test = "tests/docs/test_doc_breadth.py::test_a_missing_group_ties_nothing_and_without_cohorts_the_protocol_holds"
+test = "tests/docs/test_doc_breadth.py::TestDocBreadth::test_a_missing_group_ties_nothing_and_without_cohorts_the_protocol_holds"
 falsifies = "a missing group under a time-ordered split with unseen entities is accepted"
 [[probe.edit]]
 path = "scmle/data/splitting/splitters/temporal.py"
@@ -345,7 +345,7 @@ new = "        least"
 doc = "website/src/learn/breadth.html"
 line = 31
 quote = "the held-out test interval resamples rows, not spatial blocks"
-test = "tests/docs/test_doc_breadth.py::test_the_test_interval_of_a_block_split_resamples_rows"
+test = "tests/docs/test_doc_breadth.py::TestDocBreadth::test_the_test_interval_of_a_block_split_resamples_rows"
 falsifies = "a block split hands the test-interval bootstrap a grouping, so it resamples blocks, not rows"
 [[probe.edit]]
 path = "scmle/pipeline/stages/summary.py"
@@ -365,7 +365,7 @@ new = '''            groups=(
 doc = "website/src/learn/glossary.html"
 line = 294
 quote = "Missing or misnamed columns are refused, not guessed"
-test = "tests/unit/test_bundle.py::test_schema_errors_are_structured"
+test = "tests/unit/test_bundle.py::TestBundle::test_schema_errors_are_structured"
 falsifies = "a frame missing a required column is not refused by the schema check"
 [[probe.edit]]
 path = "scmle/inference/validation.py"
@@ -378,8 +378,8 @@ new = '''        report = self.report(frame)
 doc = "website/src/learn/leakage.html"
 line = 70
 quote = "recorded at tier `attested`, never `confirmed`"
-test = "tests/unit/test_link_leakage.py::test_an_attested_suspect_is_recorded_attested_never_confirmed"
-# Repointed from tests/unit/test_leakage_screen.py::test_a_table_where_every_plant_is_found_gates_every_mechanism, which did not enforce this statement.
+test = "tests/unit/test_link_leakage.py::TestLinkLeakage::test_an_attested_suspect_is_recorded_attested_never_confirmed"
+# Repointed from tests/unit/test_leakage_screen.py::TestLeakageScreen::test_a_table_where_every_plant_is_found_gates_every_mechanism, which did not enforce this statement.
 falsifies = "an attested leakage suspect is recorded at tier confirmed"
 [[probe.edit]]
 path = "scmle/assurance/admissibility/qualify.py"
@@ -392,7 +392,7 @@ new = '''            seeds=(self.seed, "leakage.attestation", index),
 doc = "website/src/learn/observability.html"
 line = 33
 quote = "a signed staging record for production"
-test = "tests/unit/test_continuous_evaluation.py::test_production_replacement_needs_the_signed_staging_record"
+test = "tests/unit/test_continuous_evaluation.py::TestContinuousEvaluation::test_production_replacement_needs_the_signed_staging_record"
 falsifies = "production needs no staging record"
 [[probe.edit]]
 path = "scmle/deploy/gate.py"
@@ -403,7 +403,7 @@ new = "            return []"
 doc = "website/src/learn/trail.html"
 line = 29
 quote = "No signed approval promoted this version"
-test = "tests/unit/test_trail.py::test_a_promotion_with_no_approval_is_an_unapproved_step"
+test = "tests/unit/test_trail.py::TestTrail::test_a_promotion_with_no_approval_is_an_unapproved_step"
 falsifies = "a promotion with no approval record is not reported"
 [[probe.edit]]
 path = "scmle/trail/trace/release.py"
@@ -419,7 +419,7 @@ new = "            return None"
 doc = "website/src/learn/when-things-go-wrong.html"
 line = 112
 quote = "a runaway model must not hold the computer"
-test = "tests/unit/test_trial_supervision.py::test_a_runaway_trial_is_killed_at_the_ceiling"
+test = "tests/unit/test_trial_supervision.py::TestTrialSupervision::test_a_runaway_trial_is_killed_at_the_ceiling"
 falsifies = "the supervisor never stops a trial at its limits"
 [[probe.edit]]
 path = "scmle/runtime/limits.py"
@@ -432,7 +432,7 @@ new = '''                if False:
 doc = "website/src/learn/when-things-go-wrong.html"
 line = 363
 quote = "(it should refuse)"
-test = "tests/unit/test_deploy_cli.py::test_live_writes_results_and_fails_when_a_check_fails"
+test = "tests/unit/test_deploy_cli.py::TestDeployCli::test_live_writes_results_and_fails_when_a_check_fails"
 falsifies = "a /predict without a token that is answered is not a failure"
 [[probe.edit]]
 path = "scmle/deploy/livetests.py"
@@ -445,7 +445,7 @@ new = '''            if False:
 doc = "website/src/learn/when-things-go-wrong.html"
 line = 363
 quote = "(it should refuse)"
-test = "tests/unit/test_release_gate.py::test_each_seeded_live_failure_fails_its_check_only"
+test = "tests/unit/test_release_gate.py::TestReleaseGate::test_each_seeded_live_failure_fails_its_check_only"
 falsifies = "a /predict without a token that is answered is not a failure"
 [[probe.edit]]
 path = "scmle/deploy/livetests.py"
@@ -458,8 +458,8 @@ new = '''            if False:
 doc = "website/src/pages/docs/api.astro"
 line = 157
 quote = "Image curation also blocks sensitive EXIF metadata"
-test = "tests/unit/test_link_image.py::test_sensitive_metadata_holds_release_until_a_reviewer_disposes_of_it"
-# Repointed from tests/unit/test_image_data.py::test_curation_blocks_sensitive_exif_metadata, which did not enforce this statement.
+test = "tests/unit/test_link_image.py::TestLinkImage::test_sensitive_metadata_holds_release_until_a_reviewer_disposes_of_it"
+# Repointed from tests/unit/test_image_data.py::TestImageData::test_curation_blocks_sensitive_exif_metadata, which did not enforce this statement.
 falsifies = "sensitive image metadata is a non-blocking finding"
 [[probe.edit]]
 path = "scmle/data/modalities/image/survey.py"
@@ -472,7 +472,7 @@ new = '''                "before training or distribution.",
 doc = "website/src/pages/docs/api.astro"
 line = 298
 quote = "The blocking finding must be resolved"
-test = "tests/unit/test_unit_dataprofiles.py::test_blocking_findings_without_a_safe_disposition_hold_release"
+test = "tests/unit/test_unit_dataprofiles.py::TestUnitDataprofiles::test_blocking_findings_without_a_safe_disposition_hold_release"
 falsifies = "a merely accepted blocking finding clears release"
 [[probe.edit]]
 path = "scmle/contracts/data/profiles.py"
@@ -486,7 +486,7 @@ new = '''            findings.Disposition.FALSE_POSITIVE,
 doc = "website/src/pages/docs/artifacts.astro"
 line = 15
 quote = "the suspects that may block a run"
-test = "tests/unit/test_screen_certification.py::test_block_stops_a_flagged_column_even_with_a_stale_certificate"
+test = "tests/unit/test_screen_certification.py::TestScreenCertification::test_block_stops_a_flagged_column_even_with_a_stale_certificate"
 falsifies = "the profile's leakage record lists no column that may block (the parenthesis 'only mechanisms with a passing certificate can' is already contradicted by this test, which blocks on a stale certificate)"
 [[probe.edit]]
 path = "scmle/assurance/admissibility/screen/report.py"
@@ -497,7 +497,7 @@ new = '''            "blocking": [],'''
 doc = "website/src/pages/docs/artifacts.astro"
 line = 61
 quote = "`gating` only while the stored G5b certificate is current and passing"
-test = "tests/unit/test_coverage_slices.py::test_the_flag_gate_follows_the_stored_certificate"
+test = "tests/unit/test_coverage_slices.py::TestCoverageSlices::test_the_flag_gate_follows_the_stored_certificate"
 falsifies = "a failing G5b certificate still makes the flag gate gating"
 [[probe.edit]]
 path = "scmle/assurance/coverage_slices.py"
@@ -508,8 +508,8 @@ new = "        if False:"
 doc = "website/src/pages/docs/artifacts.astro"
 line = 114
 quote = "a `feature_manifest.json`"
-test = "tests/integration/test_ingest_charter_run.py::test_features_come_from_the_database_and_reach_the_ledger"
-# Repointed from tests/unit/test_ingest_entities.py::test_unlabelled_resolution_is_unverified_and_groups_more_not_less, which did not enforce this statement.
+test = "tests/integration/test_ingest_charter_run.py::TestIngestCharterRun::test_features_come_from_the_database_and_reach_the_ledger"
+# Repointed from tests/unit/test_ingest_entities.py::TestIngestEntities::test_unlabelled_resolution_is_unverified_and_groups_more_not_less, which did not enforce this statement.
 falsifies = "an ingest run writes neither feature_manifest.json nor ingest_field_provenance.json"
 [[probe.edit]]
 path = "scmle/pipeline/ingest_stage.py"
@@ -523,8 +523,8 @@ new = "    documents = {}"
 doc = "website/src/pages/docs/causal-decision.astro"
 line = 52
 quote = "makes the resolved entity the split"
-test = "tests/integration/test_ingest_charter_run.py::test_the_resolved_entity_keeps_duplicates_on_one_side"
-# Repointed from tests/integration/test_ingest_charter_run.py::test_a_total_the_extract_does_not_reproduce_stops_the_run, which did not enforce this statement.
+test = "tests/integration/test_ingest_charter_run.py::TestIngestCharterRun::test_the_resolved_entity_keeps_duplicates_on_one_side"
+# Repointed from tests/integration/test_ingest_charter_run.py::TestIngestCharterRun::test_a_total_the_extract_does_not_reproduce_stops_the_run, which did not enforce this statement.
 falsifies = "the resolved entity is not made the split's group column"
 [[probe.edit]]
 path = "scmle/pipeline/stages/screening.py"
@@ -535,7 +535,7 @@ new = '''                    "data": data'''
 doc = "website/src/pages/docs/causal-decision.astro"
 line = 55
 quote = "(charter format 4)"
-test = "tests/integration/test_identification_stage.py::test_a_charter_no_strategy_identifies_is_refused_without_an_estimate"
+test = "tests/integration/test_identification_stage.py::TestIdentificationStage::test_a_charter_no_strategy_identifies_is_refused_without_an_estimate"
 falsifies = "a charter with a causal block is format 12"
 [[probe.edit]]
 path = "scmle/assurance/charter/sealing.py"
@@ -548,7 +548,7 @@ new = '''CAUSAL_FORMAT = 12
 doc = "website/src/pages/docs/causal-decision.astro"
 line = 66
 quote = "so it must not be read as a causal result"
-test = "tests/docs/test_doc_pages.py::test_the_observational_uplift_estimate_is_no_better_than_chance"
+test = "tests/docs/test_doc_pages.py::TestDocPages::test_the_observational_uplift_estimate_is_no_better_than_chance"
 falsifies = "the stored observational Qini is far from zero"
 [[probe.edit]]
 path = "benchmarks/results_real_tasks.json"
@@ -559,7 +559,7 @@ new = '''      "framework": 0.009,'''
 doc = "website/src/pages/docs/data.astro"
 line = 117
 quote = "checkpoint from another source"
-test = "tests/unit/test_connectors.py::test_checkpoint_cannot_cross_source_boundaries"
+test = "tests/unit/test_connectors.py::TestConnectors::test_checkpoint_cannot_cross_source_boundaries"
 falsifies = "a checkpoint from another source is used unbound"
 [[probe.edit]]
 path = "scmle/data/readers/connectors/adapter.py"
@@ -570,8 +570,8 @@ new = "            return value"
 doc = "website/src/pages/docs/data.astro"
 line = 278
 quote = "Spatial-block splitting keeps nearby features together"
-test = "tests/unit/test_link_geospatial.py::test_nearby_features_share_a_block_and_a_partition"
-# Repointed from tests/unit/test_media_modalities.py::test_geospatial_spatial_split_keeps_blocks_together, which did not enforce this statement.
+test = "tests/unit/test_link_geospatial.py::TestLinkGeospatial::test_nearby_features_share_a_block_and_a_partition"
+# Repointed from tests/unit/test_media_modalities.py::TestMediaModalities::test_geospatial_spatial_split_keeps_blocks_together, which did not enforce this statement.
 falsifies = "every feature gets a block of its own, so nearby features can be split apart"
 [[probe.edit]]
 path = "scmle/data/modalities/geospatial/splits.py"
@@ -582,7 +582,7 @@ new = '''            return f"{block_x}:{block_y}:{centroid_x}:{centroid_y}"'''
 doc = "website/src/pages/docs/evidence.astro"
 line = 86
 quote = "The reviewer must not appear in the implementer set"
-test = "tests/unit/test_independent_review.py::test_review_rejects_conflicted_identity_and_incomplete_evidence"
+test = "tests/unit/test_independent_review.py::TestIndependentReview::test_review_rejects_conflicted_identity_and_incomplete_evidence"
 falsifies = "a reviewer who is an implementer is accepted"
 [[probe.edit]]
 path = "scmle/governance/review.py"
@@ -593,7 +593,7 @@ new = "    if False:"
 doc = "website/src/pages/docs/extensions.astro"
 line = 134
 quote = "must implement every abstract method"
-test = "tests/unit/test_contracts.py::test_abstract_adapter_cannot_be_instantiated"
+test = "tests/unit/test_contracts.py::TestContracts::test_abstract_adapter_cannot_be_instantiated"
 falsifies = "the model contract is not abstract, so an adapter need implement nothing"
 [[probe.edit]]
 path = "scmle/contracts/models.py"
@@ -604,8 +604,8 @@ new = "class Model:"
 doc = "website/src/pages/docs/modalities.astro"
 line = 42
 quote = "Use groups, time, topology, or spatial blocks"
-test = "tests/unit/test_link_geospatial.py::test_nearby_features_share_a_block_and_a_partition"
-# Repointed from tests/unit/test_media_modalities.py::test_geospatial_spatial_split_keeps_blocks_together, which did not enforce this statement.
+test = "tests/unit/test_link_geospatial.py::TestLinkGeospatial::test_nearby_features_share_a_block_and_a_partition"
+# Repointed from tests/unit/test_media_modalities.py::TestMediaModalities::test_geospatial_spatial_split_keeps_blocks_together, which did not enforce this statement.
 falsifies = "every feature gets a block of its own, so proximity can leak across partitions"
 [[probe.edit]]
 path = "scmle/data/modalities/geospatial/splits.py"
@@ -616,7 +616,7 @@ new = '''            return f"{block_x}:{block_y}:{centroid_x}:{centroid_y}"'''
 doc = "website/src/pages/docs/operating-loop.astro"
 line = 49
 quote = "cannot be spent again"
-test = "tests/unit/test_loop_wiring.py::test_a_guarded_loop_move_spends_a_single_use_attestation_once"
+test = "tests/unit/test_loop_wiring.py::TestLoopWiring::test_a_guarded_loop_move_spends_a_single_use_attestation_once"
 falsifies = "a single-use attestation is never recorded as spent"
 [[probe.edit]]
 path = "scmle/governance/never_list.py"
@@ -629,7 +629,7 @@ new = '''            if False:
 doc = "website/src/pages/docs/orchestration.astro"
 line = 15
 quote = "who is not the requester"
-test = "tests/unit/test_workflow.py::test_approval_rules_are_enforced"
+test = "tests/unit/test_workflow.py::TestWorkflow::test_approval_rules_are_enforced"
 falsifies = "the requester can approve their own run"
 [[probe.edit]]
 path = "scmle/workflow/executor/approvals.py"
@@ -640,7 +640,7 @@ new = "        if False:"
 doc = "website/src/pages/docs/orchestration.astro"
 line = 34
 quote = "are enforced by the local executor only"
-test = "tests/unit/test_workflow.py::test_max_concurrent_runs_is_enforced"
+test = "tests/unit/test_workflow.py::TestWorkflow::test_max_concurrent_runs_is_enforced"
 falsifies = "the local executor does not enforce the concurrency limit"
 [[probe.edit]]
 path = "scmle/workflow/executor/runs.py"
@@ -655,7 +655,7 @@ new = "            if False:"
 doc = "website/src/pages/docs/qualification.astro"
 line = 91
 quote = "are attestations or log-derived and tiered as such"
-test = "tests/unit/test_admissibility_provenance.py::test_attested_field_is_attested_not_confirmed"
+test = "tests/unit/test_admissibility_provenance.py::TestAdmissibilityProvenance::test_attested_field_is_attested_not_confirmed"
 falsifies = "an attested field is tiered confirmed"
 [[probe.edit]]
 path = "scmle/assurance/admissibility/provenance.py"
@@ -668,7 +668,7 @@ new = '''        if self.provenance is Provenance.ATTESTED and attested:
 doc = "website/src/pages/docs/security.astro"
 line = 88
 quote = "requests are refused rather than served on stale trust"
-test = "tests/unit/test_security_remote.py::test_a_revocation_source_that_stays_down_stops_accepting_tokens"
+test = "tests/unit/test_security_remote.py::TestSecurityRemote::test_a_revocation_source_that_stays_down_stops_accepting_tokens"
 falsifies = "a revocation list too stale to trust is still served"
 [[probe.edit]]
 path = "scmle/security/remote.py"
@@ -681,8 +681,8 @@ new = '''                and True
 doc = "website/src/pages/docs/service.astro"
 line = 7
 quote = "leaves the service alive and never ready"
-test = "tests/unit/test_link_service.py::test_a_failed_verification_cannot_be_started_again"
-# Repointed from tests/unit/test_serving_contract.py::test_readiness_follows_verify_then_load_then_warm_up, which did not enforce this statement.
+test = "tests/unit/test_link_service.py::TestLinkService::test_a_failed_verification_cannot_be_started_again"
+# Repointed from tests/unit/test_serving_contract.py::TestServingContract::test_readiness_follows_verify_then_load_then_warm_up, which did not enforce this statement.
 falsifies = "a failed service may begin its steps again and become ready"
 [[probe.edit]]
 path = "scmle/inference/guard.py"
@@ -693,7 +693,7 @@ new = "            if step is not expected:"
 doc = "website/src/pages/docs/service.astro"
 line = 7
 quote = "leaves the service alive and never ready"
-test = "tests/unit/test_serving_contract.py::test_readiness_steps_cannot_be_skipped_or_reordered"
+test = "tests/unit/test_serving_contract.py::TestServingContract::test_readiness_steps_cannot_be_skipped_or_reordered"
 falsifies = "a failed service may begin its steps again and become ready"
 [[probe.edit]]
 path = "scmle/inference/guard.py"
@@ -704,7 +704,7 @@ new = "            if step is not expected:"
 doc = "website/src/pages/docs/service.astro"
 line = 14
 quote = "listed in `rows[i].unseen`"
-test = "tests/unit/test_serving_contract.py::test_nulls_unseen_categories_and_extra_columns_are_reported_per_row"
+test = "tests/unit/test_serving_contract.py::TestServingContract::test_nulls_unseen_categories_and_extra_columns_are_reported_per_row"
 falsifies = "a category never seen in training is not listed in the row's `unseen`"
 [[probe.edit]]
 path = "scmle/inference/validation.py"
@@ -717,7 +717,7 @@ new = '''                    if False
 doc = "website/src/pages/docs/service.astro"
 line = 53
 quote = "Every record must carry every required feature"
-test = "tests/unit/test_serving_contract.py::test_schema_changes_are_explicit"
+test = "tests/unit/test_serving_contract.py::TestServingContract::test_schema_changes_are_explicit"
 falsifies = "a record that omits a required feature is accepted"
 [[probe.edit]]
 path = "scmle/serving/server/contract.py"
@@ -730,8 +730,8 @@ new = '''        if False:
 doc = "website/src/pages/docs/threat-model.astro"
 line = 6
 quote = "Loading is refused unless authentic"
-test = "tests/unit/test_link_bundle.py::test_loading_is_refused_unless_signed_or_vouched_for"
-# Repointed from tests/unit/test_bundle.py::test_a_signed_bundle_with_no_key_is_refused_even_when_trusted, which did not enforce this statement.
+test = "tests/unit/test_link_bundle.py::TestLinkBundle::test_loading_is_refused_unless_signed_or_vouched_for"
+# Repointed from tests/unit/test_bundle.py::TestBundle::test_a_signed_bundle_with_no_key_is_refused_even_when_trusted, which did not enforce this statement.
 falsifies = "an unsigned, untrusted bundle loads"
 [[probe.edit]]
 path = "scmle/artifacts/bundle/archive.py"
@@ -742,8 +742,8 @@ new = "        if False:"
 doc = "website/src/pages/docs/threat-model.astro"
 line = 16
 quote = "the service checks the bundle signature"
-test = "tests/unit/test_link_service.py::test_the_service_checks_the_bundle_signature_itself"
-# Repointed from tests/unit/test_service_hardening.py::test_a_wrong_key_is_refused, which did not enforce this statement.
+test = "tests/unit/test_link_service.py::TestLinkService::test_the_service_checks_the_bundle_signature_itself"
+# Repointed from tests/unit/test_service_hardening.py::TestServiceHardening::test_a_wrong_key_is_refused, which did not enforce this statement.
 falsifies = "a bundle signature that does not match is accepted"
 [[probe.edit]]
 path = "scmle/artifacts/bundle/seal.py"
@@ -754,8 +754,8 @@ new = "        if False:"
 doc = "website/src/pages/docs/threat-model.astro"
 line = 19
 quote = "The HTTP adapters refuse to listen beyond loopback without a gateway"
-test = "tests/unit/test_security_service.py::test_no_unauthenticated_server_can_listen_beyond_loopback"
-# Repointed from tests/unit/test_security_service.py::test_the_shipped_compose_file_publishes_no_port_and_secures_the_apis, which did not enforce this statement.
+test = "tests/unit/test_security_service.py::TestSecurityService::test_no_unauthenticated_server_can_listen_beyond_loopback"
+# Repointed from tests/unit/test_security_service.py::TestSecurityService::test_the_shipped_compose_file_publishes_no_port_and_secures_the_apis, which did not enforce this statement.
 falsifies = "a server binds beyond loopback without a gateway"
 [[probe.edit]]
 path = "scmle/security/access.py"
@@ -766,8 +766,8 @@ new = "        if False:"
 doc = "website/src/pages/docs/threat-model.astro"
 line = 32
 quote = "the vault refuses a release for any other pair"
-test = "tests/unit/test_vault.py::test_a_bound_vault_refuses_a_release_for_another_selection"
-# Repointed from tests/docs/test_site_custody.py::test_the_confirmation_stage_binds_the_release_before_it_opens_c, which did not enforce this statement.
+test = "tests/unit/test_vault.py::TestVault::test_a_bound_vault_refuses_a_release_for_another_selection"
+# Repointed from tests/docs/test_site_custody.py::TestSiteCustody::test_the_confirmation_stage_binds_the_release_before_it_opens_c, which did not enforce this statement.
 falsifies = "the vault releases the rows for a claims and ledger pair other than the bound one"
 [[probe.edit]]
 path = "scmle/assurance/custody/vault.py"
