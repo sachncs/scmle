@@ -100,5 +100,6 @@
  "scmle/operations/respond.py",
  "scmle/operations/rollout_hook.py",
  "scmle/operations/signals.py",
- "scmle/operations/spool.py"
+ "scmle/operations/spool.py",
+ "scmle/operations/staging.py"
 ]

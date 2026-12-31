@@ -130,4 +130,6 @@ about the screen, reported in the notes; they decide nothing.
 
 import logging
 
+from scmle.assurance.admissibility.screen import values  # noqa: F401 -- defining the regression kind registers it in `outcome.Problem.kinds`
+
 logger = logging.getLogger(__name__)

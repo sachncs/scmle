@@ -593,16 +593,6 @@
     },
     "signature": "()"
    },
-   "Staging": {
-    "bases": [
-     "object"
-    ],
-    "methods": {
-     "challenge": "method (self, current: scmle.artifacts.bundle.model.Bundle, fresh: pandas.DataFrame, target: str, notes: list[str], **options: Any) -> scmle.monitoring.champion.Comparison",
-     "enlist": "method (self, result: scmle.artifacts.results.Run, promote: bool = False, approval: scmle.governance.registry.Sanction | None = None, signing_key: str | bytes | None = None) -> scmle.governance.registry.Release"
-    },
-    "signature": "()"
-   },
    "Trigger": {
     "bases": [
      "object"
@@ -1242,6 +1232,25 @@
    }
   },
   "constants": {},
+  "functions": {}
+ },
+ "scmle.operations.staging": {
+  "all": null,
+  "classes": {
+   "Staging": {
+    "bases": [
+     "object"
+    ],
+    "methods": {
+     "challenge": "method (self, current: scmle.artifacts.bundle.model.Bundle, fresh: pandas.DataFrame, target: str, notes: list[str], **options: Any) -> scmle.monitoring.champion.Comparison",
+     "enlist": "method (self, result: scmle.artifacts.results.Run, promote: bool = False, approval: scmle.governance.registry.Sanction | None = None, signing_key: str | bytes | None = None) -> scmle.governance.registry.Release"
+    },
+    "signature": "()"
+   }
+  },
+  "constants": {
+   "TYPE_CHECKING": false
+  },
   "functions": {}
  }
 }

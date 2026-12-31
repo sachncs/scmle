@@ -130,7 +130,7 @@ class Orbit:
 
         Returns:
             The orbit's counts; no class counts when no class is scored (a
-            regression, `outcome.Values.scored`).
+            regression, `values.Values.scored`).
         """
         sizes = numpy.array(
             [len(split[1]) for split in problem.splits], "int64"

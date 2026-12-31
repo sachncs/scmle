@@ -20,6 +20,7 @@ from scmle.assurance.admissibility.screen import records
 from scmle.assurance.admissibility.screen import report
 from scmle.assurance.admissibility.screen import settings
 from scmle.assurance.admissibility.screen import spelling
+from scmle.assurance.admissibility.screen import values
 from scmle.assurance.detectors import certificates
 from scmle.contracts import errors
 
@@ -996,7 +997,7 @@ def test_the_screen_runs_with_two_rows_of_a_class():
     assert outcome.Classes.enough(y)
     assert not outcome.Classes.enough(y[:-1])
     # Fewer rows than `minimum` lower power, not size: screened.
-    assert outcome.Values.enough(y[:50])
+    assert values.Values.enough(y[:50])
 
 
 def test_a_tie_with_the_rest_counts_and_a_weaker_column_does_not():

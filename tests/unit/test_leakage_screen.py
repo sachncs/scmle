@@ -19,10 +19,10 @@ from scmle.assurance.admissibility import leakage
 from scmle.assurance.admissibility import plants
 from scmle.assurance.admissibility.screen import association
 from scmle.assurance.admissibility.screen import fitting
-from scmle.assurance.admissibility.screen import outcome
 from scmle.assurance.admissibility.screen import permutation
 from scmle.assurance.admissibility.screen import planning
 from scmle.assurance.admissibility.screen import scanner
+from scmle.assurance.admissibility.screen import values
 from scmle.assurance.admissibility.screen import vetting
 from scmle.assurance.admissibility.screen.mechanisms import Pending
 from scmle.assurance.admissibility.screen.report import Screen
@@ -742,7 +742,7 @@ def test_r2_matches_sklearn_for_the_observed_regression_fit():
     folds = leakage.Blocks(groups=None, block=None).carve(
         numpy.zeros(n), leakage.Continuous(), 5, 0
     )
-    problem = outcome.Values(
+    problem = values.Values(
         y=y,
         classes=0,
         splits=folds,
