@@ -147,6 +147,11 @@ class Run:
         diagnostics: Post-selection diagnostic reports by name.
         estimation: Separate parameter-estimation evidence, when explicitly
             declared on the project; never used for model selection.
+        assessment: The holistic assessment as `holistic.assessment.
+            Assessment.encode` wrote it (the coverage matrix, one verdict
+            layout per probe, the multiplicity review and the gate
+            decision), or None when the run did not conduct one. The run
+            report reads it and recomputes nothing.
     """
 
     identifier: str
@@ -162,6 +167,7 @@ class Run:
         default_factory=dict
     )
     estimation: parameter_estimation.Estimation | None = None
+    assessment: records.Layout | None = None
 
     def salience(self) -> pandas.DataFrame:
         """Returns permutation importance, most important feature first.
