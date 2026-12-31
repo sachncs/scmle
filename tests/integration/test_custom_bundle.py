@@ -44,62 +44,67 @@ print(json.dumps({
 """
 
 
-@pytest.fixture
-def registered():
-    scmle.models.custom.Registration(
-        name="centroid", classifier=support_components.Centroid
-    ).register()
-    metrics.CATALOG.enrol(
-        "business_cost",
-        metric_functions.business_cost,
-        maximize=False,
-        kinds=(tasks.Task.BINARY,),
-    )
-    yield
-    plugins.REGISTRY.withdraw(plugins.Kind.ESTIMATORS, "centroid")
-    metrics.CATALOG.unregister("business_cost")
+class TestCustomBundle:
+    """The custom bundle tests."""
 
+    @pytest.fixture
+    def registered(self):
+        scmle.models.custom.Registration(
+            name="centroid", classifier=support_components.Centroid
+        ).register()
+        metrics.CATALOG.enrol(
+            "business_cost",
+            metric_functions.business_cost,
+            maximize=False,
+            kinds=(tasks.Task.BINARY,),
+        )
+        yield
+        plugins.REGISTRY.withdraw(plugins.Kind.ESTIMATORS, "centroid")
+        metrics.CATALOG.unregister("business_cost")
 
-def test_custom_components_round_trip_through_a_saved_bundle(
-    registered, binary_frame, tmp_path
-):
-    result = support.make_project(
-        binary_frame,
-        "y",
-        metric="business_cost",
-        models=tasks.Candidates(models=sorted(registry.Catalog.inventory())),
-        budget=300,
-        directory=tmp_path / "runs",
-    ).run()
-    saved = result.bundle.save(tmp_path / "bundle")
-    rows = binary_frame.drop(columns="y")
-    rows.to_csv(tmp_path / "rows.csv", index=False)
+    def test_custom_components_round_trip_through_a_saved_bundle(
+        self, registered, binary_frame, tmp_path
+    ):
+        result = support.make_project(
+            binary_frame,
+            "y",
+            metric="business_cost",
+            models=tasks.Candidates(
+                models=sorted(registry.Catalog.inventory())
+            ),
+            budget=300,
+            directory=tmp_path / "runs",
+        ).run()
+        saved = result.bundle.save(tmp_path / "bundle")
+        rows = binary_frame.drop(columns="y")
+        rows.to_csv(tmp_path / "rows.csv", index=False)
 
-    loaded = subprocess.run(
-        [
-            sys.executable,
-            "-c",
-            LOADER,
-            str(saved),
-            str(tmp_path / "rows.csv"),
-            str(tmp_path / "proba.npy"),
-        ],
-        cwd=TESTS,
-        env={**os.environ, "PYTHONPATH": str(TESTS)},
-        capture_output=True,
-        text=True,
-        check=True,
-        timeout=600,
-    )
-    report = json.loads(loaded.stdout.strip().splitlines()[-1])
+        loaded = subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                LOADER,
+                str(saved),
+                str(tmp_path / "rows.csv"),
+                str(tmp_path / "proba.npy"),
+            ],
+            cwd=TESTS,
+            env={**os.environ, "PYTHONPATH": str(TESTS)},
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=600,
+        )
+        report = json.loads(loaded.stdout.strip().splitlines()[-1])
 
-    assert result.evaluation["metric"] == "business_cost"
-    assert report["model"] == "centroid"
-    assert report["metric"] == "business_cost"
-    assert not report["registered"]
-    numpy.testing.assert_allclose(
-        numpy.load(tmp_path / "proba.npy"), result.bundle.predict_proba(rows)
-    )
-    assert report["labels"] == [
-        str(label) for label in result.bundle.predict(rows)
-    ]
+        assert result.evaluation["metric"] == "business_cost"
+        assert report["model"] == "centroid"
+        assert report["metric"] == "business_cost"
+        assert not report["registered"]
+        numpy.testing.assert_allclose(
+            numpy.load(tmp_path / "proba.npy"),
+            result.bundle.predict_proba(rows),
+        )
+        assert report["labels"] == [
+            str(label) for label in result.bundle.predict(rows)
+        ]

@@ -20,30 +20,33 @@ no budget-driven skip (whose reason quotes the seconds left) depends on how
 loaded the host is."""
 
 
-def digests(directory):
-    found = {}
-    for path in sorted(directory.rglob(f"{archive.FOLDER}/*.json")):
-        body = json.loads(path.read_text(encoding="utf-8"))
-        found[body["stage"]] = body["product"]
-    return found
+class TestReruns:
+    """The reruns tests."""
 
+    @staticmethod
+    def digests(directory):
+        found = {}
+        for path in sorted(directory.rglob(f"{archive.FOLDER}/*.json")):
+            body = json.loads(path.read_text(encoding="utf-8"))
+            found[body["stage"]] = body["product"]
+        return found
 
-def test_two_clean_runs_give_equal_product_digests(
-    binary_frame, monkeypatch, tmp_path
-):
-    monkeypatch.delenv(signing.SIGNING_KEY_ENV, raising=False)
-    monkeypatch.delenv(signing.SIGNING_KEY_FILE_ENV, raising=False)
-    runs = []
-    for name in ("first", "second"):
-        support.make_project(
-            binary_frame, "y", budget=BUDGET, directory=tmp_path / name
-        ).run()
-        runs.append(digests(tmp_path / name))
-    first, second = runs
-    assert first
-    assert set(first) == set(second)
-    differing = sorted(
-        stage for stage in first if first[stage] != second[stage]
-    )
-    assert differing == []
-    assert all(isinstance(value, str) for value in first.values())
+    def test_two_clean_runs_give_equal_product_digests(
+        self, binary_frame, monkeypatch, tmp_path
+    ):
+        monkeypatch.delenv(signing.SIGNING_KEY_ENV, raising=False)
+        monkeypatch.delenv(signing.SIGNING_KEY_FILE_ENV, raising=False)
+        runs = []
+        for name in ("first", "second"):
+            support.make_project(
+                binary_frame, "y", budget=BUDGET, directory=tmp_path / name
+            ).run()
+            runs.append(self.digests(tmp_path / name))
+        first, second = runs
+        assert first
+        assert set(first) == set(second)
+        differing = sorted(
+            stage for stage in first if first[stage] != second[stage]
+        )
+        assert differing == []
+        assert all(isinstance(value, str) for value in first.values())

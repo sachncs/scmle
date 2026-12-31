@@ -16,7 +16,7 @@ import support
 from scmle.assurance.charter import sealing
 import scmle.assurance.ledger.ledger
 from scmle.pipeline.stages import modes
-from tests.unit.test_charter_contracts import make_charter
+from tests.unit.test_charter_contracts import CharterContracts
 
 KEY = "integration-key"
 # The resolved task of `binary_frame` (`tasks.Task.BINARY`).
@@ -30,7 +30,7 @@ class Runs:
     def charter(cls, folder, seed):
         """Signs a charter with `seed` in `folder`."""
         path = folder / f"charter{seed}.json"
-        charter = make_charter(effect=0.5, quota=3, seed=seed)
+        charter = CharterContracts.make_charter(effect=0.5, quota=3, seed=seed)
         sealing.File(path=path).inscribe(charter, signing_key=KEY)
         return path
 

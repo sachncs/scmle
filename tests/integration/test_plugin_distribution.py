@@ -78,71 +78,73 @@ tiny_shadow = tinyplugin:shadow
 """
 
 
-@pytest.fixture
-def installed(tmp_path, monkeypatch):
-    """Builds and installs the distribution, then puts it on the path."""
-    source = tmp_path / "source"
-    source.mkdir()
-    (source / "pyproject.toml").write_text(
-        textwrap.dedent(
-            """
+class TestPluginDistribution:
+    """The plugin distribution tests."""
+
+    @pytest.fixture
+    def installed(self, tmp_path, monkeypatch):
+        """Builds and installs the distribution, then puts it on the path."""
+        source = tmp_path / "source"
+        source.mkdir()
+        (source / "pyproject.toml").write_text(
+            textwrap.dedent(
+                """
             [build-system]
             requires = []
             build-backend = "backend"
             backend-path = ["."]
             """
+            )
         )
-    )
-    (source / "backend.py").write_text(BACKEND)
-    (source / "tinyplugin.py").write_text(PLUGIN)
-    (source / "entry_points.txt").write_text(ENTRY_POINTS)
-    target = tmp_path / "site"
-    subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "pip",
-            "install",
-            "--quiet",
-            "--no-index",
-            "--no-deps",
-            "--no-build-isolation",
-            "--disable-pip-version-check",
-            "--target",
-            str(target),
-            str(source),
-        ],
-        check=True,
-        timeout=300,
-    )
-    monkeypatch.syspath_prepend(str(target))
-    importlib.invalidate_caches()
-    yield target
-    plugins.REGISTRY.withdraw(plugins.Kind.ESTIMATORS, "tiny_bayes")
-    sys.modules.pop("tinyplugin", None)
+        (source / "backend.py").write_text(BACKEND)
+        (source / "tinyplugin.py").write_text(PLUGIN)
+        (source / "entry_points.txt").write_text(ENTRY_POINTS)
+        target = tmp_path / "site"
+        subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "pip",
+                "install",
+                "--quiet",
+                "--no-index",
+                "--no-deps",
+                "--no-build-isolation",
+                "--disable-pip-version-check",
+                "--target",
+                str(target),
+                str(source),
+            ],
+            check=True,
+            timeout=300,
+        )
+        monkeypatch.syspath_prepend(str(target))
+        importlib.invalidate_caches()
+        yield target
+        plugins.REGISTRY.withdraw(plugins.Kind.ESTIMATORS, "tiny_bayes")
+        sys.modules.pop("tinyplugin", None)
 
+    def test_pip_installed_entry_points_are_discovered(self, installed):
+        found = plugins.REGISTRY.discover(plugins.Kind.ESTIMATORS)
 
-def test_pip_installed_entry_points_are_discovered(installed):
-    found = plugins.REGISTRY.discover(plugins.Kind.ESTIMATORS)
+        names = {adapter.name for adapter in found.items}
+        assert {"tiny_bayes", "random_forest"} <= names
+        assert (installed / "tinyplugin.py").exists()
 
-    names = {adapter.name for adapter in found.items}
-    assert {"tiny_bayes", "random_forest"} <= names
-    assert (installed / "tinyplugin.py").exists()
+    def test_the_catalog_registers_the_plugin_and_refuses_a_shadowed_builtin(
+        self,
+        installed,
+    ):
+        catalog = registry.Catalog.stock()
+        builtin = catalog.get("random_forest")
 
+        failures = catalog.load()
 
-def test_the_catalog_registers_the_plugin_and_refuses_a_shadowed_builtin(
-    installed,
-):
-    catalog = registry.Catalog.stock()
-    builtin = catalog.get("random_forest")
-
-    failures = catalog.load()
-
-    assert catalog.get("tiny_bayes").family == "custom"
-    assert "tiny_bayes" in plugins.REGISTRY.entries(plugins.Kind.ESTIMATORS)
-    assert catalog.get("random_forest") is builtin
-    assert "random_forest" in failures
-    assert "built-in" in catalog.failures["random_forest"]
-    assert "random_forest" not in plugins.REGISTRY.entries(
-        plugins.Kind.ESTIMATORS
-    )
+        assert catalog.get("tiny_bayes").family == "custom"
+        assert "tiny_bayes" in plugins.REGISTRY.entries(plugins.Kind.ESTIMATORS)
+        assert catalog.get("random_forest") is builtin
+        assert "random_forest" in failures
+        assert "built-in" in catalog.failures["random_forest"]
+        assert "random_forest" not in plugins.REGISTRY.entries(
+            plugins.Kind.ESTIMATORS
+        )

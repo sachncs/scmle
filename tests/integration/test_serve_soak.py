@@ -83,19 +83,25 @@ pytestmark = [
 ]
 
 
-def call(url, payload):
-    """Scores one request; the HTTP status, or None if never answered."""
-    request = urllib.request.Request(
-        url, json.dumps(payload).encode(), {"Content-Type": "application/json"}
-    )
-    try:
-        with urllib.request.urlopen(request, timeout=30) as response:
-            body = json.loads(response.read())
-            return response.status, body["model_version"]
-    except urllib.error.HTTPError as error:
-        return error.code, error.read().decode("utf-8", "replace")[:300]
-    except OSError:
-        return None, None
+class ServeSoak:
+    """Fixtures and helpers the serve soak tests share."""
+
+    @staticmethod
+    def call(url, payload):
+        """Scores one request; the HTTP status, or None if never answered."""
+        request = urllib.request.Request(
+            url,
+            json.dumps(payload).encode(),
+            {"Content-Type": "application/json"},
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                body = json.loads(response.read())
+                return response.status, body["model_version"]
+        except urllib.error.HTTPError as error:
+            return error.code, error.read().decode("utf-8", "replace")[:300]
+        except OSError:
+            return None, None
 
 
 class Load:
@@ -123,7 +129,7 @@ class Load:
         while not self.stop.is_set():
             late = self.stopping.is_set()
             row = self.records[index % len(self.records)]
-            status, version = call(self.url, {"records": [row]})
+            status, version = ServeSoak.call(self.url, {"records": [row]})
             self.outcomes.append((status, version, late))
             index += CLIENTS
 
@@ -137,124 +143,136 @@ class Load:
             thread.join(60)
 
 
-def test_the_minimum_bounds_the_failure_rate():
-    assert MINIMUM == 2995
-    assert 1 - ALPHA ** (1 / MINIMUM) <= FAILURE
-    assert 1 - ALPHA ** (1 / (MINIMUM - 1)) > FAILURE
+class TestServeSoak:
+    """The serve soak tests."""
 
+    def test_the_minimum_bounds_the_failure_rate(self):
+        assert MINIMUM == 2995
+        assert 1 - ALPHA ** (1 / MINIMUM) <= FAILURE
+        assert 1 - ALPHA ** (1 / (MINIMUM - 1)) > FAILURE
 
-def test_serve_survives_load_reloads_and_drains(tmp_path):
-    golden = parity.Goldens.load(GOLDEN)
-    first = parity.Model(spec=golden.spec).handwrite().save(tmp_path / "one")
-    second = (
-        parity.Model(
-            spec={**golden.spec, "model_version": "golden-2", "intercept": 1.3}
+    def test_serve_survives_load_reloads_and_drains(self, tmp_path):
+        golden = parity.Goldens.load(GOLDEN)
+        first = (
+            parity.Model(spec=golden.spec).handwrite().save(tmp_path / "one")
         )
-        .handwrite()
-        .save(tmp_path / "two")
-    )
-    folders = [pathlib.Path(first), pathlib.Path(second)]
-    live = tmp_path / "live"
-    live.symlink_to(folders[0], target_is_directory=True)
-    written = tmp_path / "signals.jsonl"
-    process = subprocess.Popen(
-        [
-            sys.executable,
-            "-c",
-            "import sys; from scmle import cli; sys.exit(cli.Registry.main())",
-            "serve",
-            str(live),
-            "--trusted",
-            "--port",
-            "0",
-            "--signals-file",
-            str(written),
-            "--signals-interval",
-            str(INTERVAL),
-            "--signals-window",
-            str(WINDOW),
-        ],
-        stderr=subprocess.PIPE,
-        text=True,
-        cwd=ROOT,
-        # Drains on SIGTERM without the default 36 s linger, which is for
-        # a readiness router this test does not run.
-        env={**os.environ, runtime.LINGER: "0"},
-    )
-    lines = []
-    listening = threading.Event()
-
-    def read():
-        # Drained all along: a full pipe would block the service's logging.
-        for line in process.stderr:
-            lines.append(line)
-            if "listening on" in line:
-                listening.set()
-
-    reader = threading.Thread(target=read, daemon=True)
-    reader.start()
-    load = None
-    try:
-        assert listening.wait(60), "".join(lines)
-        address = next(
-            found.group(1)
-            for line in lines
-            if (found := re.search(r"listening on (http://\S+)", line))
+        second = (
+            parity.Model(
+                spec={
+                    **golden.spec,
+                    "model_version": "golden-2",
+                    "intercept": 1.3,
+                }
+            )
+            .handwrite()
+            .save(tmp_path / "two")
         )
-        load = Load(f"{address}/predict", golden.records)
-        load.start()
-        started = time.monotonic()
-        reloads, samples = 0, []
-        while (elapsed := time.monotonic() - started) < SECONDS or (
-            len(load.outcomes) < MINIMUM and elapsed < SLACK * SECONDS
-        ):
-            if elapsed >= RELOAD * (reloads + 1):
-                reloads += 1
-                live.unlink()
-                live.symlink_to(folders[reloads % 2], target_is_directory=True)
-                process.send_signal(signal.SIGHUP)
-            resident = client.Child(process=process).footprint()
-            assert resident is not None
-            if elapsed >= WARM:
-                samples.append((len(load.outcomes), resident))
-            time.sleep(1.0)
-        load.stopping.set()
-        process.send_signal(signal.SIGTERM)
-        assert process.wait(120) == cli.EXIT_OK
-        load.join()
-        reader.join(30)
-    finally:
-        if load is not None:
+        folders = [pathlib.Path(first), pathlib.Path(second)]
+        live = tmp_path / "live"
+        live.symlink_to(folders[0], target_is_directory=True)
+        written = tmp_path / "signals.jsonl"
+        process = subprocess.Popen(
+            [
+                sys.executable,
+                "-c",
+                "import sys; from scmle import cli; sys.exit(cli.Registry.main())",
+                "serve",
+                str(live),
+                "--trusted",
+                "--port",
+                "0",
+                "--signals-file",
+                str(written),
+                "--signals-interval",
+                str(INTERVAL),
+                "--signals-window",
+                str(WINDOW),
+            ],
+            stderr=subprocess.PIPE,
+            text=True,
+            cwd=ROOT,
+            # Drains on SIGTERM without the default 36 s linger, which is for
+            # a readiness router this test does not run.
+            env={**os.environ, runtime.LINGER: "0"},
+        )
+        lines = []
+        listening = threading.Event()
+
+        def read():
+            # Drained all along: a full pipe would block the service's logging.
+            for line in process.stderr:
+                lines.append(line)
+                if "listening on" in line:
+                    listening.set()
+
+        reader = threading.Thread(target=read, daemon=True)
+        reader.start()
+        load = None
+        try:
+            assert listening.wait(60), "".join(lines)
+            address = next(
+                found.group(1)
+                for line in lines
+                if (found := re.search(r"listening on (http://\S+)", line))
+            )
+            load = Load(f"{address}/predict", golden.records)
+            load.start()
+            started = time.monotonic()
+            reloads, samples = 0, []
+            while (elapsed := time.monotonic() - started) < SECONDS or (
+                len(load.outcomes) < MINIMUM and elapsed < SLACK * SECONDS
+            ):
+                if elapsed >= RELOAD * (reloads + 1):
+                    reloads += 1
+                    live.unlink()
+                    live.symlink_to(
+                        folders[reloads % 2], target_is_directory=True
+                    )
+                    process.send_signal(signal.SIGHUP)
+                resident = client.Child(process=process).footprint()
+                assert resident is not None
+                if elapsed >= WARM:
+                    samples.append((len(load.outcomes), resident))
+                time.sleep(1.0)
+            load.stopping.set()
+            process.send_signal(signal.SIGTERM)
+            assert process.wait(120) == cli.EXIT_OK
             load.join()
-        if process.poll() is None:
-            process.kill()
-            process.wait(30)
-    log = "".join(lines)
-    served = [outcome for outcome in load.outcomes if not outcome[2]]
-    late = [outcome for outcome in load.outcomes if outcome[2]]
-    assert len(served) >= MINIMUM, len(served)
-    failed = collections.Counter(
-        (status, version) for status, version, after in served if status != 200
-    )
-    assert not failed, (failed, log[-4000:])
-    # After SIGTERM a request is answered in full or refused unanswered.
-    assert {status for status, version, after in late} <= {200, None}
-    versions = {version for status, version, after in served}
-    assert versions == {"golden-1", "golden-2"}
-    assert reloads >= 2
-    assert log.count("serving sha256:") == reloads
-    assert "reload failed" not in log
-    assert "stopping: draining the requests in flight" in log
-    third = len(samples) // 3
-    assert third >= 5, samples
-    first, last = samples[:third], samples[-third:]
-    answered = statistics.median(n for n, mib in last) - statistics.median(
-        n for n, mib in first
-    )
-    growth = statistics.median(mib for n, mib in last) - statistics.median(
-        mib for n, mib in first
-    )
-    assert answered > 0 and 1024 * growth / answered <= LEAK, samples
-    signals = written.read_text(encoding="utf-8").splitlines()
-    assert len(signals) >= int(elapsed // INTERVAL) - 1
-    assert all("signals" in json.loads(line) for line in signals)
+            reader.join(30)
+        finally:
+            if load is not None:
+                load.join()
+            if process.poll() is None:
+                process.kill()
+                process.wait(30)
+        log = "".join(lines)
+        served = [outcome for outcome in load.outcomes if not outcome[2]]
+        late = [outcome for outcome in load.outcomes if outcome[2]]
+        assert len(served) >= MINIMUM, len(served)
+        failed = collections.Counter(
+            (status, version)
+            for status, version, after in served
+            if status != 200
+        )
+        assert not failed, (failed, log[-4000:])
+        # After SIGTERM a request is answered in full or refused unanswered.
+        assert {status for status, version, after in late} <= {200, None}
+        versions = {version for status, version, after in served}
+        assert versions == {"golden-1", "golden-2"}
+        assert reloads >= 2
+        assert log.count("serving sha256:") == reloads
+        assert "reload failed" not in log
+        assert "stopping: draining the requests in flight" in log
+        third = len(samples) // 3
+        assert third >= 5, samples
+        first, last = samples[:third], samples[-third:]
+        answered = statistics.median(n for n, mib in last) - statistics.median(
+            n for n, mib in first
+        )
+        growth = statistics.median(mib for n, mib in last) - statistics.median(
+            mib for n, mib in first
+        )
+        assert answered > 0 and 1024 * growth / answered <= LEAK, samples
+        signals = written.read_text(encoding="utf-8").splitlines()
+        assert len(signals) >= int(elapsed // INTERVAL) - 1
+        assert all("signals" in json.loads(line) for line in signals)
