@@ -14,11 +14,10 @@ from scmle.evaluation.holistic import assessment
 from scmle.evaluation.holistic import gates
 from scmle.evaluation.holistic import probe
 
-# Gate variables no probe holds, with the reason. `alpha` of the interval
-# gate is the nominal miscoverage: the coverage probes request fixed
-# 0.95 regions (`groups.Coverage.nominal`), so `alpha` reaches the J1
-# probes and the multiplicity review only.
-UNREAD = {("intervals", "alpha")}
+# Gate variables no probe holds, with the reason. None today: `alpha` of
+# the interval gate reaches the J10 probe, which builds its regions at
+# 1 - `alpha` and holds groups to the gate's floor 1 - `alpha` - `slack`.
+UNREAD: set[tuple[str, str]] = set()
 
 
 class TestVariables:

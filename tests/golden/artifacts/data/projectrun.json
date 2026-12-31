@@ -1029,6 +1029,24 @@
      "status": "unassessable"
     },
     {
+     "axis": "correctness",
+     "code": "<masked>",
+     "name": "value",
+     "optout": "",
+     "reason": "permuting a shadow column never changed a prediction of the refit model (a pipeline that drops unknown columns drops the shadows), so no feature is measured against noise",
+     "required": true,
+     "status": "unassessable"
+    },
+    {
+     "axis": "correctness",
+     "code": "<masked>",
+     "name": "value",
+     "optout": "",
+     "reason": "permuting a shadow column never changed a prediction of the refit model (a pipeline that drops unknown columns drops the shadows), so no feature is measured against noise",
+     "required": true,
+     "status": "unassessable"
+    },
+    {
      "axis": "behaviour",
      "code": "<masked>",
      "name": "invariance",
@@ -1392,24 +1410,6 @@
      "axis": "correctness",
      "code": "<masked>",
      "name": "baseline_classification",
-     "optout": "",
-     "reason": "",
-     "required": true,
-     "status": "pass"
-    },
-    {
-     "axis": "correctness",
-     "code": "<masked>",
-     "name": "value",
-     "optout": "",
-     "reason": "",
-     "required": true,
-     "status": "pass"
-    },
-    {
-     "axis": "correctness",
-     "code": "<masked>",
-     "name": "value",
      "optout": "",
      "reason": "",
      "required": true,
@@ -1807,7 +1807,7 @@
      "cost": "cheap",
      "detail": {
       "defects": [],
-      "statements": 349
+      "statements": 345
      },
      "family": "",
      "high": 0.0,
@@ -1886,6 +1886,7 @@
      "answers": {
       "generalization": "6 shift and slice verdicts measured",
       "leakage": "leakage_contamination (K5): pass; leakage_preprocessing (K7): pass",
+      "metrics": "heldout (A1): unassessable",
       "modeling": "logistic_regression selected by roc_auc",
       "preprocessing": "2 numeric, 1 categorical and 0 text features kept, 1 columns dropped by the run's feature plan",
       "quality": "3 quality and 0 risk findings in the data profile",
@@ -1898,11 +1899,11 @@
        "preprocessing",
        "modeling",
        "leakage",
+       "metrics",
        "generalization"
       ],
       "missing": [
-       "goals",
-       "metrics"
+       "goals"
       ],
       "outcome": {
        "available": true,
@@ -1913,20 +1914,19 @@
        "correction": "none",
        "cost": "cheap",
        "detail": {
-        "answered": 6,
+        "answered": 7,
         "defects": [
-         "goals",
-         "metrics"
+         "goals"
         ]
        },
        "family": "",
-       "high": 2.0,
+       "high": 1.0,
        "ids": [
         "N4"
        ],
-       "low": 2.0,
+       "low": 1.0,
        "reason": "",
-       "statistic": 2.0,
+       "statistic": 1.0,
        "status": "fail",
        "threshold": {
         "kind": "ceiling",
@@ -2467,7 +2467,7 @@
       "reason": "",
       "statements": [
        {
-        "digest": "51dd5be59025cf844ac61a70f8487732f4fbc6602a0301f020892e8c9321e97c",
+        "digest": "b24f4854525f46b370406046b5114ced70962cf4c85ffd9f10d202cdd247bfb0",
         "field": "statistic",
         "key": "quality_labels.statistic",
         "section": "data",
@@ -2475,7 +2475,7 @@
         "value": 0.19375
        },
        {
-        "digest": "51dd5be59025cf844ac61a70f8487732f4fbc6602a0301f020892e8c9321e97c",
+        "digest": "b24f4854525f46b370406046b5114ced70962cf4c85ffd9f10d202cdd247bfb0",
         "field": "low",
         "key": "quality_labels.low",
         "section": "data",
@@ -2483,7 +2483,7 @@
         "value": 0.19375
        },
        {
-        "digest": "51dd5be59025cf844ac61a70f8487732f4fbc6602a0301f020892e8c9321e97c",
+        "digest": "b24f4854525f46b370406046b5114ced70962cf4c85ffd9f10d202cdd247bfb0",
         "field": "high",
         "key": "quality_labels.high",
         "section": "data",
@@ -2491,7 +2491,7 @@
         "value": 0.19375
        },
        {
-        "digest": "51dd5be59025cf844ac61a70f8487732f4fbc6602a0301f020892e8c9321e97c",
+        "digest": "b24f4854525f46b370406046b5114ced70962cf4c85ffd9f10d202cdd247bfb0",
         "field": "threshold",
         "key": "quality_labels.threshold",
         "section": "data",
@@ -2499,7 +2499,7 @@
         "value": 0.05
        },
        {
-        "digest": "51dd5be59025cf844ac61a70f8487732f4fbc6602a0301f020892e8c9321e97c",
+        "digest": "b24f4854525f46b370406046b5114ced70962cf4c85ffd9f10d202cdd247bfb0",
         "field": "folds",
         "key": "quality_labels.folds",
         "section": "data",
@@ -2507,7 +2507,7 @@
         "value": 5.0
        },
        {
-        "digest": "51dd5be59025cf844ac61a70f8487732f4fbc6602a0301f020892e8c9321e97c",
+        "digest": "b24f4854525f46b370406046b5114ced70962cf4c85ffd9f10d202cdd247bfb0",
         "field": "rows",
         "key": "quality_labels.rows",
         "section": "data",
@@ -2515,7 +2515,7 @@
         "value": 160.0
        },
        {
-        "digest": "51dd5be59025cf844ac61a70f8487732f4fbc6602a0301f020892e8c9321e97c",
+        "digest": "b24f4854525f46b370406046b5114ced70962cf4c85ffd9f10d202cdd247bfb0",
         "field": "suspects",
         "key": "quality_labels.suspects",
         "section": "data",
@@ -4634,6 +4634,39 @@
      },
      {
       "axis": "correctness",
+      "bar": "",
+      "citations": [
+       "[2]",
+       "[156]"
+      ],
+      "ids": [
+       "A3",
+       "H17"
+      ],
+      "name": "value",
+      "reason": "permuting a shadow column never changed a prediction of the refit model (a pipeline that drops unknown columns drops the shadows), so no feature is measured against noise",
+      "statements": [
+       {
+        "digest": "ae203d8309029c88e70e9bc34923ae15943dbbd5d901e15c31396c19ef19e270",
+        "field": "repeats",
+        "key": "value.repeats",
+        "section": "performance",
+        "source": "value",
+        "value": 5.0
+       },
+       {
+        "digest": "ae203d8309029c88e70e9bc34923ae15943dbbd5d901e15c31396c19ef19e270",
+        "field": "shadows",
+        "key": "value.shadows",
+        "section": "performance",
+        "source": "value",
+        "value": 4.0
+       }
+      ],
+      "status": "unassessable"
+     },
+     {
+      "axis": "correctness",
       "bar": "margin",
       "citations": [
        "[2]"
@@ -4763,71 +4796,6 @@
         "section": "performance",
         "source": "baseline_classification",
         "value": 400.0
-       }
-      ],
-      "status": "pass"
-     },
-     {
-      "axis": "correctness",
-      "bar": "valuable",
-      "citations": [
-       "[2]",
-       "[156]"
-      ],
-      "ids": [
-       "A3",
-       "H17"
-      ],
-      "name": "value",
-      "reason": "",
-      "statements": [
-       {
-        "digest": "be4f78544cbcdc983612b0bb5259593ac6868e38b264c31edc27f90c292942ec",
-        "field": "statistic",
-        "key": "value.statistic",
-        "section": "performance",
-        "source": "value",
-        "value": 2.0
-       },
-       {
-        "digest": "be4f78544cbcdc983612b0bb5259593ac6868e38b264c31edc27f90c292942ec",
-        "field": "low",
-        "key": "value.low",
-        "section": "performance",
-        "source": "value",
-        "value": 2.0
-       },
-       {
-        "digest": "be4f78544cbcdc983612b0bb5259593ac6868e38b264c31edc27f90c292942ec",
-        "field": "high",
-        "key": "value.high",
-        "section": "performance",
-        "source": "value",
-        "value": 2.0
-       },
-       {
-        "digest": "be4f78544cbcdc983612b0bb5259593ac6868e38b264c31edc27f90c292942ec",
-        "field": "threshold",
-        "key": "value.threshold",
-        "section": "performance",
-        "source": "value",
-        "value": 1.0
-       },
-       {
-        "digest": "be4f78544cbcdc983612b0bb5259593ac6868e38b264c31edc27f90c292942ec",
-        "field": "repeats",
-        "key": "value.repeats",
-        "section": "performance",
-        "source": "value",
-        "value": 5.0
-       },
-       {
-        "digest": "be4f78544cbcdc983612b0bb5259593ac6868e38b264c31edc27f90c292942ec",
-        "field": "shadow",
-        "key": "value.shadow",
-        "section": "performance",
-        "source": "value",
-        "value": 7.2858385991e-18
        }
       ],
       "status": "pass"

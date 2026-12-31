@@ -101,7 +101,7 @@ class Performance(bars.Bars):
         floor: The declared minimum (maximised metric) or maximum
             (minimised metric) of the primary metric. Derivation:
             user-declared in `problem.criteria` (no default exists); the
-            interval level is 1 - `alpha` of the A1 probe.
+            interval is the A1 probe's, at the fixed `probe.LEVEL` 0.95.
     """
 
     name = "performance"
