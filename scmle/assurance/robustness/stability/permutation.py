@@ -13,6 +13,7 @@ from scmle.assurance.ledger import bivariate
 from scmle.assurance.ledger import controls
 from scmle.assurance.robustness import multiverse
 from scmle.assurance.robustness.stability import estimation
+from scmle.assurance.robustness.stability import preparation
 from scmle.contracts import qualification
 from scmle.contracts import records
 from scmle.runtime import randomness
@@ -57,7 +58,7 @@ class Curve:
 
     @staticmethod
     def summarize(
-        pair: estimation.Pair, grid: multiverse.Grid
+        pair: preparation.Pair, grid: multiverse.Grid
     ) -> tuple[float, float]:
         """Summarises the specification curve.
 
@@ -77,7 +78,7 @@ class Curve:
             prepared = pair.prepare(spec)
             feature, target = prepared.feature, prepared.target
             if (
-                len(feature) < estimation.MIN_PAIRS
+                len(feature) < preparation.MIN_PAIRS
                 or numpy.ptp(feature) == 0.0
                 or numpy.ptp(target) == 0.0
             ):
@@ -92,7 +93,7 @@ class Curve:
     @classmethod
     def specify(
         cls,
-        pair: estimation.Pair,
+        pair: preparation.Pair,
         grid: multiverse.Grid,
         seed: int,
         finding: str,

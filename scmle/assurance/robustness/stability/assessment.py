@@ -16,6 +16,7 @@ from scmle.assurance.detectors import hashing
 from scmle.assurance.robustness import multiverse
 from scmle.assurance.robustness.stability import estimation
 from scmle.assurance.robustness.stability import permutation
+from scmle.assurance.robustness.stability import preparation
 from scmle.contracts import errors
 from scmle.contracts import qualification
 from scmle.runtime import randomness
@@ -140,7 +141,7 @@ class Assessment:
             The verdict. Fewer than `MIN_SPECS` estimates give
             `not_evaluable`, with no curve test and no `Check`.
         """
-        pair = estimation.Pair.whole(self.values, self.codes)
+        pair = preparation.Pair.whole(self.values, self.codes)
         ran = multiverse.Sweep.run(
             self.grid,
             lambda spec: pair.estimate(
@@ -185,7 +186,7 @@ class Assessment:
         curve = None
         if self.permutations > 0 and status != estimation.NOT_EVALUABLE:
             curve = permutation.Curve.specify(
-                estimation.Pair.whole(self.values, self.codes),
+                preparation.Pair.whole(self.values, self.codes),
                 self.grid,
                 self.seed,
                 self.name,
@@ -261,8 +262,8 @@ class Assessment:
     def fingerprint(cls) -> str:
         """Hashes the multiverse and stability sources.
 
-        The stability sources are its estimation, permutation and assessment
-        modules.
+        The stability sources are its preparation, estimation, permutation
+        and assessment modules.
 
         Returns:
             The code hash that keys the stability certificates.
@@ -270,6 +271,7 @@ class Assessment:
         return hashing.Code(
             objects=(
                 multiverse,
+                preparation,
                 estimation,
                 permutation,
                 sys.modules[cls.__module__],

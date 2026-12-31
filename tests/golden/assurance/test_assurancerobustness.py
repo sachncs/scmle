@@ -21,6 +21,7 @@ from scmle.assurance.robustness import shift
 from scmle.assurance.robustness.stability import assessment
 from scmle.assurance.robustness.stability import estimation
 from scmle.assurance.robustness.stability import permutation
+from scmle.assurance.robustness.stability import preparation
 from scmle.contracts import qualification
 
 RICH = (
@@ -137,7 +138,7 @@ class TestStability:
         x = frame["a"].to_numpy()
         y = codes.to_numpy()
         grid = multiverse.Grid.universe(RICH, 1)
-        actionable = estimation.Step.actionable(RICH)
+        actionable = preparation.Step.actionable(RICH)
         found = assessment.Assessment(
             name="a",
             values=x,
@@ -148,9 +149,9 @@ class TestStability:
             permutations=20,
         ).run(clock=lambda: 0.0)
         rng = numpy.random.default_rng(0)
-        whole = estimation.Pair.whole(x, y)
-        prepared = estimation.Pair.whole(x[:20], y[:20]).prepare(grid.specs[1])
-        ten = estimation.Pair.whole(numpy.zeros(10), numpy.zeros(10))
+        whole = preparation.Pair.whole(x, y)
+        prepared = preparation.Pair.whole(x[:20], y[:20]).prepare(grid.specs[1])
+        ten = preparation.Pair.whole(numpy.zeros(10), numpy.zeros(10))
         variants = [
             estimation.Variant(
                 sha256="s1",
@@ -179,7 +180,7 @@ class TestStability:
             {
                 "actionable": actionable,
                 "prepare": (prepared.feature, prepared.target),
-                "rankcorr": estimation.Pair.whole(
+                "rankcorr": preparation.Pair.whole(
                     numpy.arange(10.0), numpy.arange(10.0) ** 2
                 ).rankcorr(),
                 "resample": [
