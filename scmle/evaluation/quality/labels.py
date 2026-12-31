@@ -199,7 +199,7 @@ class Ranking(probe.Probe):
         names = sorted(scores)
         every = [scores[n][0] for n in names]
         clean = [scores[n][1] for n in names]
-        tau = probe.Interval.finite(stats.kendalltau(every, clean).statistic)
+        tau = probe.Interval.finite(stats.kendalltau(every, clean).statistic)  # pyright: ignore[reportAttributeAccessIssue]  # scipy.stats result types are untyped tuples
         detail = {
             "suspects": len(noise.suspects),
             "share": noise.rate,

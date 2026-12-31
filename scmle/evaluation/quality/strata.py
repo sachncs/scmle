@@ -152,7 +152,9 @@ class Strata(probe.Probe):
                 if len(rows) < count * self.support:
                     continue
                 labels = cluster.KMeans(
-                    n_clusters=count, n_init=4, random_state=seed
+                    n_clusters=count,
+                    n_init=4,  # pyright: ignore[reportArgumentType]  # scikit-learn infers this parameter as str from its default
+                    random_state=seed,
                 ).fit_predict(matrix[rows])
                 sizes = numpy.bincount(labels, minlength=count)
                 if sizes.min() < self.support:
