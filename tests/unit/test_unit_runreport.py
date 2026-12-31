@@ -7,7 +7,13 @@ import pandas
 from scmle.artifacts import report
 
 
-def run(evaluation=None, diagnostics=None, warning=None, importance=None):
+def run(
+    evaluation=None,
+    diagnostics=None,
+    warning=None,
+    importance=None,
+    assessment=None,
+):
     profile = types.SimpleNamespace(
         quality=("missing <a>", "warn"),
         risks=("risky",),
@@ -19,6 +25,7 @@ def run(evaluation=None, diagnostics=None, warning=None, importance=None):
         evaluation={"metrics": {"accuracy": 0.91234, "f1": 0.5}}
         | (evaluation or {}),
         diagnostics=diagnostics or {},
+        assessment=assessment,
         profile=profile,
         plan=plan,
         salience=lambda: (
@@ -51,6 +58,22 @@ def test_the_page_escapes_and_lists_the_run_facts():
     assert "<p>line one<br>line &lt;two&gt;</p></details>" in page
     assert "<p>no checks were available</p>" in page
     assert "Brier" not in page
+    assert (
+        "<h2>Coverage matrix</h2><p>no holistic assessment was conducted</p>"
+    ) in page
+
+
+def test_the_coverage_matrix_comes_before_the_findings():
+    layout = {
+        "table": {"task": "binary", "counts": {}, "cells": []},
+        "verdicts": {},
+        "review": {"alpha": 0.05, "tests": 0, "expected": 0.0},
+    }
+    page = report.Renderer().render(run(assessment=layout), LEADERBOARD)
+    assert page.index("<h2>Coverage matrix</h2>") < page.index(
+        "<h2>Findings</h2>"
+    )
+    assert "<p>Task binary: no cells</p>" in page
 
 
 def test_the_screening_warning_comes_first_and_bold():
@@ -110,20 +133,10 @@ def test_reliability_lists_every_check_with_results():
             },
         },
         diagnostics={
-            "adversarial_validation": {
-                "available": True,
-                "verdict": "similar",
-                "auc": 0.514,
-            },
-            "robustness": {"scenarios": [1], "fragile_under": ["noise", "<x>"]},
             "slice_performance": {
                 "worst": [
                     {"feature": "age", "slice": "old", "rows": 7, "gap": -0.1}
                 ]
-            },
-            "fairness": {
-                "flagged": ["sex"],
-                "columns": {"sex": {"flags": ["gap", "ratio"]}},
             },
         },
     )
@@ -131,23 +144,14 @@ def test_reliability_lists_every_check_with_results():
         "<p>Fit health: <b>ok</b> (fine)</p>"
         "<p>Learning curve: <b>flat</b> (last step +0.0100, whole curve "
         "-0.2000)</p>"
-        "<p>Development versus test rows: similar (separability AUC 0.51)</p>"
-        "<p>Robustness: fragile under noise, &lt;x&gt;</p>"
         "<p>Weakest slice: age = old (7 rows, -0.100 versus overall)</p>"
-        "<p>Fairness (sex): gap; ratio</p>"
     )
 
 
 def test_reliability_skips_checks_without_results():
-    result = run(
-        diagnostics={
-            "adversarial_validation": {"available": False},
-            "robustness": {"scenarios": [1], "fragile_under": []},
-            "slice_performance": {"worst": []},
-        }
-    )
+    result = run(diagnostics={"slice_performance": {"worst": []}})
     assert report.Renderer.reliability(result) == (
-        "<p>Robustness: fragile under none</p>"
+        "<p>no checks were available</p>"
     )
 
 
