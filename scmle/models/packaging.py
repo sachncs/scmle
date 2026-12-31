@@ -16,12 +16,16 @@ import tempfile
 from typing import Any
 from typing import ClassVar
 from typing import Self
+from typing import TYPE_CHECKING
 
 import joblib
 
 from scmle import durability
 from scmle import envelope
 from scmle.contracts import errors
+
+if TYPE_CHECKING:
+    import abc
 
 logger = logging.getLogger(__name__)
 
@@ -43,8 +47,15 @@ class Archive:
     layout: ClassVar[int]
     record: ClassVar[type[Any]]
     config: Any
-    digest: Any
     preflight: Any
+
+    if TYPE_CHECKING:
+        # Declared for the type checker only: at run time the estimator
+        # mixed in after this class supplies the property.
+        @property
+        @abc.abstractmethod
+        def digest(self) -> str:
+            """The digest of the fitted estimator."""
 
     def save(
         self,

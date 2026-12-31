@@ -180,19 +180,19 @@ class Network(base.BaseEstimator, abc.ABC):  # type: ignore[misc]  # scikit-lear
             return "cuda" if torch.cuda.is_available() else "cpu"
         return self.device
 
-    def construct(self, torch: Any) -> Any:
+    def construct(self, torch: Any, width: int) -> Any:
         """Creates an untrained network of the configured architecture.
 
         Args:
             torch: The imported torch module.
+            width: Feature columns of the fitted matrix (`input_width_`).
 
         Returns:
-            The untrained module, sized by `input_width_` and
-            `dimensionality()`.
+            The untrained module, sized by `width` and `dimensionality()`.
         """
         return architectures.Architecture.registry[self.architecture].build(
             torch,
-            self.input_width_,
+            width,
             self.dimensionality(),
             tuple(self.hidden_sizes),
             self.dropout,
@@ -225,7 +225,7 @@ class Network(base.BaseEstimator, abc.ABC):  # type: ignore[misc]  # scikit-lear
         super().__setstate__(state)
         if weights is not None:
             torch = importlib.import_module("torch")
-            network = self.construct(torch)
+            network = self.construct(torch, state["input_width_"])
             network.load_state_dict(
                 {name: torch.from_numpy(w) for name, w in weights.items()}
             )

@@ -19,5 +19,9 @@
    }
   },
   "signature": "()"
+ },
+ "TYPE_CHECKING": {
+  "kind": "constant",
+  "value": false
  }
 }

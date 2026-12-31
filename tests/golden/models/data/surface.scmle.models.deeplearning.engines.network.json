@@ -12,7 +12,7 @@
   "members": {
    "construct": {
     "kind": "method",
-    "signature": "(self, torch: Any) -> Any"
+    "signature": "(self, torch: Any, width: int) -> Any"
    },
    "dimensionality": {
     "kind": "method",

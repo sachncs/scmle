@@ -125,7 +125,7 @@ class Trainer(Descent):
         torch.manual_seed(self.random_state)
         device = self.place(torch)
         self.input_width_ = matrix.shape[1]
-        network = self.construct(torch).to(device)
+        network = self.construct(torch, self.input_width_).to(device)
         tensors = {
             "x": torch.from_numpy(matrix).to(device),
             "y": torch.from_numpy(encoded).to(device),

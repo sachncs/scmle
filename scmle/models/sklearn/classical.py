@@ -447,10 +447,12 @@ class Boosted(ensemble.HistGradientBoostingClassifier):  # type: ignore[misc]  #
     importances of the shipped predictions, so they are the committee's.
 
     Attributes:
+        classes_: The class labels, in the order of the probabilities.
         stopped_: Whether the last fit was allowed to stop early.
         members_: The other fits of the committee; empty for a single fit.
     """
 
+    classes_: numpy.ndarray
     stopped_: bool
     members_: list["Boosted"]
 
@@ -480,6 +482,9 @@ class Boosted(ensemble.HistGradientBoostingClassifier):  # type: ignore[misc]  #
             return self
         for offset in range(1, size):
             member = base.clone(self)
+            if not isinstance(member, Boosted):
+                logger.error("a clone of a boosted fit is another class")
+                raise errors.ScmleError("a committee member is not Boosted")
             seed = self.shift(self.random_state, offset)
             member.set_params(random_state=seed)
             member.grow(features, labels, sample_weight, **params)

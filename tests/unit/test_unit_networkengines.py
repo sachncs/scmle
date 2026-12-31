@@ -377,7 +377,7 @@ def test_construct_sizes_the_architecture_from_the_fit(linear):
     engine.vectorize(["a", "b", "c"])
     engine.input_width_ = 5
 
-    built = engine.construct(None)
+    built = engine.construct(None, engine.input_width_)
 
     assert linear.calls == [(5, 3, (3, 2), 0.4)]
     assert built.weight.shape == (5, 3)

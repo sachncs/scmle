@@ -170,7 +170,9 @@ class Symmetric:
         # between processes (claim C6). `zeros` clears every byte; the fields
         # are then copied one by one, leaving the padding zero.
         source = state["nodes"]
-        nodes = numpy.zeros(source.shape, dtype=source.dtype)
+        nodes: numpy.ndarray[Any, numpy.dtype[numpy.void]] = numpy.zeros(
+            source.shape, dtype=source.dtype
+        )
         for name in source.dtype.names:
             nodes[name] = source[name]
         nodes["impurity"] *= count
