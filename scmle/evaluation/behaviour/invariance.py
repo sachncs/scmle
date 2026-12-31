@@ -22,12 +22,10 @@ import abc
 from collections.abc import Mapping
 from collections.abc import Sequence
 import dataclasses
-import io
 import logging
 from typing import Any
 from typing import ClassVar
 
-import joblib
 import numpy
 import pandas
 
@@ -672,15 +670,12 @@ class Differential(probe.Probe):
         change = Change.build(inputs.task, self.tolerance)
         estimator, features = inputs.estimator, inputs.features
         native = change.read(estimator, features)
-        buffer = io.BytesIO()
         try:
-            joblib.dump(estimator, buffer)
+            copy = probe.Stored(estimator=estimator).reload()
         except Exception as error:  # noqa: BLE001 # handled: unassessable
             return self.refuse(
                 f"the model cannot be stored ({type(error).__name__})"
             )
-        buffer.seek(0)
-        copy = joblib.load(buffer)  # nosec B301 -- our own in-memory model
         stored, largest = self.compare(
             change, native, change.read(copy, features)
         )

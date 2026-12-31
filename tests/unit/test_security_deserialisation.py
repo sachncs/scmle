@@ -228,10 +228,12 @@ def test_import_aliases_and_from_imports_are_resolved(tmp_path):
 
 def test_every_site_in_the_package_is_authenticated():
     found = deserialisation.Package(ROOT / "scmle").sites()
-    assert len(found) == 6
+    assert len(found) == 7
     assert [s for s in found if s.verdict == "unauthenticated"] == []
     assert {s.key: s.verdict for s in found} == {
         "scmle.artifacts.bundle.archive:Members.unpickle": "authenticated",
+        # A7 and H23 read the model back from bytes they dumped in-process.
+        "scmle.evaluation.holistic.probe:Stored.reload": "roundtrip",
         "scmle.models.conformance:Audit.smoke": "roundtrip",
         "scmle.models.deeplearning.estimators:Estimator.restore": (
             "authenticated"

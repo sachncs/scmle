@@ -437,15 +437,17 @@ def test_the_deserialisation_clause_measures_the_real_package():
     # scmle.pipeline.modality_lifecycle.verification.load; a kinds package
     # now unpickles through bundle.Bundle.load (the archive's unpickle). The
     # document and image archives share one load, scmle.models.packaging.
+    # The holistic probes (A7, H23) share one in-process round trip.
     assert {s["key"].split(":")[0] for s in record["sites"]} == {
         "scmle.artifacts.bundle.archive",
+        "scmle.evaluation.holistic.probe",
         "scmle.models.conformance",
         "scmle.models.deeplearning.estimators",
         "scmle.models.deeplearning.jepa",
         "scmle.models.packaging",
         "scmle.pipeline.products",
     }
-    assert len(record["sites"]) == 6
+    assert len(record["sites"]) == 7
     verdicts = {s["key"]: s["verdict"] for s in record["sites"]}
     assert verdicts["scmle.models.conformance:Audit.smoke"] == "roundtrip"
     assert {
@@ -523,19 +525,19 @@ class TestUnscannedDiagnostics:
     """A clean scan of a run whose row diagnostics did not finish proves
     nothing, so it is never read as clean."""
 
-    def test_a_skipped_adversarial_validation_is_not_measured(self):
+    def test_a_skipped_domain_classifier_is_not_measured(self):
         skipped = {supply.ADVERSARY: "skipped: needs about 0.28 s"}
         record = {"tables": [table("validation", [], diagnostics=skipped)]}
         assert supply.Artifacts().judge(record) == (
             (
                 "1 validation runs scanned: 0 row, 0 category, 0 secret "
                 "leaks; 1 runs left diagnostics unscanned: t-validation: "
-                "adversarial_validation (skipped: needs about 0.28 s)"
+                "drift_domain (skipped: needs about 0.28 s)"
             ),
             "not measured",
         )
 
-    def test_unavailable_adversarial_validation_did_not_run(self):
+    def test_an_unavailable_domain_classifier_did_not_run(self):
         listed = {supply.ADVERSARY: "unavailable: no reference rows"}
         record = {"tables": [table("validation", [], diagnostics=listed)]}
         assert supply.Artifacts().judge(record)[1] == "not measured"
@@ -564,7 +566,7 @@ class TestUnscannedDiagnostics:
         record = {"tables": [table("validation", [], diagnostics={})]}
         text, verdict = supply.Artifacts().judge(record)
         assert verdict == "not measured"
-        assert "adversarial_validation (missing)" in text
+        assert "drift_domain (missing)" in text
 
     def test_a_development_run_does_not_decide(self):
         skipped = {supply.ADVERSARY: "skipped: deadline"}
@@ -596,7 +598,7 @@ class TestDiagnosed:
         self.write(tmp_path, supply.ADVERSARY, {"available": True, "auc": 0.5})
         self.write(
             tmp_path,
-            "robustness",
+            "calibration",
             {"available": False, "skipped": True, "reason": "deadline"},
         )
         self.write(
@@ -606,14 +608,16 @@ class TestDiagnosed:
         )
         self.write(
             tmp_path,
-            "fairness",
+            "threshold_analysis",
             {"available": False, "reason": "no sensitive columns"},
         )
         found = supply.Artifacts().diagnosed(tmp_path, supply.TASKS["binary"])
         assert found[supply.ADVERSARY] == "ran"
-        assert found["robustness"] == "skipped: deadline"
+        assert found["calibration"] == "skipped: deadline"
         assert found["slice_performance"] == "error: ValueError"
-        assert found["fairness"] == "unavailable: no sensitive columns"
+        assert (
+            found["threshold_analysis"] == "unavailable: no sensitive columns"
+        )
         assert found["permutation_importance"] == "missing"
         assert "residuals" not in found
 
@@ -753,7 +757,7 @@ def test_the_tag_gate_exits_on_the_protection_verdict(monkeypatch, capsys):
     assert supply.main(["--protected", "o/r", "--tag", "v1.0.0"]) == 1
 
 
-def test_every_corpus_task_runs_and_adversarial_validation_quotes_no_cell(
+def test_every_corpus_task_runs_and_the_domain_classifier_quotes_no_cell(
     tmp_path,
 ):
     # The multiclass target has three integer levels, which the run refuses
@@ -772,5 +776,5 @@ def test_every_corpus_task_runs_and_adversarial_validation_quotes_no_cell(
         assert not [
             (f.kind, f.column)
             for f in report.leaks()
-            if f.path.endswith("adversarial_validation.json")
+            if f.path.endswith(f"{supply.ADVERSARY}.json")
         ]

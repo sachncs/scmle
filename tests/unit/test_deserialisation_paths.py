@@ -36,6 +36,7 @@ from scmle.contracts import data
 from scmle.contracts import errors
 from scmle.contracts import signing
 from scmle.contracts import tasks
+from scmle.evaluation.holistic import probe
 from scmle.models import conformance
 from scmle.models import documents
 from scmle.models import images
@@ -215,8 +216,36 @@ def roundtrip(tmp_path: pathlib.Path, key: str | None) -> Callable[[], object]:
     return load
 
 
+def reloaded(tmp_path: pathlib.Path, key: str | None) -> Callable[[], object]:
+    """The holistic probes' round trip also opens no file at all.
+
+    `probe.Stored.reload` reads a model back from bytes it dumped into an
+    empty in-process buffer (A7's stored path, H23's deployed copy).
+    """
+    adapter = scmle.models.registry.Catalog.stock().get("logistic_regression")
+    features, target = conformance.Toy.draw(tasks.Task.BINARY)
+    fitted = adapter.build(tasks.Task.BINARY, 0, adapter.params).fit(
+        features, target
+    )
+
+    def load() -> None:
+        real = builtins.open
+
+        def refuse(*args, **kwargs):
+            raise AssertionError(f"the round trip opened {args[:1]}")
+
+        builtins.open = refuse
+        try:
+            probe.Stored(estimator=fitted).reload()
+        finally:
+            builtins.open = real
+
+    return load
+
+
 ATTACKS = {
     "scmle.artifacts.bundle.archive:Members.unpickle": Attack(bundled),
+    "scmle.evaluation.holistic.probe:Stored.reload": Attack(reloaded, None),
     "scmle.models.conformance:Audit.smoke": Attack(roundtrip, None),
     "scmle.models.deeplearning.estimators:Estimator.restore": Attack(
         checkpointed(torch.Classifier)
@@ -228,7 +257,10 @@ ATTACKS = {
     "scmle.pipeline.products:Kept.load": Attack(kept, None),
 }
 # Sites that read no input: one attack each, and no positive control.
-ROUNDTRIP = {"scmle.models.conformance:Audit.smoke"}
+ROUNDTRIP = {
+    "scmle.evaluation.holistic.probe:Stored.reload",
+    "scmle.models.conformance:Audit.smoke",
+}
 CASES = [
     pytest.param(site, key, id=f"{site}-{label}")
     for site in sorted(ATTACKS)

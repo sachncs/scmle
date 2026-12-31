@@ -20,7 +20,6 @@ from collections.abc import Sequence
 import dataclasses
 import functools
 import logging
-import pickle  # nosec B403 -- round trip of the model's own bytes
 from typing import Any
 from typing import ClassVar
 
@@ -478,10 +477,11 @@ class Harvest:
 class Validity(Searching):
     """H23: counterfactual validity, immutables and plausibility.
 
-    Every counterfactual found is re-scored by the model after a pickle
-    round trip (the serialised model a deployment loads) and checked for
-    changes to immutable (sensitive) columns; the statistic is the share
-    that fails either check, held exactly to `invalid` with its
+    Every counterfactual found is re-scored by the model after a joblib
+    round trip (`probe.Stored.reload`, the serialised model a deployment
+    loads) and checked for changes to immutable (sensitive) columns; the
+    statistic is the share that fails either check, held exactly to
+    `invalid` with its
     Clopper-Pearson interval. Proximity (mean cost), sparsity (mean
     changes) and implausibility (share a local outlier factor fitted on
     the development rows flags) are reported. Mothilal et al.;
@@ -512,7 +512,7 @@ class Validity(Searching):
         if harvest.stop is not None:
             return harvest.stop
         found = harvest.found
-        loaded = pickle.loads(pickle.dumps(inputs.estimator))  # noqa: S301 # nosec B301 -- the model's own bytes
+        loaded = probe.Stored(estimator=inputs.estimator).reload()
         frame = self.frame(inputs, harvest)
         stale = numpy.asarray(loaded.predict(frame)) != inputs.positive
         touched = numpy.array(
