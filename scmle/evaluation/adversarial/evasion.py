@@ -9,13 +9,13 @@ counts a success only for a feasible row that changes the decision within
 `epsilon` (L-infinity, in standard deviations). The raw success count and
 the rows the filter excluded come first in the detail.
 
-Black-box attacks run on any estimator: HopSkipJump (D3, [77]), Boundary
-(D4, [78]), ZOO (D5, [79]), Sign-OPT (D6, [80]) and the decision-tree
+Here are the shared base, HopSkipJump (D3, [77]) and the decision-tree
 attack (D1, [74]). `Excess` (D3 with D8 and D17) is the default-suite test:
 a budgeted HopSkipJump on a capped sample, held against random noise of
 the same norm [84]; `Transfer` (D16, [74]) does the same with PGD on a
-logistic surrogate. The gradient attacks are in `gradient`, the
-certificates in `certify`.
+logistic surrogate. The opt-in black-box attacks (Boundary, ZOO,
+Sign-OPT) are in `blackbox`, the gradient attacks in `gradient`, the
+certificates in `certify` and the hardening check (D19) in `hardening`.
 """
 
 import abc
@@ -594,145 +594,6 @@ class Transfer(Excess):
             eps=self.epsilon,
             eps_step=self.epsilon / 4,
             max_iter=20,
-            verbose=False,
-        )
-
-
-class Boundary(Attack):
-    """D4: the Boundary attack, a cross-check of HopSkipJump [78].
-
-    Attributes:
-        iterations: Boundary attack iterations, 50.
-    """
-
-    name = "evasion_boundary"
-    ids = ("D4",)
-    cost = verdict.Cost.OPTIN
-    citations = ("[78]",)
-    iterations: ClassVar[int] = 50
-
-    def prepare(
-        self, inputs: diagnostics.Input, bridge: estimator.Bridge
-    ) -> Any:
-        """Builds the untargeted Boundary attack on the black box.
-
-        Args:
-            inputs: The evaluation data (unused).
-            bridge: The bridge attacked.
-
-        Returns:
-            The attack.
-        """
-        del inputs
-        attacks = library.Library.load("art.attacks.evasion")
-        return attacks.BoundaryAttack(
-            bridge.box,
-            targeted=False,
-            max_iter=self.iterations,
-            num_trial=10,
-            sample_size=10,
-            init_size=50,
-            verbose=False,
-        )
-
-
-class Zoo(Attack):
-    """D5: ZOO, a score-based attack on predicted probabilities [79].
-
-    Attributes:
-        iterations: ZOO iterations, 50.
-    """
-
-    name = "evasion_zoo"
-    ids = ("D5",)
-    cost = verdict.Cost.OPTIN
-    citations = ("[79]",)
-    tasks = diagnostics.CLASSIFICATION
-    refine = True
-    iterations: ClassVar[int] = 50
-
-    def unsupported(
-        self, inputs: diagnostics.Input, bridge: estimator.Bridge
-    ) -> str:
-        """Refuses a classifier without probabilities.
-
-        Args:
-            inputs: The evaluation data.
-            bridge: The bridge.
-
-        Returns:
-            The reason, or "".
-        """
-        if not bridge.decision.scored:
-            return "ZOO reads class probabilities; the estimator has none"
-        return super().unsupported(inputs, bridge)
-
-    def prepare(
-        self, inputs: diagnostics.Input, bridge: estimator.Bridge
-    ) -> Any:
-        """Builds ZOO on the black box.
-
-        Args:
-            inputs: The evaluation data (unused).
-            bridge: The bridge attacked.
-
-        Returns:
-            The attack.
-        """
-        del inputs
-        attacks = library.Library.load("art.attacks.evasion")
-        return attacks.ZooAttack(
-            bridge.loose(),
-            max_iter=self.iterations,
-            learning_rate=0.1,
-            binary_search_steps=3,
-            initial_const=1.0,
-            use_resize=False,
-            use_importance=False,
-            nb_parallel=min(8, bridge.decision.space.width),
-            verbose=False,
-        )
-
-
-class Budget(Attack):
-    """D6: Sign-OPT at a query budget [80].
-
-    ART 1.20 refuses Sign-OPT on a binary classifier, so it covers
-    multiclass models only; SimBA, Square and GeoDA need image or neural
-    estimators.
-
-    Attributes:
-        queries: Query budget per row, 1000 (section 2.4's middle budget).
-        iterations: Sign-OPT iterations, 50.
-    """
-
-    name = "evasion_signopt"
-    ids = ("D6",)
-    cost = verdict.Cost.OPTIN
-    citations = ("[80]",)
-    tasks = frozenset({diagnostics.tasks.Task.MULTICLASS})
-    queries: ClassVar[int] = 1000
-    iterations: ClassVar[int] = 50
-
-    def prepare(
-        self, inputs: diagnostics.Input, bridge: estimator.Bridge
-    ) -> Any:
-        """Builds untargeted Sign-OPT on the black box.
-
-        Args:
-            inputs: The evaluation data (unused).
-            bridge: The bridge attacked.
-
-        Returns:
-            The attack.
-        """
-        del inputs
-        attacks = library.Library.load("art.attacks.evasion")
-        return attacks.SignOPTAttack(
-            bridge.box,
-            targeted=False,
-            max_iter=self.iterations,
-            query_limit=self.queries,
             verbose=False,
         )
 

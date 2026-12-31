@@ -18,6 +18,7 @@ from sklearn import tree
 
 from scmle.contracts import tasks
 from scmle.evaluation import diagnostics
+from scmle.evaluation.adversarial import blackbox
 from scmle.evaluation.adversarial import evasion
 from tests import planted
 
@@ -184,38 +185,47 @@ class TestTransfer:
 
 class TestBoundary:
     def test_planted_fragility_fails(self, monkeypatch):
-        monkeypatch.setattr(evasion.Boundary, "sample", 20)
+        monkeypatch.setattr(blackbox.Boundary, "sample", 20)
         model = tree.DecisionTreeClassifier(max_depth=3)
-        found = evasion.Boundary().compute(Fragile().tiny(0, model).inputs())
+        found = blackbox.Boundary().compute(Fragile().tiny(0, model).inputs())
         assert found["status"] == "fail"
 
     def test_clean_twin_passes(self, monkeypatch):
-        monkeypatch.setattr(evasion.Boundary, "sample", 20)
-        found = evasion.Boundary().compute(planted.Planted.binary(0).inputs())
+        monkeypatch.setattr(blackbox.Boundary, "sample", 20)
+        found = blackbox.Boundary().compute(planted.Planted.binary(0).inputs())
         assert found["status"] == "pass"
+
+    def test_two_runs_agree(self, monkeypatch):
+        monkeypatch.setattr(blackbox.Boundary, "sample", 20)
+        model = tree.DecisionTreeClassifier(max_depth=3)
+        inputs = Fragile().tiny(0, model).inputs()
+        first = blackbox.Boundary().compute(inputs)
+        second = blackbox.Boundary().compute(inputs)
+        assert first["detail"]["attacked"] == 20
+        assert first == second
 
 
 class TestZoo:
     def test_planted_fragility_fails(self, monkeypatch):
-        monkeypatch.setattr(evasion.Zoo, "sample", 20)
-        found = evasion.Zoo().compute(Fragile().tiny(0).inputs())
+        monkeypatch.setattr(blackbox.Zoo, "sample", 20)
+        found = blackbox.Zoo().compute(Fragile().tiny(0).inputs())
         assert found["status"] == "fail"
 
     def test_clean_twin_passes(self, monkeypatch):
-        monkeypatch.setattr(evasion.Zoo, "sample", 20)
-        found = evasion.Zoo().compute(planted.Planted.binary(0).inputs())
+        monkeypatch.setattr(blackbox.Zoo, "sample", 20)
+        found = blackbox.Zoo().compute(planted.Planted.binary(0).inputs())
         assert found["status"] == "pass"
 
     def test_without_probabilities_is_unassessable(self):
         problem = planted.Planted.binary(0)
         model = svm.LinearSVC().fit(problem.reference, problem.labels)
         inputs = dataclasses.replace(problem, estimator=model).inputs()
-        found = evasion.Zoo().compute(inputs)
+        found = blackbox.Zoo().compute(inputs)
         assert found["status"] == "unassessable"
         assert "probabilities" in found["reason"]
 
     def test_regression_is_unassessable(self):
-        found = evasion.Zoo().compute(planted.Planted.regression(0).inputs())
+        found = blackbox.Zoo().compute(planted.Planted.regression(0).inputs())
         assert found["status"] == "unassessable"
 
 
@@ -226,22 +236,22 @@ class TestBudget:
         Args:
             monkeypatch: The pytest fixture.
         """
-        monkeypatch.setattr(evasion.Budget, "sample", 12)
-        monkeypatch.setattr(evasion.Budget, "queries", 400)
-        monkeypatch.setattr(evasion.Budget, "iterations", 30)
+        monkeypatch.setattr(blackbox.Budget, "sample", 12)
+        monkeypatch.setattr(blackbox.Budget, "queries", 400)
+        monkeypatch.setattr(blackbox.Budget, "iterations", 30)
 
     def test_planted_fragility_fails(self, monkeypatch):
         self.configure(monkeypatch)
-        found = evasion.Budget().compute(Fragile().tiny(0, classes=3).inputs())
+        found = blackbox.Budget().compute(Fragile().tiny(0, classes=3).inputs())
         assert found["status"] == "fail"
 
     def test_clean_twin_passes(self, monkeypatch):
         self.configure(monkeypatch)
         problem = planted.Planted.multiclass(0)
-        assert evasion.Budget().compute(problem.inputs())["status"] == "pass"
+        assert blackbox.Budget().compute(problem.inputs())["status"] == "pass"
 
     def test_binary_is_unassessable(self):
-        found = evasion.Budget().compute(planted.Planted.binary(0).inputs())
+        found = blackbox.Budget().compute(planted.Planted.binary(0).inputs())
         assert found["status"] == "unassessable"
 
 
@@ -271,7 +281,7 @@ class TestBranch:
 class TestTruncation:
     @pytest.mark.parametrize(
         "kind",
-        [evasion.Jump, evasion.Boundary, evasion.Zoo, evasion.Branch],
+        [evasion.Jump, blackbox.Boundary, blackbox.Zoo, evasion.Branch],
     )
     def test_deadline_between_chunks_truncates(self, monkeypatch, kind):
         monkeypatch.setattr(kind, "sample", 30)

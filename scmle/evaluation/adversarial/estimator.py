@@ -497,16 +497,18 @@ class Opaque(Bridge):
 
 
 class Hop:
-    """HopSkipJump started from seeded points, so a run replays.
+    """A decision-based attack started from seeded points, so a run replays.
 
-    ART's HopSkipJump draws each row's first adversarial point from an
-    unseeded `numpy.random.RandomState()`, so the same seed gave other
-    perturbations on every run. `generate` draws those points first, from
-    numpy's global generator, which `Bridge.seeded` has seeded, and hands
-    them to the attack as `x_adv_init`.
+    ART's HopSkipJump and Boundary attacks draw each row's first
+    adversarial point from an unseeded `numpy.random.RandomState()`, so
+    the same seed gave other perturbations on every run. `generate` draws
+    those points first, from numpy's global generator, which
+    `Bridge.seeded` has seeded, and hands them to the attack as
+    `x_adv_init` (the Boundary attack calls `starts` itself, in
+    `blackbox.Boundary.craft`).
 
     Attributes:
-        attack: ART's HopSkipJump on `bridge.box`.
+        attack: ART's HopSkipJump or Boundary attack on `bridge.box`.
         bridge: The bridge attacked.
         tries: Uniform draws per row for a starting point.
     """
@@ -515,7 +517,7 @@ class Hop:
         """Holds the attack and where it draws its starting points.
 
         Args:
-            attack: ART's HopSkipJump.
+            attack: ART's HopSkipJump or Boundary attack.
             bridge: The bridge attacked.
             tries: Uniform draws per row, the attack's own `init_size`.
         """
