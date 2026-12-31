@@ -42,12 +42,15 @@ GATES = frozenset(
 which this layer cannot import."""
 
 SHARE = 0.20
-"""Default share of the run budget the default suite may spend. Derivation:
-section 4.3 counts 2-3 extra fits (A2 references, G6 quantile, C30 proxy)
-plus prediction passes for the default suite, beside roughly 12 fits of a
-search (2 leaders x 6 configurations, `sections.Search`), so about 3 / 15 =
-0.20 of the run; past it the suite reports `truncated`, never a silent
-omission (decision L6)."""
+"""Default share the default suite may spend of the seconds it divides with
+the search: the time budget less preparation, the search's first honest
+trial and the other post-training reserve (`scmle.runtime.budget.HOLISTIC`).
+Derivation: section 4.3 counts 2-3 extra fits (A2 references, G6 quantile,
+C30 proxy) plus prediction passes for the default suite, beside roughly 12
+fits of a search (2 leaders x 6 configurations, `sections.Search`), so
+about 3 / 15 = 0.20 of the seconds search and suite share; past it the
+suite reports `truncated` or `skipped`, never a silent omission (decision
+L6)."""
 
 
 class Extended(sections.Section):
@@ -177,7 +180,8 @@ class Assurance(sections.Section):
         optout: Gate name to the reason the user opts out of it; the
             gate is still examined and its outcome recorded beside the
             opt-out, but it does not block release.
-        budget: The default suite's share of the run budget (`SHARE`).
+        budget: The default suite's share of the seconds it divides with
+            the search (`SHARE`).
     """
 
     closed: ClassVar[bool] = True

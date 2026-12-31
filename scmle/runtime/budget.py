@@ -15,7 +15,10 @@ still completes, with the cut recorded. The `Shape.floor` is the rest (the
 refit, the least bootstrap, the other diagnostics and packaging). When the
 budget is tight the elastic parts shrink first, in proportion, to what
 preparation and the first trial leave (`Shape.shrink`); the minimum run
-needs only the floor.
+needs only the floor. The holistic part comes last: it is a share of the
+seconds the search would otherwise have after its first honest trial
+(`Shape.assure`), so a short budget keeps most of its trial window and the
+suite records its cut probes instead.
 """
 
 from collections.abc import Callable
@@ -154,13 +157,19 @@ BINARY_CLASSES = 2
 # (`pricing.REST_MARGIN`), and the retry is that run.
 RETRY_ALPHA = 0.05
 RETRY_MARGIN = 1.58
-# The reserve part of the holistic suite's default probes. Its seconds are
-# the configured share of the budget (`assurance.budget`, whose derivation
-# is at `scmle.contracts.tasks.holistic.SHARE`), held before the first
-# trial so the probes and the report diagnostics no longer compete for the
-# same seconds at the run's end. The part is wholly elastic: every probe
+# The reserve part of the holistic suite's default probes, held before the
+# first trial so the probes and the report diagnostics no longer compete
+# for the same seconds at the run's end. Its seconds are the configured
+# share (`assurance.budget`) of the spare: the budget less preparation, the
+# first honest trial (`Shape.cheapest`, the minimum admission guarantees
+# the search) and the other reserve parts. The share's derivation
+# (`scmle.contracts.tasks.holistic.SHARE`) counts the suite's 3 fits against
+# a search's 12, so it is a share of the seconds search and suite divide,
+# not of the whole budget, which also pays preparation, the refit, the
+# report diagnostics and packaging. The part is wholly elastic: every probe
 # checks its deadline and one that cannot start is recorded `skipped` with
-# a `budget:` reason (decision L6), so the floor holds none of it.
+# a `budget:` reason (decision L6), so the floor holds none of it and a
+# spare of 0 holds a part of 0 s, never an omitted suite.
 HOLISTIC = "holistic"
 
 
@@ -173,8 +182,8 @@ class Shape:
             method says).
         columns: Feature columns.
         classes: Target classes (0 for regression).
-        assured: Share of the budget held for the holistic suite
-            (`HOLISTIC`); 0 holds no part for it.
+        assured: Share of the spare held for the holistic suite
+            (`HOLISTIC`, `assure`); 0 holds no part for it.
     """
 
     rows: float
@@ -309,14 +318,14 @@ class Shape:
             Seconds for `refit` (final refit, threshold and measurement),
             `diagnostics` (the bootstrap's share, the other diagnostics and
             an explanation share) and `package` (learning curve and conformal
-            fold fits, plus `BUILD_COLUMN` and `SEAL_COLUMN` per column),
-            then `HOLISTIC` (`assured` of the budget) when `assured` is
-            positive.
+            fold fits, plus `BUILD_COLUMN` and `SEAL_COLUMN` per column).
+            The holistic part depends on the time left, so `shrink` adds
+            it (`assure`).
         """
         tested = self.tested()
         least = tested.bootstrap(RESAMPLES_MIN)
         full = tested.bootstrap()
-        held = {
+        return {
             "refit": REFIT_SHARE * budget,
             "diagnostics": min(full, max(least, BOOTSTRAP_SHARE * budget))
             + OTHER_DIAGNOSTIC_SECONDS
@@ -324,9 +333,23 @@ class Shape:
             "package": PACKAGE_SHARE * budget
             + (BUILD_COLUMN + SEAL_COLUMN) * self.columns,
         }
-        if self.assured > 0.0:
-            held[HOLISTIC] = self.assured * budget
-        return held
+
+    def assure(self, spare: float) -> float:
+        """Estimates the holistic suite's part of the reserve.
+
+        The suite takes `assured` of the spare and the search keeps the
+        rest, beside the first honest trial it was admitted with, so the
+        suite never takes the search's minimum and on a short budget takes
+        little of its window (`HOLISTIC`).
+
+        Args:
+            spare: Seconds the budget leaves after preparation, the first
+                honest trial (`cheapest`) and the other reserve parts.
+
+        Returns:
+            `assured` times the spare, never negative.
+        """
+        return self.assured * max(spare, 0.0)
 
     def floor(self, budget: float) -> dict[str, float]:
         """Estimates the post-training work that cannot stop at a deadline.
@@ -340,8 +363,8 @@ class Shape:
             Seconds by part, as `reservation` names them: the refit share,
             the `RESAMPLES_MIN` bootstrap and the other diagnostics, the
             package share; the explanation share, the bootstrap's draws above
-            its least, packaging's work per column and the holistic part
-            (`HOLISTIC`, wholly elastic) are left out.
+            its least and packaging's work per column are left out, and
+            the holistic part (`HOLISTIC`, wholly elastic) is not held.
         """
         return {
             "refit": REFIT_SHARE * budget,
@@ -361,18 +384,22 @@ class Shape:
         Returns:
             Each part at its `floor` plus the same fraction of its elastic
             seconds (`reservation` less `floor`): all of them when the full
-            reserve fits in `room`, none when not even the floor does.
+            reserve fits in `room`, none when not even the floor does. When
+            `assured` is positive, `HOLISTIC` follows with its share of what
+            `room` leaves after those parts (`assure`).
         """
         full = self.reservation(budget)
         least = self.floor(budget)
         elastic = sum(full.values()) - sum(least.values())
         spare = room - sum(least.values())
         kept = 1.0 if elastic <= 0 else min(max(spare / elastic, 0.0), 1.0)
-        return {
-            part: least.get(part, 0.0)
-            + kept * max(full[part] - least.get(part, 0.0), 0.0)
+        held = {
+            part: least[part] + kept * max(full[part] - least[part], 0.0)
             for part in full
         }
+        if self.assured > 0.0:
+            held[HOLISTIC] = self.assure(room - sum(held.values()))
+        return held
 
 
 @dataclasses.dataclass
@@ -384,13 +411,14 @@ class Reserve:
         parts: Seconds held back by part (`refit`, `diagnostics`,
             `package` and, when `assured` is positive, `HOLISTIC`), the
             elastic ones shrunk to what the estimated preparation leaves
-            (`Shape.shrink`); empty until `provision`.
+            and the holistic one its share of the spare (`Shape.shrink`);
+            empty until `provision`.
         shape: Rows, feature columns and classes the reserve was estimated
             for, or None before `provision`.
         estimate: The preparation cost model, seconds from rows, columns,
             classes and budget (`pricing.Price.estimate`); None until
             `provision`, read through `prepared`.
-        assured: Share of the budget held for the holistic suite
+        assured: Share of the spare held for the holistic suite
             (`Shape.assured`), set by `provision`.
     """
 
@@ -422,8 +450,9 @@ class Reserve:
             classes: Target classes (0 for regression).
             estimate: The preparation cost model (`pricing.Price.estimate`),
                 used by `minimum` and `smallest`.
-            assured: Share of the budget held for the holistic suite
-                (`assurance.budget`); 0 holds no part for it.
+            assured: Share of the spare held for the holistic suite
+                (`assurance.budget`, `Shape.assure`); 0 holds no part for
+                it.
 
         Returns:
             The reserve by part (see `Shape.reservation`), its elastic parts

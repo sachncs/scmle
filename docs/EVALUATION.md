@@ -81,11 +81,12 @@ distance-to-closest-record check) is stated as weak evidence in the detail.
   in a run.
 
 The default suite runs first and shares one allowance: `assurance.budget`
-(0.20) times the run's time budget, held back from the trial window with
-the rest of the post-training reserve before the first trial (shrunk with
-its other elastic parts when the budget is tight), so the report
-diagnostics never spend it, and capped by the time left before packaging's
-reserve. Each opt-in group then spends its own budget. Within
+(0.20) of the spare (the time budget less preparation, the search's first
+honest trial and the rest of the post-training reserve), held back from
+the trial window before the first trial and capped by the time left
+before packaging's reserve. A short budget so keeps most of its trial
+window (the suite records the probes it cut), and the report diagnostics
+never spend the allowance. Each opt-in group then spends its own budget. Within
 a phase, cheap tests run before mid-cost ones, and each may run until the
 phase's deadline, cutting itself short (`truncated`) when it reaches it.
 When no time is left the allowance is the smallest positive number, so

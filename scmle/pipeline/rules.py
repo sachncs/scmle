@@ -73,8 +73,10 @@ class Situation:
         """Estimates the trial window of a run on the profiled table.
 
         Returns:
-            The budget less the preparation estimate and the post-training
-            reserve (`budget.Shape.reservation`), never below zero.
+            The budget less the preparation estimate, the post-training
+            reserve (`budget.Shape.reservation`) and the holistic suite's
+            share of what they and the first honest trial leave
+            (`budget.Shape.assure`), never below zero.
         """
         rows, columns, classes = self.shape()
         seconds = self.spec.resources.budget
@@ -86,6 +88,7 @@ class Situation:
         )
         held = sum(table.reservation(seconds).values())
         prepared = self.cost(rows, columns, classes, seconds)
+        held += table.assure(seconds - prepared - table.cheapest() - held)
         return max(seconds - prepared - held, 0.0)
 
     @staticmethod

@@ -216,23 +216,41 @@ class TestAudit(Kit):
     def test_the_reserve_holds_the_share_before_the_first_trial(self):
         # The holistic share is a part of the reserve, so the trial window
         # closes that much earlier and the report diagnostics never spend
-        # it; it is elastic, so the floor (admission) holds none of it.
+        # it; it is elastic, so the floor (admission) holds none of it. It
+        # is a share of the spare (the budget less preparation, the first
+        # honest trial and the other parts), so the search keeps the rest.
         share = tasks.Assurance().budget
         plain = budget.Shape(rows=2000, columns=10, classes=2)
         assured = budget.Shape(rows=2000, columns=10, classes=2, assured=share)
-        held = assured.reservation(60.0)
-        assert held[budget.HOLISTIC] == pytest.approx(share * 60.0)
-        assert sum(held.values()) == pytest.approx(
-            sum(plain.reservation(60.0).values()) + share * 60.0
-        )
+        others = plain.reservation(60.0)
+        assert assured.reservation(60.0) == others
         assert assured.floor(60.0) == plain.floor(60.0)
-        assert budget.HOLISTIC not in plain.reservation(60.0)
+        room = 60.0 - 1.0 - plain.cheapest()
+        held = assured.shrink(60.0, room)
+        spare = room - sum(others.values())
+        assert held[budget.HOLISTIC] == pytest.approx(share * spare)
+        assert budget.HOLISTIC not in plain.shrink(60.0, room)
         reserve = budget.Reserve(60.0)
         reserve.provision(2000, 10, 2, lambda *shape: 1.0, assured=share)
-        assert reserve.parts[budget.HOLISTIC] == pytest.approx(share * 60.0)
+        assert reserve.parts[budget.HOLISTIC] == pytest.approx(share * spare)
         tight = budget.Reserve(60.0)
         tight.provision(2000, 10, 2, lambda *shape: 45.0, assured=share)
-        assert 0.0 <= tight.parts[budget.HOLISTIC] < share * 60.0
+        assert 0.0 <= tight.parts[budget.HOLISTIC] < share * spare
+
+    def test_a_short_budget_keeps_its_trial_window(self):
+        # A 15 s run on a small table: the search keeps its first honest
+        # trial and (1 - share) of the spare; the suite gets the share, and
+        # none at all when only the first trial fits (it then records its
+        # probes skipped for budget, never omitted).
+        share = tasks.Assurance().budget
+        shape = budget.Shape(rows=120, columns=3, classes=2, assured=share)
+        room = 15.0 - 2.0 - shape.cheapest()
+        held = shape.shrink(15.0, room)
+        spare = room - sum(shape.reservation(15.0).values())
+        window = 15.0 - 2.0 - sum(held.values())
+        assert window == pytest.approx(shape.cheapest() + (1 - share) * spare)
+        starved = shape.shrink(15.0, sum(shape.floor(15.0).values()))
+        assert starved[budget.HOLISTIC] == 0.0
 
     def test_regression_serves_no_probabilities(self):
         inputs = dataclasses.replace(

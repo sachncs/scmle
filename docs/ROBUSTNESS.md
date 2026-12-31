@@ -157,7 +157,8 @@ No shift test is a release gate.
 ## Budgets
 
 The default tests share the default suite's allowance:
-`assurance.budget` (0.20) of the run's time budget. Each opt-in group
+`assurance.budget` (0.20) of the seconds the search would otherwise have
+after its first trial. Each opt-in group
 spends the seconds you give it:
 
 ```json

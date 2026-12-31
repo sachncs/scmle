@@ -99,7 +99,7 @@ naming the replacement:
 | `extended` | group to seconds | all null | The opt-in groups of the holistic suite. A positive budget in seconds opts a group in; null leaves it off. |
 | `gates` | the gate variables below | the defaults below | The variables of the default release gates. |
 | `optout` | gate name to reason | `{}` | Gates you opt out of. Each needs a non-blank reason (surrounding spaces are stripped). The gate is still examined; its outcome is recorded beside the opt-out and it never blocks. |
-| `budget` | number in (0, 1) | 0.20 (`holistic.SHARE`) | The default suite's share of the run's time budget. The default suite adds 2-3 fits (A2 references, G6 quantile, C30 proxy) and prediction passes beside about 12 fits of a search, so about 3 / 15 of the run. Past it the tests read `truncated` or `skipped`, never left out. |
+| `budget` | number in (0, 1) | 0.20 (`holistic.SHARE`) | The default suite's share of the seconds it divides with the search: the time budget less preparation, the search's first trial and the rest of the post-training reserve. The default suite adds 2-3 fits (A2 references, G6 quantile, C30 proxy) and prediction passes beside about 12 fits of a search, so about 3 / 15 of those seconds. Past it the tests read `truncated` or `skipped`, never left out. |
 
 ### assurance.extended
 

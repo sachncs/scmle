@@ -273,9 +273,10 @@ class Audit(examination.Part):
         """Seconds the default holistic suite may spend from now.
 
         The seconds are the holistic part of the run's reserve
-        (`budget.HOLISTIC`): `assurance.budget` of the time budget, held
-        before the first trial and shrunk with the other elastic parts when
-        the budget is tight, so the report diagnostics before the suite
+        (`budget.HOLISTIC`): `assurance.budget` of the seconds the search
+        would otherwise have after its first honest trial
+        (`budget.Shape.assure`), held before the first trial, so the report
+        diagnostics before the suite
         (`Inspection.examine`) do not spend it. When the time left before
         packaging's reserve no longer holds the part and the work still to
         run before the suite, the two share what is left in proportion to
