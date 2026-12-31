@@ -36,10 +36,16 @@ class Domains(probe.Probe):
     refitted (`sklearn.base.clone`) on the other domains and scored on it
     (each row's out-of-domain loss), and refitted `folds` times on the
     other domains plus the rest of the domain (each row's in-domain loss).
-    A domain's gap is the mean of out-of-domain less in-domain loss over
-    its rows (`concept.Loss`), with a paired percentile bootstrap of its
-    rows at the Bonferroni level 1 - (1 - `probe.LEVEL`) / m over the m
-    domains, so the worst-domain claim holds family-wise. The statistic is
+    In a domain merged from several groups the in-domain folds are whole
+    groups (`clusters`), so neither refit has seen the scored row's own
+    group: otherwise the gap would measure seen against unseen groups
+    (K8's question), not the domain. A domain's gap is the mean of
+    out-of-domain less in-domain loss over its rows (`concept.Loss`), with
+    a paired percentile bootstrap at the Bonferroni level
+    1 - (1 - `probe.LEVEL`) / m over the m domains, so the worst-domain
+    claim holds family-wise; the bootstrap resamples whole groups in a
+    merged domain, since rows of one group are not independent, and rows
+    otherwise. The statistic is
     the worst domain's gap, held to `gap`. Opt-in group `shift`. Catalogue
     id I5, references [10] [1] of ml_testing.md.
 
@@ -98,7 +104,9 @@ class Domains(probe.Probe):
                 f"{len(found)} domains, the smallest of {int(sizes.min())} "
                 f"rows: two domains of at least {self.folds} rows are needed"
             )
+        members = self.clusters(inputs, len(frame))
         losses: list[numpy.ndarray] = []
+        units: list[numpy.ndarray] = []
         planned = len(found) * (1 + self.folds)
         for domain in found:
             late = self.cutoff(
@@ -106,8 +114,29 @@ class Domains(probe.Probe):
             )
             if late is not None:
                 return late
-            losses.append(self.held(inputs, frame, target, labels == domain))
-        return self.worst(inputs, losses)
+            inside = labels == domain
+            losses.append(
+                self.held(inputs, frame, target, inside, members[inside])
+            )
+            units.append(members[inside])
+        return self.worst(inputs, losses, units)
+
+    @staticmethod
+    def clusters(inputs: diagnostics.Input, rows: int) -> numpy.ndarray:
+        """Each evaluation row's independent unit.
+
+        Args:
+            inputs: The evaluation data, with its groups.
+            rows: Evaluation rows.
+
+        Returns:
+            The group codes when groups are declared, else each row's own
+            position.
+        """
+        if inputs.groups is None:
+            return numpy.arange(rows)
+        groups = inputs.groups.reset_index(drop=True).to_numpy()
+        return pandas.factorize(groups, use_na_sentinel=False)[0]
 
     def label(self, inputs: diagnostics.Input, rows: int) -> numpy.ndarray:
         """Each evaluation row's domain number.
@@ -147,6 +176,7 @@ class Domains(probe.Probe):
         frame: pandas.DataFrame,
         target: pandas.Series,
         inside: numpy.ndarray,
+        units: numpy.ndarray,
     ) -> numpy.ndarray:
         """The out-of-domain less in-domain loss of each row of one domain.
 
@@ -155,6 +185,9 @@ class Domains(probe.Probe):
             frame: The evaluation features, indexed from zero.
             target: The evaluation target, indexed alike.
             inside: Whether each row is in the domain.
+            units: Each domain row's group (`clusters`); the in-domain
+                folds keep a group whole when the domain holds two or more,
+                and are shuffled rows otherwise.
 
         Returns:
             One loss difference per row of the domain.
@@ -165,10 +198,15 @@ class Domains(probe.Probe):
         outside = self.fit(inputs, frame, target, others)
         away = loss.rows(outside, frame.iloc[rows], target.iloc[rows])
         home = numpy.zeros(len(rows))
-        splitter = model_selection.KFold(
-            self.folds, shuffle=True, random_state=inputs.seed
+        count = len(numpy.unique(units))
+        splitter = (
+            model_selection.KFold(
+                self.folds, shuffle=True, random_state=inputs.seed
+            )
+            if count < 2  # noqa: PLR2004 -- a group fold needs two groups
+            else model_selection.GroupKFold(min(self.folds, count))
         )
-        for train, test in splitter.split(rows):
+        for train, test in splitter.split(rows, groups=units):
             model = self.fit(
                 inputs, frame, target, numpy.r_[others, rows[train]]
             )
@@ -200,13 +238,17 @@ class Domains(probe.Probe):
         )
 
     def worst(
-        self, inputs: diagnostics.Input, losses: list[numpy.ndarray]
+        self,
+        inputs: diagnostics.Input,
+        losses: list[numpy.ndarray],
+        units: list[numpy.ndarray],
     ) -> verdict.Verdict:
         """Bootstraps every domain's gap and holds the worst to `gap`.
 
         Args:
             inputs: The evaluation data, with its seed.
             losses: Each domain's per-row loss differences.
+            units: Each domain's per-row groups (`clusters`).
 
         Returns:
             The decision on the domain with the largest gap.
@@ -214,11 +256,8 @@ class Domains(probe.Probe):
         rng = numpy.random.default_rng(inputs.seed)
         tail = (1.0 - probe.LEVEL) / (2.0 * len(losses))
         intervals = []
-        for differences in losses:
-            means = [
-                float(rng.choice(differences, len(differences)).mean())
-                for unused in range(probe.RESAMPLES)
-            ]
+        for differences, members in zip(losses, units, strict=True):
+            means = self.resample(rng, differences, members)
             intervals.append(
                 probe.Interval(
                     estimate=float(differences.mean()),
@@ -238,3 +277,32 @@ class Domains(probe.Probe):
                 "level": 1.0 - 2.0 * tail,
             },
         )
+
+    @staticmethod
+    def resample(
+        rng: numpy.random.Generator,
+        differences: numpy.ndarray,
+        members: numpy.ndarray,
+    ) -> list[float]:
+        """Bootstrap means of one domain's loss differences.
+
+        Args:
+            rng: The seeded source of randomness.
+            differences: The domain's per-row loss differences.
+            members: Each row's group (`clusters`).
+
+        Returns:
+            `probe.RESAMPLES` means, each over whole groups drawn with
+            replacement when the domain holds two or more groups, else
+            over rows drawn with replacement.
+        """
+        codes, rows = numpy.unique(members, return_inverse=True)
+        if len(codes) < 2:  # noqa: PLR2004 -- a cluster bootstrap needs two groups
+            return [
+                float(rng.choice(differences, len(differences)).mean())
+                for unused in range(probe.RESAMPLES)
+            ]
+        sums = numpy.bincount(rows, weights=differences)
+        sizes = numpy.bincount(rows).astype(float)
+        drawn = rng.integers(0, len(codes), (probe.RESAMPLES, len(codes)))
+        return list(sums[drawn].sum(axis=1) / sizes[drawn].sum(axis=1))
