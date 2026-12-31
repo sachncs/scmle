@@ -89,6 +89,11 @@ configured limit that shares a name (the specification's `latency`) loses
 nothing: every stage record carries the configuration hash, and a record
 of another configuration is refused before any digest is compared
 (`archive.Archive.read`)."""
+NAMES = ("name", "source")
+"""Keys that name the record a mapping belongs to: a holistic verdict's
+coverage cell carries its probe under `name` and a card statement under
+`source`, so the M3 `latency` probe's timings sit in list entries naming
+`latency`, which are readings as much as a `latency` key is."""
 FIGURE = re.compile(r"\d+(?:\.\d+)?")
 """A number in a message: masked in the digest of a skip reason (`Canon.mask`).
 
@@ -119,7 +124,8 @@ class Canon:
         """Drops measured durations and host readings, at any depth.
 
         A mapping entry goes when its key ends in `TIMING` or is one of
-        `READINGS`.
+        `READINGS`; a list entry goes when it is a mapping whose `NAMES`
+        value is one of `READINGS`.
 
         Returns:
             The data without measured durations or readings.
@@ -132,7 +138,14 @@ class Canon:
                 if not str(key).endswith(TIMING) and str(key) not in READINGS
             }
         if isinstance(value, list | tuple):
-            return [Canon(value=item).untimed() for item in value]
+            return [
+                Canon(value=item).untimed()
+                for item in value
+                if not (
+                    isinstance(item, dict)
+                    and any(str(item.get(key)) in READINGS for key in NAMES)
+                )
+            ]
         return value
 
     def digest(self) -> str:
