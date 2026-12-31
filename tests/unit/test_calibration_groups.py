@@ -21,6 +21,7 @@ from sklearn import linear_model
 from scmle.contracts import tasks
 from scmle.evaluation import diagnostics
 from scmle.evaluation.calibration import groups
+from scmle.evaluation.calibration import survival
 from scmle.evaluation.holistic import gates
 from scmle.models.survival import estimators
 from tests import planted
@@ -363,16 +364,16 @@ class TestCalibrated(Ticking):
 class TestHorizon(Ticking):
     @pytest.mark.parametrize("seed", [0, 1, 2])
     def test_stretched_curves_fail(self, seed):
-        found = groups.Horizon().compute(
+        found = survival.Horizon().compute(
             Problems().survival(seed, 2.0).inputs()
         )
         assert found["status"] == "fail"
-        assert found["detail"]["dcalibration"] < groups.Horizon.alpha
+        assert found["detail"]["dcalibration"] < survival.Horizon.alpha
 
     @pytest.mark.parametrize("seed", [0, 1, 3])
     def test_clean_twin_passes(self, seed):
         # Seed 2 fails by chance; over 20 clean seeds the test failed once.
-        found = groups.Horizon().compute(
+        found = survival.Horizon().compute(
             Problems().survival(seed, 1.0).inputs()
         )
         assert found["status"] == "pass"
@@ -380,19 +381,19 @@ class TestHorizon(Ticking):
     def test_no_event_column_is_unassessable(self):
         problem = Problems().survival(0, 1.0)
         inputs = problem.inputs(estimator=problem.estimator.base)
-        found = groups.Horizon().compute(inputs)
+        found = survival.Horizon().compute(inputs)
         assert found["status"] == "unassessable"
 
     def test_no_event_observed_is_unassessable(self):
         problem = Problems().survival(0, 1.0)
         censored = problem.features.assign(event=0)
-        found = groups.Horizon().compute(
+        found = survival.Horizon().compute(
             dataclasses.replace(problem, features=censored).inputs()
         )
         assert found["status"] == "unassessable"
 
     def test_deadline_truncates(self, ticking):
-        found = groups.Horizon().compute(
+        found = survival.Horizon().compute(
             Problems().survival(0, 1.0).inputs(deadline=0.5)
         )
         assert found["status"] == "truncated"
