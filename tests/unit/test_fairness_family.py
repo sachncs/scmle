@@ -8,6 +8,7 @@ import pandas
 from scmle.evaluation import diagnostics
 from scmle.evaluation.fairness import dataset
 from scmle.evaluation.fairness import family
+from scmle.evaluation.fairness import settings
 from scmle.evaluation.holistic import verdict
 from tests import planted
 
@@ -101,10 +102,10 @@ class TestShift:
         panel = dataset.Panel.build(inputs)
         bridge, item = panel.pairs()[0]
         today = abs(bridge.metric(item).statistical_parity_difference())
-        assert today < family.Shift.parity / 2
+        assert today < settings.PARITY / 2
         found = verdict.Verdict.decode(family.Shift().compute(inputs))
         assert found.status is verdict.Status.FAIL, found.reason
-        assert found.low > family.Shift.parity
+        assert found.low > settings.PARITY
 
     def test_undeclared_sensitive_is_unassessable(self):
         report = family.Shift().compute(

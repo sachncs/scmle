@@ -20,7 +20,6 @@ import pandas
 from scmle.contracts import errors
 from scmle.evaluation import diagnostics
 from scmle.evaluation.fairness import audit
-from scmle.evaluation.fairness import dataset
 from scmle.evaluation.holistic import library
 from scmle.evaluation.holistic import probe
 from scmle.evaluation.holistic import verdict
@@ -130,7 +129,7 @@ class Transport(audit.Audit):
         if not hasattr(inputs.estimator, "predict_proba"):
             return self.refuse("the classifier gives no class probabilities")
         try:
-            coding = dataset.Coding.read(inputs.features, inputs.sensitive)
+            coding = self.code(inputs.features, inputs.sensitive)
         except errors.InputError as error:
             # handled: an unassessable verdict that carries the reason
             return self.refuse(str(error))

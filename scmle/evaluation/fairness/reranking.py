@@ -7,9 +7,11 @@ with the infeasible index of Geyik et al. (plan/research/ml_testing.md
 section 2.3, C29, reranking arm).
 """
 
+from collections.abc import Mapping
 import dataclasses
 import logging
 import math
+from typing import Any
 from typing import ClassVar
 from typing import Self
 
@@ -47,11 +49,16 @@ class Lists:
     shares: tuple[float, float]
 
     @classmethod
-    def read(cls, inputs: diagnostics.Input) -> Self:
+    def read(
+        cls,
+        inputs: diagnostics.Input,
+        privileged: Mapping[str, tuple[Any, ...]] | None = None,
+    ) -> Self:
         """Scores the evaluation rows and splits them into queries.
 
         Args:
             inputs: The fitted ranker (with `query_column`) and its rows.
+            privileged: Declared privileged values per sensitive column.
 
         Returns:
             The lists.
@@ -64,7 +71,9 @@ class Lists:
         if column is None or column not in inputs.features:
             logger.debug("refused: the ranker names no query column")
             raise errors.InputError("the ranker names no query column")
-        coding = dataset.Coding.read(inputs.features, inputs.sensitive)
+        coding = dataset.Coding.read(
+            inputs.features, inputs.sensitive, privileged
+        )
         first = coding.attributes[0]
         privileged = coding.frame[first.name].to_numpy() == first.privileged
         labels = pandas.factorize(inputs.features[column])[0]
@@ -186,7 +195,7 @@ class Reranking(audit.Audit):
             the deadline passes between queries.
         """
         try:
-            lists = Lists.read(inputs)
+            lists = Lists.read(inputs, self.declared.privileged)
         except errors.InputError as error:
             # handled: an unassessable verdict that carries the reason
             return self.refuse(str(error))

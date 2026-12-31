@@ -195,7 +195,7 @@ class Proxy(audit.Audit):
             [inputs.features, inputs.reference], ignore_index=True
         )
         try:
-            coding = dataset.Coding.read(both, inputs.sensitive)
+            coding = self.code(both, inputs.sensitive)
             space = individual.Space.read(both, inputs.sensitive)
         except errors.InputError as error:
             # handled: an unassessable verdict that carries the reason

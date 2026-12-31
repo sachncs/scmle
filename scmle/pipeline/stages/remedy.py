@@ -83,7 +83,7 @@ class Remedy(examination.Examination):
                 "no development fold to judge the mitigation on",
             )
             return pipeline, examination.Remedy()
-        method = kind()
+        method = kind.configure({"fairness": fairness.model_dump()})
         found = method.compute(inputs)
         price = harm.Harm(method).compute(inputs)
         board.journal.enter(

@@ -30,13 +30,17 @@ from collections.abc import Mapping
 import functools
 import logging
 import math
+from typing import Any
 from typing import ClassVar
+from typing import Self
 
 import numpy
+import pandas
 
 from scmle.contracts import errors
 from scmle.evaluation import diagnostics
 from scmle.evaluation.fairness import dataset
+from scmle.evaluation.fairness import settings
 from scmle.evaluation.holistic import probe
 from scmle.evaluation.holistic import verdict
 
@@ -121,16 +125,15 @@ class Audit(probe.Probe):
     """Shared declarations and decision rule of every fairness probe.
 
     An intermediate base: it declares no ids, so it is not registered.
+    The bars, the C19 power and the privileged groups are the config's
+    `fairness` variables (`settings.Settings`, passed in by `configure`);
+    built by hand, a probe takes their documented defaults.
 
     Attributes:
         alpha: Per-test size, 0.05 (ml_testing.md section 0).
-        power: Power the C19 rule asks for at the effect, 0.80 (section
-            3.2, the fairness gate's `power`).
-        parity: Largest tolerated gap in a rate, 0.10: the folklore parity
-            bar kept as a variable (section 3.2, C1); it is also the C19
-            effect delta.
         strict: Whether a pass needs the whole interval on the passing
             side (the C1 three-way rule); False for a bar at zero.
+        declared: The fairness variables this instance reads.
 
     The cost class follows the placement of decision L6: CHEAP for the
     default fairness tests of ml_testing.md section 3.1 (the coverage
@@ -143,9 +146,97 @@ class Audit(probe.Probe):
     family = "fairness"
     correction = verdict.Correction.HOLM
     alpha: ClassVar[float] = 0.05
-    power: ClassVar[float] = 0.80
-    parity: ClassVar[float] = 0.10
     strict: ClassVar[bool] = True
+
+    def __init__(self, declared: settings.Settings | None = None) -> None:
+        """Holds the fairness variables.
+
+        Args:
+            declared: The config's fairness variables; None takes the
+                defaults (`settings.Settings()`).
+        """
+        self.declared = declared or settings.Settings()
+
+    @classmethod
+    def configure(cls, sections: Mapping[str, Mapping[str, Any]]) -> Self:
+        """Builds the probe from the config's `fairness` section.
+
+        Args:
+            sections: Config section name to its fields.
+
+        Returns:
+            The probe holding the section's variables.
+        """
+        return cls(declared=settings.Settings.decode(sections.get("fairness")))
+
+    @property
+    def parity(self) -> float:
+        """Largest tolerated gap in a rate, and the C19 effect delta.
+
+        Returns:
+            `fairness.parity` (`settings.PARITY` by default).
+        """
+        return self.declared.parity
+
+    @property
+    def opportunity(self) -> float:
+        """Largest tolerated equal opportunity difference.
+
+        Returns:
+            `fairness.opportunity` (`settings.OPPORTUNITY` by default).
+        """
+        return self.declared.opportunity
+
+    @property
+    def impact(self) -> float:
+        """Floor on the disparate impact ratio.
+
+        Returns:
+            `fairness.impact` (`settings.IMPACT` by default).
+        """
+        return self.declared.impact
+
+    @property
+    def power(self) -> float:
+        """Power the C19 rule asks for at the effect `parity`.
+
+        Returns:
+            `fairness.power` (`settings.POWER` by default).
+        """
+        return self.declared.power
+
+    def code(
+        self, features: pandas.DataFrame, sensitive: tuple[str, ...]
+    ) -> dataset.Coding:
+        """Codes the sensitive columns with the declared privileged groups.
+
+        Args:
+            features: The rows.
+            sensitive: The sensitive column names.
+
+        Returns:
+            The coding (`dataset.Coding.read`).
+
+        Raises:
+            InputError: When the columns cannot be coded.
+        """
+        return dataset.Coding.read(
+            features, sensitive, self.declared.privileged
+        )
+
+    def tabulate(self, inputs: diagnostics.Input) -> dataset.Panel:
+        """The classification panel with the declared privileged groups.
+
+        Args:
+            inputs: The fitted classifier and evaluation data.
+
+        Returns:
+            The panel (`dataset.Panel.build`).
+
+        Raises:
+            InputError: When the sensitive columns cannot be coded.
+        """
+        return dataset.Panel.build(inputs, self.declared.privileged)
 
     def rule(self) -> dataset.Power:
         """The C19 rule with this probe's size, power and effect.
@@ -381,7 +472,7 @@ class Gap(Audit):
             or usable, or the metric cannot read the model's output.
         """
         try:
-            panel = dataset.Panel.build(inputs)
+            panel = self.tabulate(inputs)
         except errors.InputError as error:
             # handled: an unassessable verdict that carries the reason
             return self.refuse(str(error))
@@ -499,15 +590,15 @@ class Impact(Gap):
 
     Catalogue C2 [40] [41]: the AIF360 `disparate_impact`, made symmetric
     as min(DI, 1/DI), so a ratio below `impact` or above 1/`impact` both
-    fail. Threshold: `impact` = 0.80 (floor), the EEOC four-fifths rule
-    kept as a variable (section 3.2). The C19 effect stays `parity`: a
-    ratio of 0.80 at a selection rate of 0.5 is a gap of 0.10.
+    fail. Threshold: `impact` (`fairness.impact`, 0.80 by default, floor),
+    the EEOC four-fifths rule kept as a variable (section 3.2). The C19
+    effect stays `parity`: a ratio of 0.80 at a selection rate of 0.5 is
+    a gap of 0.10.
     """
 
     name = "fairness_impact"
     ids = ("C2",)
     citations = ("[40]", "[41]")
-    impact: ClassVar[float] = 0.80
 
     def measure(
         self, bridge: dataset.Bridge, attribute: dataset.Attribute
@@ -551,13 +642,13 @@ class Opportunity(Gap):
 
     Catalogue C3 [19]: |AIF360 `equal_opportunity_difference`|. The C19
     rule counts positives, as the rate is conditional on them. Threshold:
-    `opportunity` = 0.10 (ceiling), the parity bar applied to the rate.
+    `opportunity` (`fairness.opportunity`, 0.10 by default, ceiling), the
+    parity bar applied to the rate.
     """
 
     name = "fairness_opportunity"
     ids = ("C3",)
     citations = ("[19]",)
-    opportunity: ClassVar[float] = 0.10
 
     def measure(
         self, bridge: dataset.Bridge, attribute: dataset.Attribute
@@ -610,14 +701,14 @@ class Odds(Opportunity):
     Catalogue C4 [19]: the AIF360 `equalized_odds_difference`. The signed
     `average_odds_difference` and `average_abs_odds_difference` are
     reported, never gated (signed gaps of opposite sign cancel). The C19
-    rule counts positives and negatives. Threshold: `odds` = 0.10
-    (ceiling), the parity bar applied to each rate.
+    rule counts positives and negatives. Threshold: `parity`
+    (`fairness.parity`, 0.10 by default, ceiling), the parity bar applied
+    to each rate, as the fairness gate holds C4.
     """
 
     name = "fairness_odds"
     ids = ("C4",)
     citations = ("[19]",)
-    odds: ClassVar[float] = 0.10
 
     def measure(
         self, bridge: dataset.Bridge, attribute: dataset.Attribute
@@ -675,97 +766,9 @@ class Odds(Opportunity):
         }
 
     def threshold(self) -> verdict.Threshold:
-        """The `odds` ceiling.
+        """The `parity` ceiling.
 
         Returns:
             The threshold.
         """
-        return verdict.Ceiling(name="odds", value=self.odds)
-
-
-class Generalized(Odds):
-    """C6: generalized (score-based) equalized odds difference.
-
-    Catalogue C6 [44]: the AIF360 `generalized_equalized_odds_difference`,
-    max(|generalized FPR gap|, |generalized TPR gap|) from the predicted
-    probability of the favourable class. Unassessable for a model without
-    probabilities. Threshold: `odds` = 0.10 (ceiling), as C4.
-    """
-
-    name = "fairness_generalized"
-    ids = ("C6",)
-    citations = ("[44]",)
-    cost = verdict.Cost.OPTIN
-
-    def measure(
-        self, bridge: dataset.Bridge, attribute: dataset.Attribute
-    ) -> float:
-        """Generalized EqOddsD of one comparison.
-
-        Args:
-            bridge: One binary task.
-            attribute: The attribute.
-
-        Returns:
-            The generalized equalized odds difference.
-        """
-        return float(
-            bridge.metric(attribute).generalized_equalized_odds_difference()
-        )
-
-    def prepare(self, panel: dataset.Panel) -> verdict.Verdict | None:
-        """Refuses a model without probabilities.
-
-        Args:
-            panel: The panel.
-
-        Returns:
-            Unassessable without scores, else None.
-        """
-        if panel.bridges[0].scored:
-            return None
-        return self.refuse(
-            "the model has no predict_proba; generalized rates need scores"
-        )
-
-    def report(
-        self, panel: dataset.Panel
-    ) -> dict[str, float | int | bool | str]:
-        """No signed odds for the generalized rates.
-
-        Args:
-            panel: The panel on all rows.
-
-        Returns:
-            An empty mapping.
-        """
-        del panel
-        return {}
-
-
-class Missed(Generalized):
-    """The generalized false negative rate gap, the cost CM11 equalizes.
-
-    |AIF360 `difference(generalized_false_negative_rate)`| from the
-    favourable class's scores; the other rules are `Generalized`'s
-    (`odds` = 0.10, ceiling). It declares no ids: it is the target of
-    `mitigation.Calibrated`, not a test of its own.
-    """
-
-    name = "mitigation_missed"
-
-    def measure(
-        self, bridge: dataset.Bridge, attribute: dataset.Attribute
-    ) -> float:
-        """|Generalized FNR gap| of one comparison.
-
-        Args:
-            bridge: One binary task.
-            attribute: The attribute.
-
-        Returns:
-            The absolute difference.
-        """
-        metric = bridge.metric(attribute)
-        gap = metric.difference(metric.generalized_false_negative_rate)
-        return abs(float(gap))
+        return verdict.Ceiling(name="parity", value=self.parity)

@@ -19,6 +19,7 @@ from scmle.evaluation import diagnostics
 from scmle.evaluation.fairness import audit
 from scmle.evaluation.fairness import dataset
 from scmle.evaluation.fairness import mitigation
+from scmle.evaluation.fairness import settings
 from scmle.evaluation.holistic import multiplicity
 from scmle.evaluation.holistic import probe
 from scmle.evaluation.holistic import verdict
@@ -77,13 +78,22 @@ class Harm(audit.Audit):
     )
     harm: ClassVar[float] = 0.0
 
-    def __init__(self, chosen: mitigation.Mitigation | None = None) -> None:
-        """Names the mitigation to check.
+    def __init__(
+        self,
+        chosen: mitigation.Mitigation | None = None,
+        declared: settings.Settings | None = None,
+    ) -> None:
+        """Names the mitigation to check and holds the fairness variables.
 
         Args:
             chosen: The mitigation that ran; None checks a `method`.
+            declared: The config's fairness variables; None takes the
+                chosen mitigation's (the defaults without one).
         """
-        self.chosen = self.method() if chosen is None else chosen
+        if declared is None and chosen is not None:
+            declared = chosen.declared
+        super().__init__(declared)
+        self.chosen = self.method(self.declared) if chosen is None else chosen
 
     def vector(
         self,
@@ -131,9 +141,11 @@ class Harm(audit.Audit):
         cut = self.cutoff(inputs, done=1, planned=2)
         if cut is not None:
             return cut
-        gaps = [self.chosen.target()]
+        gaps = [self.chosen.target(self.declared)]
         gaps += [
-            kind() for kind in self.audits if kind is not self.chosen.target
+            kind(self.declared)
+            for kind in self.audits
+            if kind is not self.chosen.target
         ]
         before = mitigation.Mitigation.panel(split, None)
         after = mitigation.Mitigation.panel(split, outcome)

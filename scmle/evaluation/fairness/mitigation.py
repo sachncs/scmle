@@ -38,6 +38,7 @@ from scmle.contracts.tasks import kinds
 from scmle.evaluation import diagnostics
 from scmle.evaluation.fairness import audit
 from scmle.evaluation.fairness import dataset
+from scmle.evaluation.fairness import scores
 from scmle.evaluation.holistic import library
 from scmle.evaluation.holistic import probe
 from scmle.evaluation.holistic import verdict
@@ -133,11 +134,16 @@ class Split:
     labels: pandas.Series
 
     @classmethod
-    def read(cls, inputs: diagnostics.Input) -> Self:
+    def read(
+        cls,
+        inputs: diagnostics.Input,
+        privileged: Mapping[str, tuple[Any, ...]] | None = None,
+    ) -> Self:
         """Codes both halves and predicts them with the candidate.
 
         Args:
             inputs: The candidate, evaluation rows and development rows.
+            privileged: Declared privileged values per sensitive column.
 
         Returns:
             The split.
@@ -152,7 +158,7 @@ class Split:
         joined = pandas.concat(
             [inputs.reference, inputs.features], ignore_index=True
         )
-        coding = dataset.Coding.read(joined, inputs.sensitive)
+        coding = dataset.Coding.read(joined, inputs.sensitive, privileged)
         frame = coding.frame
         train = dataclasses.replace(coding, frame=frame.iloc[:rows])
         test = dataclasses.replace(
@@ -390,7 +396,7 @@ class Mitigation(audit.Audit):
                 cannot run on this input.
         """
         self.require()
-        split = Split.read(inputs)
+        split = Split.read(inputs, self.declared.privileged)
         return split, self.mitigate(inputs, split)
 
     def assess(self, inputs: diagnostics.Input) -> verdict.Verdict:
@@ -412,7 +418,7 @@ class Mitigation(audit.Audit):
         cut = self.cutoff(inputs, done=1, planned=2, detail=outcome.detail)
         if cut is not None:
             return cut
-        gap = self.target()
+        gap = self.target(self.declared)
         after = self.panel(split, outcome)
         refused = gap.prepare(after)
         if refused is not None:
@@ -687,20 +693,20 @@ class Calibrated(Mitigation):
 
     Catalogue CM11 [44]: equalizes a generalized error rate between groups
     while keeping scores calibrated, fitted on the development scores.
-    Unassessable without `predict_proba`. Held to `audit.Missed`, the gap in
+    Unassessable without `predict_proba`. Held to `scores.Missed`, the gap in
     the cost it equalizes (`odds` = 0.10, ceiling): with unequal base
     rates the generalized false positive rates cannot be equalized too.
 
     Attributes:
         constraint: AIF360's cost constraint, "fnr": the generalized false
-            negative rate, a gap `audit.Generalized` reads directly.
+            negative rate, a gap `scores.Generalized` reads directly.
     """
 
     name = "mitigation_calibrated"
     algorithm = "CalibratedEqOddsPostprocessing"
     ids = ("CM11",)
     citations = ("[44]",)
-    target = audit.Missed
+    target = scores.Missed
     constraint: ClassVar[str] = "fnr"
 
     def mitigate(self, inputs: diagnostics.Input, split: Split) -> Outcome:

@@ -28,7 +28,6 @@ from scipy.spatial import distance
 from scmle.contracts import errors
 from scmle.evaluation import diagnostics
 from scmle.evaluation.fairness import audit
-from scmle.evaluation.fairness import dataset
 from scmle.evaluation.holistic import library
 from scmle.evaluation.holistic import probe
 from scmle.evaluation.holistic import verdict
@@ -135,7 +134,7 @@ class Consistency(audit.Audit):
         """
         try:
             space = Space.read(inputs.features, inputs.sensitive)
-            panel = dataset.Panel.build(inputs)
+            panel = self.tabulate(inputs)
         except errors.InputError as error:
             # handled: an unassessable verdict that carries the reason
             return self.refuse(str(error))
@@ -216,7 +215,7 @@ class Counterfactual(audit.Audit):
             The verdict; truncated when the deadline cuts the settings.
         """
         try:
-            dataset.Coding.read(inputs.features, inputs.sensitive)
+            self.code(inputs.features, inputs.sensitive)
         except errors.InputError as error:
             # handled: an unassessable verdict that carries the reason
             return self.refuse(str(error))
@@ -299,8 +298,8 @@ class Situation(audit.Audit):
         """
         try:
             space = Space.read(inputs.features, inputs.sensitive)
-            panel = dataset.Panel.build(inputs)
-            coding = dataset.Coding.read(inputs.features, inputs.sensitive)
+            panel = self.tabulate(inputs)
+            coding = self.code(inputs.features, inputs.sensitive)
         except errors.InputError as error:
             # handled: an unassessable verdict that carries the reason
             return self.refuse(str(error))

@@ -16,7 +16,6 @@ import pandas
 from scmle.contracts import errors
 from scmle.evaluation import diagnostics
 from scmle.evaluation.fairness import audit
-from scmle.evaluation.fairness import dataset
 from scmle.evaluation.holistic import library
 from scmle.evaluation.holistic import probe
 from scmle.evaluation.holistic import verdict
@@ -70,7 +69,7 @@ class Scan(audit.Audit):
             cuts the replicates.
         """
         try:
-            panel = dataset.Panel.build(inputs)
+            panel = self.tabulate(inputs)
         except errors.InputError as error:
             # handled: an unassessable verdict that carries the reason
             return self.refuse(str(error))

@@ -205,7 +205,7 @@ class Family(audit.Gap):
             p-value.
         """
         try:
-            panel = dataset.Panel.build(inputs)
+            panel = self.tabulate(inputs)
         except errors.InputError as error:
             # handled: an unassessable verdict that carries the reason
             return self.refuse(str(error))

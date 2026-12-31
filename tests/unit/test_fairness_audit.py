@@ -24,6 +24,7 @@ from scmle.evaluation.fairness import mitigation
 from scmle.evaluation.fairness import regression
 from scmle.evaluation.fairness import reranking
 from scmle.evaluation.fairness import scan
+from scmle.evaluation.fairness import scores
 from scmle.evaluation.fairness import survival
 from scmle.evaluation.fairness import training
 from scmle.evaluation.holistic import probe
@@ -35,7 +36,7 @@ GAPS = (
     audit.Impact,
     audit.Opportunity,
     audit.Odds,
-    audit.Generalized,
+    scores.Generalized,
 )
 # Rows per half that power every clean comparison of the planted twin.
 POWERED = 1500
@@ -171,7 +172,7 @@ class TestGaps:
     def test_generalized_refuses_a_model_without_scores(self):
         problem = planted.Planted.biased()
         found = self.verdict(
-            audit.Generalized, problem, estimator=Hard(problem.estimator)
+            scores.Generalized, problem, estimator=Hard(problem.estimator)
         )
         assert found.status is verdict.Status.UNASSESSABLE
         assert "predict_proba" in found.reason

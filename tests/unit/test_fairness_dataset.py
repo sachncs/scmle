@@ -19,7 +19,7 @@ class TestCoding:
 
     def test_declared_level_is_privileged(self):
         features = pandas.DataFrame({"group": ["b", "a", "b", "b"]})
-        coding = dataset.Coding.read(features, ("group",), {"group": "a"})
+        coding = dataset.Coding.read(features, ("group",), {"group": ("a",)})
         assert coding.attributes[0].privileged == 0.0
         assert coding.attributes[0].rule == "declared"
 
@@ -34,7 +34,7 @@ class TestCoding:
             ((), None, "not declared"),
             (("absent",), None, "not features"),
             (("constant",), None, "one group"),
-            (("group",), {"group": "zz"}, "does not occur"),
+            (("group",), {"group": ("zz",)}, "does not occur"),
         ],
     )
     def test_refusals(self, sensitive, privileged, message):

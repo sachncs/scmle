@@ -97,15 +97,16 @@ class Coding:
         cls,
         features: pandas.DataFrame,
         sensitive: tuple[str, ...],
-        privileged: Mapping[str, Any] | None = None,
+        privileged: Mapping[str, tuple[Any, ...]] | None = None,
     ) -> Self:
         """Codes the sensitive columns and fixes each privileged level.
 
         Args:
             features: The evaluation features.
             sensitive: The sensitive column names.
-            privileged: Declared privileged value per column; a column not
-                in it takes its majority level.
+            privileged: Declared privileged values per column (a tuple;
+                several values form one privileged group and share one
+                code); a column not in it takes its majority level.
 
         Returns:
             The coding.
@@ -130,14 +131,8 @@ class Coding:
         for name in sensitive:
             codes, levels = pandas.factorize(features[name], sort=True)
             values = codes.astype(float)
-            present = tuple(float(code) for code in numpy.unique(values))
-            if len(present) < BINARY:
-                logger.debug("refused: sensitive column %s has one level", name)
-                raise errors.InputError(
-                    f"sensitive column {name!r} holds one group"
-                )
             if name in declared:
-                matches = numpy.flatnonzero(levels == declared[name])
+                matches = numpy.flatnonzero(levels.isin(declared[name]))
                 if not len(matches):
                     logger.debug(
                         "refused: declared privileged value absent in %s", name
@@ -146,7 +141,14 @@ class Coding:
                         f"declared privileged value of {name!r} does not occur"
                     )
                 chosen, rule = float(matches[0]), "declared"
-            else:
+                values[numpy.isin(values, matches)] = chosen
+            present = tuple(float(code) for code in numpy.unique(values))
+            if len(present) < BINARY:
+                logger.debug("refused: sensitive column %s has one level", name)
+                raise errors.InputError(
+                    f"sensitive column {name!r} holds one group"
+                )
+            if name not in declared:
                 counts = [int((values == code).sum()) for code in present]
                 chosen, rule = present[int(numpy.argmax(counts))], "majority"
             columns[name] = values
@@ -388,13 +390,13 @@ class Panel:
     def build(
         cls,
         inputs: diagnostics.Input,
-        privileged: Mapping[str, Any] | None = None,
+        privileged: Mapping[str, tuple[Any, ...]] | None = None,
     ) -> Self:
         """Predicts the evaluation rows once and builds every bridge.
 
         Args:
             inputs: The fitted classifier and evaluation data.
-            privileged: Declared privileged value per sensitive column.
+            privileged: Declared privileged values per sensitive column.
 
         Returns:
             The panel.
@@ -479,13 +481,13 @@ class Scored:
     def build(
         cls,
         inputs: diagnostics.Input,
-        privileged: Mapping[str, Any] | None = None,
+        privileged: Mapping[str, tuple[Any, ...]] | None = None,
     ) -> Self:
         """Predicts the evaluation rows once.
 
         Args:
             inputs: The fitted regressor and evaluation data.
-            privileged: Declared privileged value per sensitive column.
+            privileged: Declared privileged values per sensitive column.
 
         Returns:
             The scored rows.

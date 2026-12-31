@@ -55,7 +55,7 @@ class Residual(audit.Audit):
             with a constant target.
         """
         try:
-            scored = dataset.Scored.build(inputs)
+            scored = dataset.Scored.build(inputs, self.declared.privileged)
         except errors.InputError as error:
             # handled: an unassessable verdict that carries the reason
             return self.refuse(str(error))

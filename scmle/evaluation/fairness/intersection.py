@@ -85,9 +85,10 @@ class Differential(Intersection):
 
     Catalogue C10 [47]: the AIF360 smoothed EDF epsilon of the predicted
     labels (Dirichlet concentration `concentration`), over every cell of
-    the crossed sensitive columns. Threshold: `epsilon` = log(1/0.80) =
-    0.223 (ceiling): the four-fifths rule on the rate ratio of any two
-    cells, as the catalogue row states.
+    the crossed sensitive columns. Threshold: `epsilon` = log(1 /
+    `impact`), 0.223 at the default 0.80 (ceiling): the four-fifths rule
+    on the rate ratio of any two cells, as the catalogue row states and
+    the fairness gate holds it.
 
     Attributes:
         concentration: Dirichlet smoothing, 1.0 (AIF360's default; the
@@ -99,7 +100,15 @@ class Differential(Intersection):
     ids = ("C10",)
     citations = ("[47]",)
     concentration: ClassVar[float] = 1.0
-    epsilon: ClassVar[float] = math.log(1 / 0.80)
+
+    @property
+    def epsilon(self) -> float:
+        """The bar on epsilon: the four-fifths rule on any two cells.
+
+        Returns:
+            log(1 / `impact`).
+        """
+        return math.log(1.0 / self.impact)
 
     def measure(
         self, bridge: dataset.Bridge, attribute: dataset.Attribute
@@ -358,7 +367,7 @@ class Adequacy(audit.Audit):
             Pass when every group is powered, else unassessable.
         """
         try:
-            panel = dataset.Panel.build(inputs)
+            panel = self.tabulate(inputs)
         except errors.InputError as error:
             # handled: an unassessable verdict that carries the reason
             return self.refuse(str(error))

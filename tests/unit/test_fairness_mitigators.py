@@ -20,6 +20,7 @@ from scmle.contracts import tasks
 from scmle.evaluation import diagnostics
 from scmle.evaluation.fairness import audit
 from scmle.evaluation.fairness import mitigation
+from scmle.evaluation.fairness import scores
 from scmle.evaluation.holistic import verdict
 from tests import planted
 
@@ -62,7 +63,7 @@ class Parity(mitigation.Equalized):
 class Generalized(mitigation.Calibrated):
     """Calibrated odds held to both generalized rates, which it cannot equalize."""
 
-    target = audit.Generalized
+    target = scores.Generalized
 
 
 class Loose(mitigation.Rejection):

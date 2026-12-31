@@ -7,13 +7,14 @@ import numpy
 
 from scmle.evaluation.fairness import audit
 from scmle.evaluation.fairness import dataset
+from scmle.evaluation.fairness import scores
 from scmle.evaluation.holistic import probe
 from scmle.evaluation.holistic import verdict
 
 logger = logging.getLogger(__name__)
 
 
-class Calibration(audit.Generalized):
+class Calibration(scores.Generalized):
     """C27: calibration within groups, each group's calibration in the large.
 
     Catalogue C27 [44]. AIF360 has no calibration metric (decision L3

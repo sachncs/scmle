@@ -74,7 +74,11 @@ class Cohort:
 
     @classmethod
     def read(
-        cls, inputs: diagnostics.Input, quantile: float, curves: bool
+        cls,
+        inputs: diagnostics.Input,
+        quantile: float,
+        curves: bool,
+        privileged: Mapping[str, tuple[Any, ...]] | None = None,
     ) -> Self:
         """Reads the follow-up, events, risks, groups and the time.
 
@@ -84,6 +88,7 @@ class Cohort:
                 the target is the follow-up time.
             quantile: The quantile of the event times that fixes `moment`.
             curves: Whether to predict each row's survival at `moment`.
+            privileged: Declared privileged values per sensitive column.
 
         Returns:
             The cohort.
@@ -104,7 +109,9 @@ class Cohort:
         if not event.any():
             logger.debug("refused: no event observed")
             raise errors.InputError("no event observed in the evaluation rows")
-        coding = dataset.Coding.read(inputs.features, inputs.sensitive)
+        coding = dataset.Coding.read(
+            inputs.features, inputs.sensitive, privileged
+        )
         duration = numpy.asarray(inputs.target, dtype=float)
         moment = float(numpy.quantile(duration[event], quantile))
         predicted = None
@@ -250,7 +257,9 @@ class Gap(audit.Audit):
             event or a usable sensitive column.
         """
         try:
-            cohort = Cohort.read(inputs, self.quantile, self.curves)
+            cohort = Cohort.read(
+                inputs, self.quantile, self.curves, self.declared.privileged
+            )
         except errors.InputError as error:
             # handled: an unassessable verdict that carries the reason
             return self.refuse(str(error))
