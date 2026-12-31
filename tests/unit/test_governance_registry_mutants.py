@@ -12,8 +12,7 @@ from scmle.contracts import errors
 from scmle.governance import never_list
 from scmle.governance import registry
 from tests.support_release import KEY
-from tests.support_runtime import make_registry
-from tests.support_runtime import sanction
+from tests.support_runtime import SupportRuntime
 from tests.unit.test_lifecycle_extras import LifecycleExtras
 
 
@@ -354,7 +353,7 @@ class TestGovernanceRegistryMutants:
         self, trained, tmp_path
     ):
         root = trained.save(tmp_path / "b", signing_key=KEY)
-        store = make_registry(tmp_path / "reg", versions=(2, 5))
+        store = SupportRuntime.make_registry(tmp_path / "reg", versions=(2, 5))
         record = store.register("churn", root, signing_key=KEY)
         assert record.version == 6 and record.path == "churn/v6"
         assert (store.root / "churn" / "v6").is_dir()
@@ -374,7 +373,9 @@ class TestGovernanceRegistryMutants:
         self,
         tmp_path,
     ):
-        store = make_registry(tmp_path / "reg", versions=(10, 2, 9))
+        store = SupportRuntime.make_registry(
+            tmp_path / "reg", versions=(10, 2, 9)
+        )
         assert [v.version for v in store.versions("churn")] == [2, 9, 10]
         with pytest.raises(
             errors.ArtifactError, match=r"^unknown model 'zzz'$"
@@ -384,7 +385,7 @@ class TestGovernanceRegistryMutants:
     def test_aliases_are_integers_and_empty_for_an_unknown_model(
         self, tmp_path
     ):
-        store = make_registry(tmp_path / "reg")
+        store = SupportRuntime.make_registry(tmp_path / "reg")
         assert store.aliases("nobody") == {}
         assert store.aliases("churn") == {}
         index = store.read()
@@ -396,7 +397,7 @@ class TestGovernanceRegistryMutants:
         self,
         tmp_path,
     ):
-        store = make_registry(tmp_path / "reg")
+        store = SupportRuntime.make_registry(tmp_path / "reg")
         store.promote("churn", 2, registry.CHALLENGER)
         store.promote("churn", 3, registry.CHALLENGER)
         assert store.aliases("churn") == {"challenger": 3}
@@ -420,7 +421,7 @@ class TestGovernanceRegistryMutants:
         # Enforces website/src/learn/when-things-go-wrong.html:229.
         # Enforces website/src/pages/docs/operations.astro:206.
         # Enforces website/src/pages/docs/operations.astro:235.
-        store = make_registry(tmp_path / "reg")
+        store = SupportRuntime.make_registry(tmp_path / "reg")
         with pytest.raises(
             errors.ArtifactError,
             match=r"^champion promotion requires independent approval$",
@@ -430,16 +431,23 @@ class TestGovernanceRegistryMutants:
             errors.ArtifactError,
             match=r"^promotion approval does not match bundle identity$",
         ):
-            store.promote("churn", 1, approval=sanction(2), signing_key=KEY)
+            store.promote(
+                "churn", 1, approval=SupportRuntime.sanction(2), signing_key=KEY
+            )
         with pytest.raises(
             errors.ArtifactError,
             match=r"^champion promotion requires a valid signature$",
         ):
-            store.promote("churn", 1, approval=sanction(1), signing_key="wrong")
+            store.promote(
+                "churn",
+                1,
+                approval=SupportRuntime.sanction(1),
+                signing_key="wrong",
+            )
         assert store.aliases("churn") == {}
 
     def test_an_unregistered_target_is_named_in_the_refusal(self, tmp_path):
-        store = make_registry(tmp_path / "reg")
+        store = SupportRuntime.make_registry(tmp_path / "reg")
         with pytest.raises(
             errors.ArtifactError, match=r"^churn v9 is not registered$"
         ):
@@ -452,7 +460,7 @@ class TestGovernanceRegistryMutants:
     def test_a_type_error_in_an_approval_is_reported_as_an_artifact_error(
         self, tmp_path
     ):
-        store = make_registry(tmp_path / "reg")
+        store = SupportRuntime.make_registry(tmp_path / "reg")
 
         class Broken:
             def validate(self, *args):
@@ -465,25 +473,38 @@ class TestGovernanceRegistryMutants:
         self,
         tmp_path,
     ):
-        store = make_registry(tmp_path / "reg")
+        store = SupportRuntime.make_registry(tmp_path / "reg")
         entry = store.vet("churn", 1, "challenger", None, None)
         assert set(entry) == {"versions", "aliases"}
         index = {"models": {"churn": {"versions": {}, "aliases": {}}}}
         with pytest.raises(errors.ArtifactError):
             store.vet("churn", 1, "challenger", None, None, index)
-        good = store.vet("churn", 2, "champion", sanction(2), KEY, store.read())
+        good = store.vet(
+            "churn",
+            2,
+            "champion",
+            SupportRuntime.sanction(2),
+            KEY,
+            store.read(),
+        )
         assert "2" in good["versions"]
 
     def test_promoting_the_champion_records_the_previous_one_and_the_approval(
         self,
         tmp_path,
     ):
-        store = make_registry(tmp_path / "reg")
-        store.promote("churn", 1, approval=sanction(1), signing_key=KEY)
+        store = SupportRuntime.make_registry(tmp_path / "reg")
+        store.promote(
+            "churn", 1, approval=SupportRuntime.sanction(1), signing_key=KEY
+        )
         assert store.aliases("churn") == {"champion": 1}
-        store.promote("churn", 2, approval=sanction(2), signing_key=KEY)
+        store.promote(
+            "churn", 2, approval=SupportRuntime.sanction(2), signing_key=KEY
+        )
         assert store.aliases("churn") == {"champion": 2, "previous": 1}
-        store.promote("churn", 2, approval=sanction(2), signing_key=KEY)
+        store.promote(
+            "churn", 2, approval=SupportRuntime.sanction(2), signing_key=KEY
+        )
         assert store.aliases("churn") == {"champion": 2, "previous": 1}
         lines = [
             json.loads(line)
@@ -496,13 +517,15 @@ class TestGovernanceRegistryMutants:
             (2, 1),
             (2, 2),
         ]
-        assert lines[1]["approval_record"] == sanction(2).encode()
+        assert (
+            lines[1]["approval_record"] == SupportRuntime.sanction(2).encode()
+        )
         assert lines[1]["alias"] == "champion"
 
     def test_a_staging_move_to_the_champion_version_does_not_set_previous(
         self, tmp_path
     ):
-        store = make_registry(tmp_path / "reg")
+        store = SupportRuntime.make_registry(tmp_path / "reg")
         store.promote("churn", 1, "previous")
         store.promote("churn", 2, "previous")
         store.promote("churn", 3, "other")
@@ -512,10 +535,12 @@ class TestGovernanceRegistryMutants:
         self,
         tmp_path,
     ):
-        store = make_registry(tmp_path / "reg")
+        store = SupportRuntime.make_registry(tmp_path / "reg")
         guard = Recorder()
         store.attach(guard, "scope-9")
-        store.promote("churn", 2, approval=sanction(2), signing_key=KEY)
+        store.promote(
+            "churn", 2, approval=SupportRuntime.sanction(2), signing_key=KEY
+        )
         assert guard.calls == [
             (
                 never_list.Forbidden.CHAMPION,
@@ -527,7 +552,7 @@ class TestGovernanceRegistryMutants:
         store.promote(
             "churn",
             3,
-            approval=sanction(3),
+            approval=SupportRuntime.sanction(3),
             signing_key=KEY,
             guard_detail={"rollback": True},
         )
@@ -536,25 +561,29 @@ class TestGovernanceRegistryMutants:
         assert len(guard.calls) == 2
 
     def test_a_guard_that_refuses_stops_the_move(self, tmp_path):
-        store = make_registry(tmp_path / "reg")
+        store = SupportRuntime.make_registry(tmp_path / "reg")
         store.attach(Recorder(error=RuntimeError("no attestation")), "s")
         with pytest.raises(RuntimeError, match="no attestation"):
-            store.promote("churn", 1, approval=sanction(1), signing_key=KEY)
+            store.promote(
+                "churn", 1, approval=SupportRuntime.sanction(1), signing_key=KEY
+            )
         assert store.aliases("churn") == {}
         assert not (store.root / registry.AUDIT_FILE).exists()
 
     def test_a_refused_request_does_not_spend_an_attestation(self, tmp_path):
-        store = make_registry(tmp_path / "reg")
+        store = SupportRuntime.make_registry(tmp_path / "reg")
         guard = Recorder()
         store.attach(guard, "s")
         with pytest.raises(errors.ArtifactError):
             store.promote("churn", 1)
         with pytest.raises(errors.ArtifactError):
-            store.promote("churn", 9, approval=sanction(1), signing_key=KEY)
+            store.promote(
+                "churn", 9, approval=SupportRuntime.sanction(1), signing_key=KEY
+            )
         assert guard.calls == []
 
     def test_a_version_is_resolved_by_number_digits_or_alias(self, tmp_path):
-        store = make_registry(tmp_path / "reg")
+        store = SupportRuntime.make_registry(tmp_path / "reg")
         store.promote("churn", 3, "challenger")
         assert store.resolve("churn", 2).version == 2
         assert store.resolve("churn", "2").version == 2
@@ -575,7 +604,7 @@ class TestGovernanceRegistryMutants:
             store.resolve("z", 1)
 
     def test_an_alias_pointing_at_a_removed_version_is_reported(self, tmp_path):
-        store = make_registry(tmp_path / "reg")
+        store = SupportRuntime.make_registry(tmp_path / "reg")
         index = store.read()
         index["models"]["churn"]["aliases"]["champion"] = 8
         store.write(index)
@@ -626,7 +655,7 @@ class TestGovernanceRegistryMutants:
     def test_the_move_is_checked_again_under_the_lock_for_the_named_alias(
         self, tmp_path
     ):
-        store = make_registry(tmp_path / "reg")
+        store = SupportRuntime.make_registry(tmp_path / "reg")
         with pytest.raises(
             errors.ArtifactError,
             match=r"^champion promotion requires independent approval$",

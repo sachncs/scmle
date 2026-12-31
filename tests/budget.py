@@ -77,223 +77,230 @@ BASELINE = "dummy"
 WORST_LOAD = 7.5
 
 
-def figure(message: str, budget: float) -> int:
-    """Reads and checks the smallest budget a refusal names.
+class Budget:
+    """The budget helpers."""
 
-    Args:
-        message: The refusal's text.
-        budget: The budget the refused run had.
+    @staticmethod
+    def figure(message: str, budget: float) -> int:
+        """Reads and checks the smallest budget a refusal names.
 
-    Returns:
-        The smallest budget that fits, in whole seconds.
+        Args:
+            message: The refusal's text.
+            budget: The budget the refused run had.
 
-    Raises:
-        pytest.fail.Exception: If the message names no figure, or a figure
-            that does not exceed the refused budget (a refusal that says a
-            budget it refused would fit is wrong).
-    """
-    found = PHRASE.search(message)
-    if found is None:
-        pytest.fail(f"the refusal names no smallest budget: {message}")
-    smallest = int(found.group(1))
-    if smallest <= budget:
-        pytest.fail(
-            f"the {budget} s budget was refused, yet the refusal says "
-            f"{smallest} s fits: {message}"
+        Returns:
+            The smallest budget that fits, in whole seconds.
+
+        Raises:
+            pytest.fail.Exception: If the message names no figure, or a figure
+                that does not exceed the refused budget (a refusal that says a
+                budget it refused would fit is wrong).
+        """
+        found = PHRASE.search(message)
+        if found is None:
+            pytest.fail(f"the refusal names no smallest budget: {message}")
+        smallest = int(found.group(1))
+        if smallest <= budget:
+            pytest.fail(
+                f"the {budget} s budget was refused, yet the refusal says "
+                f"{smallest} s fits: {message}"
+            )
+        return smallest
+
+    @staticmethod
+    def retry(smallest: int) -> int:
+        """Returns the budget the one retry runs with.
+
+        Args:
+            smallest: The smallest budget the refusal named.
+
+        Returns:
+            `HEADROOM` times the figure, rounded up to whole seconds.
+        """
+        return math.ceil(HEADROOM * smallest)
+
+    @staticmethod
+    def check(refusal: errors.BlockedError, budget: float) -> int:
+        """Checks that a raised refusal is correct and informative.
+
+        Args:
+            refusal: The product's refusal.
+            budget: The budget the refused run had.
+
+        Returns:
+            The smallest budget that fits, in whole seconds.
+
+        Raises:
+            pytest.fail.Exception: If the text and the details disagree or the
+                figure is missing or not above the refused budget.
+        """
+        smallest = Budget.figure(str(refusal), budget)
+        stated = refusal.details.get("smallest_budget_seconds")
+        if stated != smallest:
+            pytest.fail(
+                f"the refusal's details name {stated!r} s but its text "
+                f"{smallest} s: {refusal}"
+            )
+        return smallest
+
+    @staticmethod
+    def closed(error: errors.ScmleError) -> bool:
+        """Tells whether every trial of a run failed for want of time.
+
+        Under load a first trial can start and then find its window closed, or
+        outrun its hard time ceiling, so the run ends "all trials failed" with
+        no figure instead of a refusal. Only a run whose every trial error says
+        it ran out of time (`STARVED`) counts; any other trial error is a
+        product failure the test must see.
+
+        Args:
+            error: The product's error.
+
+        Returns:
+            Whether it is an all-trials failure caused only by the trial window.
+        """
+        found = error.details.get("errors") or []
+        return (
+            str(error).startswith(EXHAUSTED)
+            and bool(found)
+            and all(
+                any(phrase in str(entry) for phrase in STARVED)
+                for entry in found
+            )
         )
-    return smallest
 
+    @staticmethod
+    def starved(run: Any) -> errors.ScmleError | None:
+        """Reads a completed run in which only the baseline had time to fit.
 
-def retry(smallest: int) -> int:
-    """Returns the budget the one retry runs with.
+        Under load every trial but the baseline can run out of time, and the
+        run then completes with the baseline selected. That is the same honest
+        outcome as `closed`, reported as a result rather than raised.
 
-    Args:
-        smallest: The smallest budget the refusal named.
+        Args:
+            run: The product's run result, with its `trials`.
 
-    Returns:
-        `HEADROOM` times the figure, rounded up to whole seconds.
-    """
-    return math.ceil(HEADROOM * smallest)
-
-
-def check(refusal: errors.BlockedError, budget: float) -> int:
-    """Checks that a raised refusal is correct and informative.
-
-    Args:
-        refusal: The product's refusal.
-        budget: The budget the refused run had.
-
-    Returns:
-        The smallest budget that fits, in whole seconds.
-
-    Raises:
-        pytest.fail.Exception: If the text and the details disagree or the
-            figure is missing or not above the refused budget.
-    """
-    smallest = figure(str(refusal), budget)
-    stated = refusal.details.get("smallest_budget_seconds")
-    if stated != smallest:
-        pytest.fail(
-            f"the refusal's details name {stated!r} s but its text "
-            f"{smallest} s: {refusal}"
+        Returns:
+            The "all trials failed" error the learning trials amount to, for
+            `closed` to check, or None if a learning trial succeeded.
+        """
+        others = [t for t in run.trials if t.model != BASELINE]
+        if any(getattr(t.status, "value", t.status) == "ok" for t in others):
+            return None
+        return errors.ScmleError(
+            EXHAUSTED, {"errors": [str(t.error) for t in others]}
         )
-    return smallest
 
+    @staticmethod
+    def describe(problem: Any) -> str:
+        """Words a refusal for a failure message, with its trial errors if any.
 
-def closed(error: errors.ScmleError) -> bool:
-    """Tells whether every trial of a run failed for want of time.
+        Args:
+            problem: The product's error or the text it reported.
 
-    Under load a first trial can start and then find its window closed, or
-    outrun its hard time ceiling, so the run ends "all trials failed" with
-    no figure instead of a refusal. Only a run whose every trial error says
-    it ran out of time (`STARVED`) counts; any other trial error is a
-    product failure the test must see.
+        Returns:
+            The text, followed by each distinct trial error it carries.
+        """
+        found = getattr(problem, "details", {}).get("errors") or []
+        distinct = sorted({str(entry) for entry in found})
+        return "; ".join([str(problem), *distinct])
 
-    Args:
-        error: The product's error.
+    @staticmethod
+    def room(problem: Any, budget: int, elapsed: float) -> int | None:
+        """Returns the retry budget for an honest refusal, else None.
 
-    Returns:
-        Whether it is an all-trials failure caused only by the trial window.
-    """
-    found = error.details.get("errors") or []
-    return (
-        str(error).startswith(EXHAUSTED)
-        and bool(found)
-        and all(
-            any(phrase in str(entry) for phrase in STARVED) for entry in found
-        )
-    )
+        Args:
+            problem: The product's error, or the text it reported, or None.
+            budget: The budget the refused run had.
+            elapsed: Seconds the refused run took.
 
+        Returns:
+            `HEADROOM` times the figure a refusal names, or `HEADROOM` times the
+            seconds a run took to close its trial window (`closed`); None when
+            `problem` is no refusal.
 
-def starved(run: Any) -> errors.ScmleError | None:
-    """Reads a completed run in which only the baseline had time to fit.
-
-    Under load every trial but the baseline can run out of time, and the
-    run then completes with the baseline selected. That is the same honest
-    outcome as `closed`, reported as a result rather than raised.
-
-    Args:
-        run: The product's run result, with its `trials`.
-
-    Returns:
-        The "all trials failed" error the learning trials amount to, for
-        `closed` to check, or None if a learning trial succeeded.
-    """
-    others = [t for t in run.trials if t.model != BASELINE]
-    if any(getattr(t.status, "value", t.status) == "ok" for t in others):
+        Raises:
+            pytest.fail.Exception: If a refusal is not correct and informative.
+        """
+        if isinstance(problem, errors.BlockedError) and PHRASE.search(
+            str(problem)
+        ):
+            return Budget.retry(Budget.check(problem, budget))
+        if isinstance(problem, errors.ScmleError) and Budget.closed(problem):
+            return math.ceil(HEADROOM * max(elapsed, budget))
+        if isinstance(problem, str) and PHRASE.search(problem):
+            return Budget.retry(Budget.figure(problem, budget))
         return None
-    return errors.ScmleError(
-        EXHAUSTED, {"errors": [str(t.error) for t in others]}
-    )
 
+    @staticmethod
+    def attempt(
+        call: Callable[[int], Any],
+        budget: int,
+        reason: Callable[[Any], Any] = lambda result: None,
+    ) -> tuple[Any, int]:
+        """Runs with the stated budget, retrying once after an honest refusal.
 
-def describe(problem: Any) -> str:
-    """Words a refusal for a failure message, with its trial errors if any.
+        Args:
+            call: Runs the product with the budget in seconds it is given and
+                returns its result.
+            budget: The budget the test states.
+            reason: Reads a refusal the product reported in its result rather
+                than raised (a failed job's reason as text, or the error it
+                stands for), or None if there is none.
 
-    Args:
-        problem: The product's error or the text it reported.
+        Returns:
+            The result and the budget the run that produced it had.
 
-    Returns:
-        The text, followed by each distinct trial error it carries.
-    """
-    found = getattr(problem, "details", {}).get("errors") or []
-    distinct = sorted({str(entry) for entry in found})
-    return "; ".join([str(problem), *distinct])
+        Raises:
+            pytest.fail.Exception: If the refusal is not correct and
+                informative, or the retry is refused too.
+        """
+        started = time.monotonic()
+        try:
+            result = call(budget)
+        except errors.ScmleError as error:
+            larger = Budget.room(error, budget, time.monotonic() - started)
+            if larger is None:
+                raise
+            first = error
+        else:
+            first = reason(result)
+            larger = Budget.room(first, budget, time.monotonic() - started)
+            if larger is None:
+                return result, budget
+        try:
+            result = call(larger)
+        except errors.ScmleError as error:
+            if Budget.room(error, larger, 0.0) is None:
+                raise
+            pytest.fail(
+                f"refused at {budget} s ({Budget.describe(first)}) and again at "
+                f"{larger} s ({Budget.describe(error)})"
+            )
+        again = reason(result)
+        if Budget.room(again, larger, 0.0) is not None:
+            pytest.fail(
+                f"refused at {budget} s ({Budget.describe(first)}) and again at "
+                f"{larger} s ({Budget.describe(again)})"
+            )
+        return result, larger
 
+    @staticmethod
+    def stretch(seconds: float) -> int:
+        """Scales a wall-clock bound by how loaded the machine is now.
 
-def room(problem: Any, budget: int, elapsed: float) -> int | None:
-    """Returns the retry budget for an honest refusal, else None.
+        On an idle machine the bound is unchanged. On a busy one it grows by the
+        one-minute load average per core, never more than `WORST_LOAD` times.
 
-    Args:
-        problem: The product's error, or the text it reported, or None.
-        budget: The budget the refused run had.
-        elapsed: Seconds the refused run took.
+        Args:
+            seconds: The bound on an idle machine.
 
-    Returns:
-        `HEADROOM` times the figure a refusal names, or `HEADROOM` times the
-        seconds a run took to close its trial window (`closed`); None when
-        `problem` is no refusal.
-
-    Raises:
-        pytest.fail.Exception: If a refusal is not correct and informative.
-    """
-    if isinstance(problem, errors.BlockedError) and PHRASE.search(str(problem)):
-        return retry(check(problem, budget))
-    if isinstance(problem, errors.ScmleError) and closed(problem):
-        return math.ceil(HEADROOM * max(elapsed, budget))
-    if isinstance(problem, str) and PHRASE.search(problem):
-        return retry(figure(problem, budget))
-    return None
-
-
-def attempt(
-    call: Callable[[int], Any],
-    budget: int,
-    reason: Callable[[Any], Any] = lambda result: None,
-) -> tuple[Any, int]:
-    """Runs with the stated budget, retrying once after an honest refusal.
-
-    Args:
-        call: Runs the product with the budget in seconds it is given and
-            returns its result.
-        budget: The budget the test states.
-        reason: Reads a refusal the product reported in its result rather
-            than raised (a failed job's reason as text, or the error it
-            stands for), or None if there is none.
-
-    Returns:
-        The result and the budget the run that produced it had.
-
-    Raises:
-        pytest.fail.Exception: If the refusal is not correct and
-            informative, or the retry is refused too.
-    """
-    started = time.monotonic()
-    try:
-        result = call(budget)
-    except errors.ScmleError as error:
-        larger = room(error, budget, time.monotonic() - started)
-        if larger is None:
-            raise
-        first = error
-    else:
-        first = reason(result)
-        larger = room(first, budget, time.monotonic() - started)
-        if larger is None:
-            return result, budget
-    try:
-        result = call(larger)
-    except errors.ScmleError as error:
-        if room(error, larger, 0.0) is None:
-            raise
-        pytest.fail(
-            f"refused at {budget} s ({describe(first)}) and again at "
-            f"{larger} s ({describe(error)})"
-        )
-    again = reason(result)
-    if room(again, larger, 0.0) is not None:
-        pytest.fail(
-            f"refused at {budget} s ({describe(first)}) and again at "
-            f"{larger} s ({describe(again)})"
-        )
-    return result, larger
-
-
-def stretch(seconds: float) -> int:
-    """Scales a wall-clock bound by how loaded the machine is now.
-
-    On an idle machine the bound is unchanged. On a busy one it grows by the
-    one-minute load average per core, never more than `WORST_LOAD` times.
-
-    Args:
-        seconds: The bound on an idle machine.
-
-    Returns:
-        The bound in whole seconds.
-    """
-    try:
-        load = os.getloadavg()[0]
-    except OSError:
-        return math.ceil(seconds)
-    ratio = min(max(1.0, load / (os.cpu_count() or 1)), WORST_LOAD)
-    return math.ceil(seconds * ratio)
+        Returns:
+            The bound in whole seconds.
+        """
+        try:
+            load = os.getloadavg()[0]
+        except OSError:
+            return math.ceil(seconds)
+        ratio = min(max(1.0, load / (os.cpu_count() or 1)), WORST_LOAD)
+        return math.ceil(seconds * ratio)

@@ -1209,7 +1209,7 @@ class TestWorkflow:
         durable = objectstore.Disk(tmp_path / "jobs")
         runner = local.Runner(
             durable,
-            support_runners.toy_workload(fake),
+            support_runners.SupportRunners.toy_workload(fake),
             identity="serve",
             clock=base.Clock(fake.now, fake.sleep),
             interval=1.0,

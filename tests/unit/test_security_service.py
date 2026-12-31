@@ -42,8 +42,12 @@ class TestSecurityService:
         check = jwt.Verifier(
             tokens.Keystore(
                 [
-                    tokens.Key.jwk(support_identity.hs_jwk("hs-1")),
-                    tokens.Key.jwk(support_identity.rsa_jwk("k1", "rs-1")),
+                    tokens.Key.jwk(
+                        support_identity.SupportIdentity.hs_jwk("hs-1")
+                    ),
+                    tokens.Key.jwk(
+                        support_identity.SupportIdentity.rsa_jwk("k1", "rs-1")
+                    ),
                 ]
             ),
             support_identity.ISSUER,
@@ -57,7 +61,7 @@ class TestSecurityService:
     def bearer(clock, **claims):
         return tokens.Symmetric(
             kid="hs-1", secret=support_identity.HS_SECRET
-        ).sign(support_identity.claims_at(clock.now, **claims))
+        ).sign(support_identity.SupportIdentity.claims_at(clock.now, **claims))
 
     @staticmethod
     def call(base, path, token=None, payload=None):
@@ -240,7 +244,13 @@ class TestSecurityService:
         path = tmp_path / "audit.jsonl"
         log = audit.Log.open(path, clock=clock)
         check = jwt.Verifier(
-            tokens.Keystore([tokens.Key.jwk(support_identity.hs_jwk("hs-1"))]),
+            tokens.Keystore(
+                [
+                    tokens.Key.jwk(
+                        support_identity.SupportIdentity.hs_jwk("hs-1")
+                    )
+                ]
+            ),
             support_identity.ISSUER,
             support_identity.AUDIENCE,
             clock=clock,
@@ -255,7 +265,11 @@ class TestSecurityService:
             adapter.stop()
         gateway.rotate(
             tokens.Keystore(
-                [tokens.Key.jwk(support_identity.rsa_jwk("k1", "rs-2"))]
+                [
+                    tokens.Key.jwk(
+                        support_identity.SupportIdentity.rsa_jwk("k1", "rs-2")
+                    )
+                ]
             ),
             actor="ops",
             reason="scheduled",

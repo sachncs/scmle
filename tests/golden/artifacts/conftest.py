@@ -394,7 +394,7 @@ class Trainer:
         options.setdefault("budget", 600)
         options.setdefault("seed", 0)
         options.setdefault("models", Trainer.candidates())
-        return support.make_project(
+        return support.Support.make_project(
             data, options.pop("target", "y"), directory=directory, **options
         )
 

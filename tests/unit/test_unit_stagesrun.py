@@ -60,12 +60,12 @@ class TestUnitStagesrun:
         )
         frame["y"] = (frame.a + rng.normal(scale=0.5, size=240) > 0).astype(int)
         root = tmp_path_factory.mktemp("stages")
-        result, used = budget.attempt(
+        result, used = budget.Budget.attempt(
             lambda seconds: scmle.api.project.Project(
                 data=frame, target="y", budget=seconds, directory=root
             ).run(),
             BUDGET_SECONDS,
-            budget.starved,
+            budget.Budget.starved,
         )
         return result, frame, used
 

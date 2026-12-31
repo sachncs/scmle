@@ -491,7 +491,7 @@ class TestKindAudio:
             data=str(manifest),
             target="label",
             modality="audio",
-            models=support.optin(tasks.Task.MULTICLASS),
+            models=support.Support.optin(tasks.Task.MULTICLASS),
             budget=60,
             directory=str(tmp_path / "out"),
         ).run()
@@ -534,7 +534,7 @@ class TestKindAudio:
             data=str(manifest),
             target="level",
             modality="audio",
-            models=support.optin(tasks.Task.REGRESSION),
+            models=support.Support.optin(tasks.Task.REGRESSION),
             budget=60,
             directory=str(tmp_path / "out"),
         ).run()

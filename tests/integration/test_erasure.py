@@ -48,7 +48,7 @@ class TestErasure:
         self.table().to_csv(base / "people.csv", index=False)
         self.table(seed=7).to_csv(base / "other.csv", index=False)
         for name in ("people.csv", "other.csv"):
-            support.make_project(
+            support.Support.make_project(
                 base / name,
                 "y",
                 identifiers=["id"],

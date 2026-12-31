@@ -131,7 +131,7 @@ class TestModalityCli:
     def test_the_command_line_runs_every_kind(self, modality, tmp_path):
         source, target = SOURCES[modality](tmp_path)
         task = TASKS.get(modality, tasks.Task.BINARY)
-        models = support.optin(
+        models = support.Support.optin(
             task, families=["bagging", "deep_learning", "foundation"]
         )
         config = tmp_path / "config.json"

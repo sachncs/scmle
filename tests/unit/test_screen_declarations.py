@@ -198,7 +198,7 @@ class TestScreenDeclarations:
         tmp_path,
     ):
         frame = self.calls(rows=400)
-        project = support.make_project(
+        project = support.Support.make_project(
             frame,
             "y",
             known={"duration": "outcome"},
@@ -208,4 +208,4 @@ class TestScreenDeclarations:
         assert project.spec.data.known == {"duration": "outcome"}
         with pytest.raises(errors.BlockedError, match="duration"):
             project.run()
-        assert support.make_project(frame, "y").spec.data.known == {}
+        assert support.Support.make_project(frame, "y").spec.data.known == {}

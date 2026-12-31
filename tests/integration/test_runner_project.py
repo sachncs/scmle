@@ -119,7 +119,7 @@ class TestRunnerProject:
         )
 
     def test_a_project_runs_as_a_job(self, tmp_path):
-        (store, manifest), ignored = budget.attempt(
+        (store, manifest), ignored = budget.Budget.attempt(
             lambda seconds: self.submit(tmp_path, seconds),
             BUDGET_SECONDS,
             self.refusal,
@@ -150,7 +150,7 @@ class TestRunnerProject:
             store, manifest = self.submit(tmp_path, seconds, workload)
             return store, manifest, attempts
 
-        (store, manifest, attempts), ignored = budget.attempt(
+        (store, manifest, attempts), ignored = budget.Budget.attempt(
             cancelled, BUDGET_SECONDS, self.refusal
         )
         assert manifest.state == "succeeded", manifest.attempts

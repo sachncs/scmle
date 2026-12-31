@@ -609,11 +609,11 @@ class TestServeLifecycle:
         self, golden, tmp_path
     ):
         first = parity.Model(spec=golden.spec).handwrite()
-        first.reference = support_ops.profile(seed=1)
+        first.reference = support_ops.SupportOps.profile(seed=1)
         second = parity.Model(
             spec={**golden.spec, "model_version": "golden-2"}
         ).handwrite()
-        second.reference = support_ops.profile(seed=2)
+        second.reference = support_ops.SupportOps.profile(seed=2)
         folder = pathlib.Path(second.save(tmp_path / "two"))
         monitor = signals.Monitor()
         adapter = server.Service(first, monitor=monitor)
@@ -622,7 +622,8 @@ class TestServeLifecycle:
         assert adapter.loaded.info.version == "golden-2"
         assert monitor.profile.encode() == second.reference.encode()
         monitor.sense(
-            support_ops.START, support_ops.frame(400, seed=3, shift=25)
+            support_ops.START,
+            support_ops.SupportOps.frame(400, seed=3, shift=25),
         )
         names = {item.name for item in monitor.evaluate(support_ops.START + 1)}
         assert "feature_psi_max" in names
@@ -631,7 +632,7 @@ class TestServeLifecycle:
         self, golden, tmp_path
     ):
         model = parity.Model(spec=golden.spec).handwrite()
-        model.reference = support_ops.profile()
+        model.reference = support_ops.SupportOps.profile()
         folder = pathlib.Path(model.save(tmp_path / "one"))
         monitor = signals.Monitor()
         adapter = server.Service(

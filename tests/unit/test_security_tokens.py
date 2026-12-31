@@ -28,7 +28,7 @@ class TestSecurityTokens:
     def hs_token(clock, kid="hs-1", header=None, **claims):
         return tokens.Symmetric(
             kid=kid, secret=support_identity.HS_SECRET
-        ).sign(support_identity.claims_at(clock.now, **claims))
+        ).sign(support_identity.SupportIdentity.claims_at(clock.now, **claims))
 
     @staticmethod
     def refused(check, token):
@@ -38,7 +38,9 @@ class TestSecurityTokens:
 
     def test_a_valid_hs256_token_gives_a_principal(self):
         clock = support_identity.Clock()
-        check = self.verifier(clock, support_identity.hs_jwk("hs-1"))
+        check = self.verifier(
+            clock, support_identity.SupportIdentity.hs_jwk("hs-1")
+        )
         principal = check.verify(self.hs_token(clock))
         assert principal.subject == "alice" and principal.tenant == "acme"
         assert principal.scopes == {"model:read", "model:predict"}
@@ -46,19 +48,23 @@ class TestSecurityTokens:
 
     def test_a_valid_rs256_token_gives_a_principal(self):
         clock = support_identity.Clock()
-        check = self.verifier(clock, support_identity.rsa_jwk("k1", "rs-1"))
-        token = support_identity.rs256_token(
-            "k1", "rs-1", support_identity.claims_at(clock.now)
+        check = self.verifier(
+            clock, support_identity.SupportIdentity.rsa_jwk("k1", "rs-1")
+        )
+        token = support_identity.SupportIdentity.rs256_token(
+            "k1", "rs-1", support_identity.SupportIdentity.claims_at(clock.now)
         )
         assert check.verify(token).key_id == "rs-1"
 
     def test_scopes_may_arrive_as_a_list(self):
         clock = support_identity.Clock()
-        check = self.verifier(clock, support_identity.hs_jwk("hs-1"))
+        check = self.verifier(
+            clock, support_identity.SupportIdentity.hs_jwk("hs-1")
+        )
         token = tokens.Symmetric(
             kid="hs-1", secret=support_identity.HS_SECRET
         ).sign(
-            support_identity.claims_at(
+            support_identity.SupportIdentity.claims_at(
                 clock.now, scope=None, scp=["model:read"]
             )
         )
@@ -66,15 +72,19 @@ class TestSecurityTokens:
 
     def test_a_signature_from_another_key_is_refused(self):
         clock = support_identity.Clock()
-        check = self.verifier(clock, support_identity.rsa_jwk("k1", "rs-1"))
-        forged = support_identity.rs256_token(
-            "k2", "rs-1", support_identity.claims_at(clock.now)
+        check = self.verifier(
+            clock, support_identity.SupportIdentity.rsa_jwk("k1", "rs-1")
+        )
+        forged = support_identity.SupportIdentity.rs256_token(
+            "k2", "rs-1", support_identity.SupportIdentity.claims_at(clock.now)
         )
         assert self.refused(check, forged) == tokens.BAD_SIGNATURE
 
     def test_a_tampered_payload_is_refused(self):
         clock = support_identity.Clock()
-        check = self.verifier(clock, support_identity.hs_jwk("hs-1"))
+        check = self.verifier(
+            clock, support_identity.SupportIdentity.hs_jwk("hs-1")
+        )
         head, body, signature = self.hs_token(clock).split(".")
         claims = json.loads(tokens.Segment(body).decode())
         claims["scope"] = "model:admin"
@@ -88,11 +98,11 @@ class TestSecurityTokens:
         clock = support_identity.Clock()
         check = self.verifier(
             clock,
-            support_identity.rsa_jwk("k1", "rs-1"),
-            support_identity.hs_jwk("hs-1"),
+            support_identity.SupportIdentity.rsa_jwk("k1", "rs-1"),
+            support_identity.SupportIdentity.hs_jwk("hs-1"),
         )
-        claims = support_identity.claims_at(clock.now)
-        unsigned = support_identity.compact(
+        claims = support_identity.SupportIdentity.claims_at(clock.now)
+        unsigned = support_identity.SupportIdentity.compact(
             {"alg": "none", "kid": "rs-1"}, claims, lambda data: b"x"
         )
         assert self.refused(check, unsigned) == tokens.BAD_ALGORITHM
@@ -102,7 +112,7 @@ class TestSecurityTokens:
         ).sign(claims)
         assert self.refused(check, confused) == tokens.BAD_ALGORITHM
         # A token without a kid cannot choose a key.
-        anonymous = support_identity.compact(
+        anonymous = support_identity.SupportIdentity.compact(
             {"alg": "HS256"}, claims, lambda data: b"x"
         )
         assert self.refused(check, anonymous) == tokens.UNKNOWN_KEY
@@ -113,7 +123,8 @@ class TestSecurityTokens:
     )
     def test_malformed_tokens_are_refused(self, token):
         check = self.verifier(
-            support_identity.Clock(), support_identity.hs_jwk("hs-1")
+            support_identity.Clock(),
+            support_identity.SupportIdentity.hs_jwk("hs-1"),
         )
         assert self.refused(check, token) in (
             tokens.MALFORMED,
@@ -123,7 +134,9 @@ class TestSecurityTokens:
     def test_expired_and_future_tokens_are_refused(self):
         # Enforces website/src/pages/docs/threat-model.astro:20.
         clock = support_identity.Clock()
-        check = self.verifier(clock, support_identity.hs_jwk("hs-1"), leeway=0)
+        check = self.verifier(
+            clock, support_identity.SupportIdentity.hs_jwk("hs-1"), leeway=0
+        )
         old = self.hs_token(clock, exp=int(clock.now) - 1)
         assert self.refused(check, old) == tokens.EXPIRED
         later = self.hs_token(clock, nbf=int(clock.now) + 60)
@@ -136,7 +149,9 @@ class TestSecurityTokens:
 
     def test_the_leeway_is_bounded(self):
         clock = support_identity.Clock()
-        check = self.verifier(clock, support_identity.hs_jwk("hs-1"), leeway=30)
+        check = self.verifier(
+            clock, support_identity.SupportIdentity.hs_jwk("hs-1"), leeway=30
+        )
         assert check.verify(self.hs_token(clock, exp=int(clock.now) - 10))
         assert self.refused(
             check, self.hs_token(clock, exp=int(clock.now) - 31)
@@ -145,7 +160,9 @@ class TestSecurityTokens:
     def test_wrong_issuer_audience_and_missing_claims_are_refused(self):
         # Enforces website/src/pages/docs/threat-model.astro:20.
         clock = support_identity.Clock()
-        check = self.verifier(clock, support_identity.hs_jwk("hs-1"))
+        check = self.verifier(
+            clock, support_identity.SupportIdentity.hs_jwk("hs-1")
+        )
         assert self.refused(
             check, self.hs_token(clock, iss="https://evil")
         ) == (tokens.BAD_ISSUER)
@@ -177,8 +194,8 @@ class TestSecurityTokens:
         )
         check = self.verifier(
             clock,
-            support_identity.hs_jwk("hs-1"),
-            support_identity.hs_jwk("hs-old"),
+            support_identity.SupportIdentity.hs_jwk("hs-1"),
+            support_identity.SupportIdentity.hs_jwk("hs-old"),
             revocations=revocations,
         )
         assert check.verify(self.hs_token(clock))
@@ -208,7 +225,7 @@ class TestSecurityTokens:
         path.write_text(json.dumps({"tokens": []}))
         check = self.verifier(
             clock,
-            support_identity.hs_jwk("hs-1"),
+            support_identity.SupportIdentity.hs_jwk("hs-1"),
             revocations=lambda: tokens.Revocations.read(path),
         )
         assert check.verify(self.hs_token(clock))
@@ -224,7 +241,7 @@ class TestSecurityTokens:
         self,
     ):
         clock = support_identity.Clock()
-        window = support_identity.hs_jwk(
+        window = support_identity.SupportIdentity.hs_jwk(
             "hs-1", nbf=clock.now - 100, exp=clock.now + 100
         )
         check = self.verifier(clock, window)
@@ -234,30 +251,45 @@ class TestSecurityTokens:
         fresh = self.hs_token(clock)
         assert self.refused(check, fresh) == tokens.KEY_EXPIRED
         early = self.verifier(
-            clock, support_identity.hs_jwk("hs-1", nbf=clock.now + 50)
+            clock,
+            support_identity.SupportIdentity.hs_jwk("hs-1", nbf=clock.now + 50),
         )
         assert self.refused(early, fresh) == tokens.KEY_NOT_YET_VALID
 
     def test_rotation_keeps_old_tokens_until_the_old_key_expires(self):
         clock = support_identity.Clock()
-        check = self.verifier(clock, support_identity.rsa_jwk("k1", "rs-old"))
-        old = support_identity.rs256_token(
-            "k1", "rs-old", support_identity.claims_at(clock.now)
+        check = self.verifier(
+            clock, support_identity.SupportIdentity.rsa_jwk("k1", "rs-old")
+        )
+        old = support_identity.SupportIdentity.rs256_token(
+            "k1",
+            "rs-old",
+            support_identity.SupportIdentity.claims_at(clock.now),
         )
         assert check.verify(old)
         both = tokens.Keystore(
             [
-                tokens.Key.jwk(support_identity.rsa_jwk("k1", "rs-old")),
-                tokens.Key.jwk(support_identity.rsa_jwk("k2", "rs-new")),
+                tokens.Key.jwk(
+                    support_identity.SupportIdentity.rsa_jwk("k1", "rs-old")
+                ),
+                tokens.Key.jwk(
+                    support_identity.SupportIdentity.rsa_jwk("k2", "rs-new")
+                ),
             ]
         )
         check.keys = both
-        new = support_identity.rs256_token(
-            "k2", "rs-new", support_identity.claims_at(clock.now)
+        new = support_identity.SupportIdentity.rs256_token(
+            "k2",
+            "rs-new",
+            support_identity.SupportIdentity.claims_at(clock.now),
         )
         assert check.verify(old) and check.verify(new)
         check.keys = tokens.Keystore(
-            [tokens.Key.jwk(support_identity.rsa_jwk("k2", "rs-new"))]
+            [
+                tokens.Key.jwk(
+                    support_identity.SupportIdentity.rsa_jwk("k2", "rs-new")
+                )
+            ]
         )
         assert self.refused(check, old) == tokens.UNKNOWN_KEY
         assert check.verify(new)
@@ -283,8 +315,8 @@ class TestSecurityTokens:
             json.dumps(
                 {
                     "keys": [
-                        support_identity.rsa_jwk("k1", "rs-1"),
-                        support_identity.hs_jwk("hs-1"),
+                        support_identity.SupportIdentity.rsa_jwk("k1", "rs-1"),
+                        support_identity.SupportIdentity.hs_jwk("hs-1"),
                     ]
                 }
             )
@@ -299,7 +331,12 @@ class TestSecurityTokens:
 
     def test_a_non_numeric_validity_bound_is_a_config_error(self):
         with pytest.raises(errors.ConfigError):
-            tokens.Key.jwk({**support_identity.hs_jwk("hs-1"), "exp": "soon"})
+            tokens.Key.jwk(
+                {
+                    **support_identity.SupportIdentity.hs_jwk("hs-1"),
+                    "exp": "soon",
+                }
+            )
 
     @pytest.mark.parametrize("document", ["[]", '"keys"', "5", "null"])
     def test_a_key_set_file_that_is_not_an_object_is_a_config_error(

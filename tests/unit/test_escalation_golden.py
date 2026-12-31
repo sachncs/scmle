@@ -85,5 +85,5 @@ class TestEscalationGolden:
 
     @pytest.mark.parametrize("name", sorted(CASES))
     def test_selective_prediction_reproduces_its_recorded_outputs(self, name):
-        expected, actual = golden.check(FIXTURE, name, CASES[name])
+        expected, actual = golden.Golden.check(FIXTURE, name, CASES[name])
         assert actual == expected

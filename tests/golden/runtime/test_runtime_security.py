@@ -148,10 +148,12 @@ class TestTokens:
 
     def test_keys(self, golden, tmp_path):
         public = [
-            support_identity.rsa_jwk(name, f"rsa-{name}")
+            support_identity.SupportIdentity.rsa_jwk(name, f"rsa-{name}")
             for name in sorted(support_identity.KEYS)
         ]
-        public.append(support_identity.hs_jwk("hs", tenant="acme", nbf=1))
+        public.append(
+            support_identity.SupportIdentity.hs_jwk("hs", tenant="acme", nbf=1)
+        )
         document = {"keys": public}
         path = tmp_path / "jwks.json"
         path.write_text(json.dumps(document))
@@ -171,8 +173,8 @@ class TestTokens:
             support_identity.AUDIENCE,
             clock=Clock(),
         )
-        rs256 = support_identity.rs256_token(
-            name, f"rsa-{name}", support_identity.claims_at(NOW)
+        rs256 = support_identity.SupportIdentity.rs256_token(
+            name, f"rsa-{name}", support_identity.SupportIdentity.claims_at(NOW)
         )
         golden.check(
             {

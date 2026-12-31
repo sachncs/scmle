@@ -92,7 +92,7 @@ class ImageKind:
             data=str(data),
             target=target,
             modality=extra.pop("modality", "image"),
-            models=support.optin(task),
+            models=support.Support.optin(task),
             budget=40,
             folds=3,
             directory=str(output),

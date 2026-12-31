@@ -321,9 +321,20 @@ class TestRunnerProcess:
         def throttled(context):
             raise retry.TransientError("later")
 
-        assert support_runners.run_container(store, env, preempted) == 143
-        assert support_runners.run_container(store, env, throttled) == 75
-        assert support_runners.run_container(store, env, lambda c: None) == 0
+        assert (
+            support_runners.SupportRunners.run_container(store, env, preempted)
+            == 143
+        )
+        assert (
+            support_runners.SupportRunners.run_container(store, env, throttled)
+            == 75
+        )
+        assert (
+            support_runners.SupportRunners.run_container(
+                store, env, lambda c: None
+            )
+            == 0
+        )
         assert signal.getsignal(signal.SIGTERM) is signal.SIG_DFL
 
     def test_the_command_line_runs_a_spec_in_a_process(

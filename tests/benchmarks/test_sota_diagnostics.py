@@ -24,7 +24,7 @@ class TestSotaDiagnostics:
         )
         data["y"] = numpy.where(data["a"] + rng.normal(size=200) > 0, "p", "n")
         root = tmp_path_factory.mktemp("runs")
-        result, used = budget.attempt(
+        result, used = budget.Budget.attempt(
             lambda seconds: scmle.api.project.Project(
                 data=data, target="y", budget=seconds, seed=3, directory=root
             ).run(),

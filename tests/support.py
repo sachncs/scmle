@@ -20,65 +20,69 @@ FAST_MODELS = tasks.Candidates(
 )
 
 
-def optin(task, rows=1_000, **models):
-    """Opts a task's automatic candidates in, as an experimental kind needs.
+class Support:
+    """The support helpers."""
 
-    Every kind but tabular is declared experimental, so a run of one lists
-    the models it accepts in `models.experimental`; a listed model
-    must serve the task.
+    @staticmethod
+    def optin(task, rows=1_000, **models):
+        """Opts a task's automatic candidates in, as an experimental kind needs.
 
-    Args:
-        task: The task the run resolves to.
-        rows: Rows of the data, for the models' row limits.
-        **models: Further `tasks.Candidates` fields.
+        Every kind but tabular is declared experimental, so a run of one lists
+        the models it accepts in `models.experimental`; a listed model
+        must serve the task.
 
-    Returns:
-        The candidates section.
-    """
-    adapters = scmle.models.registry.Catalog.stock().adapters
-    return tasks.Candidates(
-        experimental=sorted(
-            name
-            for name, adapter in adapters.items()
-            if adapter.candidate
-            and adapter.capabilities.standalone
-            and adapter.objection(task, rows) is None
-        ),
-        **models,
-    )
+        Args:
+            task: The task the run resolves to.
+            rows: Rows of the data, for the models' row limits.
+            **models: Further `tasks.Candidates` fields.
 
+        Returns:
+            The candidates section.
+        """
+        adapters = scmle.models.registry.Catalog.stock().adapters
+        return tasks.Candidates(
+            experimental=sorted(
+                name
+                for name, adapter in adapters.items()
+                if adapter.candidate
+                and adapter.capabilities.standalone
+                and adapter.objection(task, rows) is None
+            ),
+            **models,
+        )
 
-def interrupt(project):
-    """Runs a project that crashes just before its test set opens.
+    @staticmethod
+    def interrupt(project):
+        """Runs a project that crashes just before its test set opens.
 
-    A completed run cannot stand in for an interrupted one: its test set was
-    opened, and the custody journal refuses to resume it.
+        A completed run cannot stand in for an interrupted one: its test set was
+        opened, and the custody journal refuses to resume it.
 
-    Returns:
-        The run directory, which `Project.resume` can continue.
-    """
-    testing = next(
-        s for s in project.orchestrator.stages if s.state.value == "TESTING"
-    )
+        Returns:
+            The run directory, which `Project.resume` can continue.
+        """
+        testing = next(
+            s for s in project.orchestrator.stages if s.state.value == "TESTING"
+        )
 
-    def crash(self, context):
-        raise RuntimeError("simulated crash before the test set opens")
+        def crash(self, context):
+            raise RuntimeError("simulated crash before the test set opens")
 
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(type(testing), "execute", crash)
-        with pytest.raises(errors.ScmleError) as caught:
-            project.run()
-    return pathlib.Path(caught.value.details["run_dir"])
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(type(testing), "execute", crash)
+            with pytest.raises(errors.ScmleError) as caught:
+                project.run()
+        return pathlib.Path(caught.value.details["run_dir"])
 
-
-def make_project(data, target, **kwargs):
-    """Builds a fast project: no search, strategies, ensembles or PyTorch."""
-    kwargs.setdefault("search", NO_TUNING)
-    kwargs.setdefault("strategies", NO_STRATEGIES)
-    kwargs.setdefault("ensemble", NO_ENSEMBLE)
-    kwargs.setdefault("models", FAST_MODELS)  # PyTorch trains slowly
-    kwargs.setdefault("enforcement", "cooperative")  # fast, in-process
-    return scmle.api.project.Project(data=data, target=target, **kwargs)
+    @staticmethod
+    def make_project(data, target, **kwargs):
+        """Builds a fast project: no search, strategies, ensembles or PyTorch."""
+        kwargs.setdefault("search", NO_TUNING)
+        kwargs.setdefault("strategies", NO_STRATEGIES)
+        kwargs.setdefault("ensemble", NO_ENSEMBLE)
+        kwargs.setdefault("models", FAST_MODELS)  # PyTorch trains slowly
+        kwargs.setdefault("enforcement", "cooperative")  # fast, in-process
+        return scmle.api.project.Project(data=data, target=target, **kwargs)
 
 
 class HungryClassifier(dummy.DummyClassifier):

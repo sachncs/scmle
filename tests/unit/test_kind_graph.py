@@ -284,7 +284,7 @@ class TestKindGraph:
             target="label",
             budget=120,
             modality="graph",
-            models=support.optin(tasks.Task.BINARY),
+            models=support.Support.optin(tasks.Task.BINARY),
             enforcement="cooperative",
             directory=tmp_path / "runs",
         ).run()
@@ -309,7 +309,7 @@ class TestKindGraph:
             target="label",
             budget=120,
             modality="graph",
-            models=support.optin(tasks.Task.REGRESSION),
+            models=support.Support.optin(tasks.Task.REGRESSION),
             enforcement="cooperative",
             directory=tmp_path / "runs",
         ).run()

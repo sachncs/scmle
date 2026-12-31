@@ -292,7 +292,7 @@ class TestLoopGolden:
     def test_the_loop_reproduces_its_recorded_ledger_and_state(
         self, name, tmp_path
     ):
-        expected, actual = golden.check(
+        expected, actual = golden.Golden.check(
             FIXTURE, name, lambda: SCENARIOS[name](tmp_path)
         )
         assert actual == expected

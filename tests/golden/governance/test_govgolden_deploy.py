@@ -405,7 +405,7 @@ class TestControl:
     """Observations of a platform and the checks against them."""
 
     def test_observation(self, golden):
-        seen = support_release.seen(
+        seen = support_release.SupportRelease.seen(
             traffic=(
                 observation.Traffic(revision="serve:12", percent=90),
                 observation.Traffic(revision="serve:11", percent=10),
@@ -439,8 +439,8 @@ class TestControl:
         )
 
     def test_confirm(self, golden):
-        ready = support_release.seen()
-        later = support_release.seen(ready=False)
+        ready = support_release.SupportRelease.seen()
+        later = support_release.SupportRelease.seen(ready=False)
         policy = control.Polling(attempts=2, delay=0.0, sleep=lambda s: None)
         check = control.Expectation(
             revision="serve:12", digest=support_release.CONTAINER, percent=100
@@ -460,19 +460,22 @@ class TestGate:
     """The release gate's decisions on a recorded candidate."""
 
     def test_admit(self, golden):
-        good = support_release.candidate("staging")
+        good = support_release.SupportRelease.candidate("staging")
         cases = {
             "good": good,
-            "unsigned": support_release.candidate(
-                "staging", model=support_release.version(signed=False)
+            "unsigned": support_release.SupportRelease.candidate(
+                "staging",
+                model=support_release.SupportRelease.version(signed=False),
             ),
-            "noscan": support_release.candidate("staging", scan=None),
-            "selfapproved": support_release.candidate(
+            "noscan": support_release.SupportRelease.candidate(
+                "staging", scan=None
+            ),
+            "selfapproved": support_release.SupportRelease.candidate(
                 "staging", approver="author"
             ),
-            "otherimage": support_release.candidate(
+            "otherimage": support_release.SupportRelease.candidate(
                 "staging",
-                observation=support_release.seen(
+                observation=support_release.SupportRelease.seen(
                     image_digest=support_release.OTHER_CONTAINER
                 ),
             ),
@@ -495,12 +498,12 @@ class TestGate:
 
     def test_certify(self, golden):
         staging = gate.Decision.certify(
-            support_release.candidate("staging"),
+            support_release.SupportRelease.candidate("staging"),
             support_release.KEY,
             support_release.NOW,
         )
         production = gate.Decision.certify(
-            support_release.candidate("production"),
+            support_release.SupportRelease.candidate("production"),
             support_release.KEY,
             support_release.NOW,
         )
@@ -513,7 +516,7 @@ class TestGate:
         )
 
     def test_livetests(self, golden):
-        checks = support_release.run_live()
+        checks = support_release.SupportRelease.run_live()
         golden.check(
             "deploy_livetests_check",
             {
@@ -528,7 +531,9 @@ class TestGate:
                 ],
                 "wrongmodel": [
                     c.encode()
-                    for c in support_release.run_live(model_digest="sha256:0")
+                    for c in support_release.SupportRelease.run_live(
+                        model_digest="sha256:0"
+                    )
                 ],
             },
         )
@@ -637,7 +642,7 @@ class TestParity:
     """Golden predictions and their comparison."""
 
     def test_compare(self, golden):
-        loaded, expected = support_release.golden()
+        loaded, expected = support_release.SupportRelease.golden()
         predictions = expected["labels"]
         probabilities = [[1 - p, p] for p in expected["probability_of_class_1"]]
         shifted = [[p + 0.01 for p in row] for row in probabilities]
@@ -686,7 +691,7 @@ class TestRecord:
     """The signed deployment record and its file."""
 
     def test_roundtrip(self, golden, tmp_path):
-        staged = support_release.staging_record()
+        staged = support_release.SupportRelease.staging_record()
         path = tmp_path / "record.json"
         staged.write(path)
         again = record.Record.read(path)
@@ -709,8 +714,8 @@ class TestRelease:
     """Reading release inputs back into gate objects."""
 
     def test_revive(self, golden, tmp_path):
-        sanction = support_release.approval().encode()
-        seen = support_release.seen().encode()
+        sanction = support_release.SupportRelease.approval().encode()
+        seen = support_release.SupportRelease.seen().encode()
         path = tmp_path / "doc.json"
         path.write_text(json.dumps({"a": 1}))
         golden.check(
@@ -759,7 +764,9 @@ class TestReleaseState:
     """Approval, promotion, rollback and reconcile on an in-memory platform."""
 
     def test_lifecycle(self, golden, tmp_path):
-        store = support_runtime.make_registry(tmp_path / "registry")
+        store = support_runtime.SupportRuntime.make_registry(
+            tmp_path / "registry"
+        )
         book = deployment_ledger.Ledger.create(
             None, charter_hash="c" * 8, policy={}, alpha_promo="1/20"
         )
@@ -767,7 +774,11 @@ class TestReleaseState:
         key = support_release.KEY
         approvals = [
             golden.attempt(
-                release.approve, "churn", n, support_runtime.sanction(n), key
+                release.approve,
+                "churn",
+                n,
+                support_runtime.SupportRuntime.sanction(n),
+                key,
             )
             for n in (1, 2, 3)
         ]

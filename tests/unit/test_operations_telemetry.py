@@ -232,9 +232,11 @@ class TestOperationsTelemetry:
     # ---- windowed signals --------------------------------------------------
 
     def test_healthy_traffic_and_data_breach_nothing(self):
-        watch = support_ops.monitor()
-        support_ops.healthy_traffic(watch)
-        watch.sense(support_ops.START, support_ops.frame(300, seed=1))
+        watch = support_ops.SupportOps.monitor()
+        support_ops.SupportOps.healthy_traffic(watch)
+        watch.sense(
+            support_ops.START, support_ops.SupportOps.frame(300, seed=1)
+        )
         watch.observe(support_ops.START, [0.0] * 90 + [1.0] * 10)
         rows = watch.evaluate(support_ops.START + 20)
         assert not [r for r in rows if r.breached], [r.encode() for r in rows]
@@ -246,8 +248,8 @@ class TestOperationsTelemetry:
     def test_too_little_data_is_reported_not_called_healthy(self):
         # Enforces docs/OPERATIONS.md:28.
         # Enforces website/src/learn/observability.html:14.
-        watch = support_ops.monitor(minimum=50)
-        support_ops.healthy_traffic(watch, count=10)
+        watch = support_ops.SupportOps.monitor(minimum=50)
+        support_ops.SupportOps.healthy_traffic(watch, count=10)
         rows = watch.evaluate(support_ops.START + 5)
         assert all(r.status is signals.Status.INSUFFICIENT_DATA for r in rows)
         assert (
@@ -256,8 +258,8 @@ class TestOperationsTelemetry:
         )
 
     def test_old_events_leave_the_window(self):
-        watch = support_ops.monitor(window=60.0)
-        support_ops.healthy_traffic(watch, status=500, count=100)
+        watch = support_ops.SupportOps.monitor(window=60.0)
+        support_ops.SupportOps.healthy_traffic(watch, status=500, count=100)
         assert self.named(
             watch.evaluate(support_ops.START + 20), "server_error_rate"
         ).breached
@@ -268,12 +270,13 @@ class TestOperationsTelemetry:
 
     @staticmethod
     def named(rows, name):
-        return support_ops.named(rows, name)
+        return support_ops.SupportOps.named(rows, name)
 
     def test_feature_quality_and_drift_are_each_detected(self):
-        watch = support_ops.monitor()
+        watch = support_ops.SupportOps.monitor()
         watch.sense(
-            support_ops.START, support_ops.frame(400, seed=2, shift=25.0)
+            support_ops.START,
+            support_ops.SupportOps.frame(400, seed=2, shift=25.0),
         )
         rows = watch.evaluate(support_ops.START + 1)
         assert self.named(rows, "feature_psi_max").breached
@@ -281,28 +284,30 @@ class TestOperationsTelemetry:
             "age",
             "balance",
         }
-        watch = support_ops.monitor()
+        watch = support_ops.SupportOps.monitor()
         watch.sense(
-            support_ops.START, support_ops.frame(400, seed=3, missing=0.4)
+            support_ops.START,
+            support_ops.SupportOps.frame(400, seed=3, missing=0.4),
         )
         rows = watch.evaluate(support_ops.START + 1)
         assert self.named(rows, "feature_missing_increase").breached
         assert self.named(rows, "feature_missing_increase").detail[
             "features"
         ] == ["age"]
-        watch = support_ops.monitor()
+        watch = support_ops.SupportOps.monitor()
         watch.sense(
-            support_ops.START, support_ops.frame(400, seed=4, unseen=0.5)
+            support_ops.START,
+            support_ops.SupportOps.frame(400, seed=4, unseen=0.5),
         )
         assert self.named(
             watch.evaluate(support_ops.START + 1), "unseen_category_rate"
         ).breached
 
     def test_a_feature_missing_from_the_batch_counts_as_missing(self):
-        watch = support_ops.monitor()
+        watch = support_ops.SupportOps.monitor()
         watch.sense(
             support_ops.START,
-            support_ops.frame(300, seed=5).drop(columns=["balance"]),
+            support_ops.SupportOps.frame(300, seed=5).drop(columns=["balance"]),
         )
         row = self.named(
             watch.evaluate(support_ops.START + 1), "feature_missing_increase"
@@ -310,7 +315,7 @@ class TestOperationsTelemetry:
         assert row.breached and "balance" in row.detail["features"]
 
     def test_delayed_label_loss_breaches_above_reference_plus_tolerance(self):
-        watch = support_ops.monitor()
+        watch = support_ops.SupportOps.monitor()
         watch.observe(support_ops.START, [1.0] * 40 + [0.0] * 60)
         row = self.named(watch.evaluate(support_ops.START + 1), "windowed_loss")
         assert row.breached and row.value == pytest.approx(0.4)
@@ -326,10 +331,13 @@ class TestOperationsTelemetry:
         for ignored in range(2):
             watch = signals.Monitor(
                 signals.Window(sampling=0.25, seed=7),
-                profile=support_ops.profile(),
+                profile=support_ops.SupportOps.profile(),
             )
             kept.append(
-                watch.sense(support_ops.START, support_ops.frame(4000, seed=1))
+                watch.sense(
+                    support_ops.START,
+                    support_ops.SupportOps.frame(4000, seed=1),
+                )
             )
         assert kept[0] == kept[1] and 800 < kept[0] < 1200
         with pytest.raises(ValueError):
@@ -338,8 +346,8 @@ class TestOperationsTelemetry:
             signals.Window(window=0)
 
     def test_signals_become_metric_samples_for_export(self):
-        watch = support_ops.monitor()
-        support_ops.healthy_traffic(watch)
+        watch = support_ops.SupportOps.monitor()
+        support_ops.SupportOps.healthy_traffic(watch)
         samples = [
             row.sample(STAMP, {"model_version": "v1"})
             for row in watch.evaluate(support_ops.START + 20)

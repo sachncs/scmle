@@ -65,7 +65,8 @@ class TestSecurityRemote:
         }
         documents.routes["/jwks.json"] = {
             "keys": [
-                support_identity.rsa_jwk(name, f"rs-{name}") for name in keys
+                support_identity.SupportIdentity.rsa_jwk(name, f"rs-{name}")
+                for name in keys
             ]
         }
 
@@ -116,8 +117,10 @@ class TestSecurityRemote:
                 support_identity.AUDIENCE,
                 clock=clock,
             )
-            token = support_identity.rs256_token(
-                "k1", "rs-k1", support_identity.claims_at(clock.now)
+            token = support_identity.SupportIdentity.rs256_token(
+                "k1",
+                "rs-k1",
+                support_identity.SupportIdentity.claims_at(clock.now),
             )
             assert check.verify(token).key_id == "rs-k1"
 
@@ -223,8 +226,10 @@ class TestSecurityRemote:
                         clock=clock,
                     )
                 )
-            token = support_identity.rs256_token(
-                "k1", "rs-k1", support_identity.claims_at(clock.now)
+            token = support_identity.SupportIdentity.rs256_token(
+                "k1",
+                "rs-k1",
+                support_identity.SupportIdentity.claims_at(clock.now),
             )
             assert all(r.verify(token).subject == "alice" for r in replicas)
             self.revoke(documents, subjects=["alice"])
@@ -260,19 +265,25 @@ class TestSecurityRemote:
                 revocations=lists,
                 clock=clock,
             )
-            first = support_identity.rs256_token(
-                "k1", "rs-k1", support_identity.claims_at(clock.now)
+            first = support_identity.SupportIdentity.rs256_token(
+                "k1",
+                "rs-k1",
+                support_identity.SupportIdentity.claims_at(clock.now),
             )
             assert check.verify(first).subject == "alice"  # the list is fetched
             documents.broken = True
             clock.now += 60  # stale but inside max_stale: still served
-            token = support_identity.rs256_token(
-                "k1", "rs-k1", support_identity.claims_at(clock.now)
+            token = support_identity.SupportIdentity.rs256_token(
+                "k1",
+                "rs-k1",
+                support_identity.SupportIdentity.claims_at(clock.now),
             )
             assert check.verify(token).subject == "alice"
             clock.now += 200
-            fresh = support_identity.rs256_token(
-                "k1", "rs-k1", support_identity.claims_at(clock.now)
+            fresh = support_identity.SupportIdentity.rs256_token(
+                "k1",
+                "rs-k1",
+                support_identity.SupportIdentity.claims_at(clock.now),
             )
             with pytest.raises(tokens.TokenError) as raised:
                 check.verify(fresh)

@@ -102,31 +102,37 @@ class MemoryPlane(control.Platform):
         self.request(shares)
 
 
-def make_registry(root, versions=(1, 2, 3), signed=True):
-    """A registry directory with the given versions (no bundles needed)."""
-    root.mkdir(parents=True, exist_ok=True)
-    entries = {}
-    for number in versions:
-        record = registry.Release(
-            model="churn",
-            version=number,
-            registered_at=support_release.NOW,
-            metrics={},
-            config={},
-            run_id=f"run-{number}",
-            path=f"churn/v{number}",
-            content_id=str(number) * 64,
-            signed=signed,
+class SupportRuntime:
+    """The support runtime helpers."""
+
+    @staticmethod
+    def make_registry(root, versions=(1, 2, 3), signed=True):
+        """A registry directory with the given versions (no bundles needed)."""
+        root.mkdir(parents=True, exist_ok=True)
+        entries = {}
+        for number in versions:
+            record = registry.Release(
+                model="churn",
+                version=number,
+                registered_at=support_release.NOW,
+                metrics={},
+                config={},
+                run_id=f"run-{number}",
+                path=f"churn/v{number}",
+                content_id=str(number) * 64,
+                signed=signed,
+            )
+            entries[str(number)] = dataclasses.asdict(record)
+        (root / "registry.json").write_text(
+            json.dumps(
+                {"models": {"churn": {"versions": entries, "aliases": {}}}}
+            ),
+            encoding="utf-8",
         )
-        entries[str(number)] = dataclasses.asdict(record)
-    (root / "registry.json").write_text(
-        json.dumps({"models": {"churn": {"versions": entries, "aliases": {}}}}),
-        encoding="utf-8",
-    )
-    return registry.Registry(root)
+        return registry.Registry(root)
 
-
-def sanction(number, **changes):
-    return support_release.approval(
-        version=number, content=str(number) * 64, **changes
-    )
+    @staticmethod
+    def sanction(number, **changes):
+        return support_release.SupportRelease.approval(
+            version=number, content=str(number) * 64, **changes
+        )

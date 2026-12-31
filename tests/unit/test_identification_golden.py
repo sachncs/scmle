@@ -284,8 +284,8 @@ class TestIdentificationGolden:
 
     @pytest.mark.parametrize("name", sorted(CASES))
     def test_the_estimators_reproduce_their_recorded_outputs(self, name):
-        expected, actual = golden.check(FIXTURE, name, CASES[name])
-        assert golden.same(expected, actual)
+        expected, actual = golden.Golden.check(FIXTURE, name, CASES[name])
+        assert golden.Golden.same(expected, actual)
 
     def test_the_boosted_learner_gives_a_finite_estimate(self):
         nuis = aipw.Nuisances.fit(
@@ -302,4 +302,4 @@ class TestIdentificationGolden:
             "y",
             "ATE",
         )
-        assert numpy.isfinite(golden.snapshot(result)["estimate"])
+        assert numpy.isfinite(golden.Golden.snapshot(result)["estimate"])

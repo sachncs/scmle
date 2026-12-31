@@ -116,22 +116,26 @@ class TestSignals:
     """The windowed monitor and its signal rows."""
 
     def test_monitor(self, golden):
-        healthy = support_ops.monitor()
-        support_ops.healthy_traffic(healthy)
-        healthy.sense(support_ops.START, support_ops.frame(300, seed=1))
+        healthy = support_ops.SupportOps.monitor()
+        support_ops.SupportOps.healthy_traffic(healthy)
+        healthy.sense(
+            support_ops.START, support_ops.SupportOps.frame(300, seed=1)
+        )
         healthy.observe(support_ops.START, [0.0] * 90 + [1.0] * 10)
-        scarce = support_ops.monitor(minimum=50)
-        support_ops.healthy_traffic(scarce, count=10)
-        drifted = support_ops.monitor()
+        scarce = support_ops.SupportOps.monitor(minimum=50)
+        support_ops.SupportOps.healthy_traffic(scarce, count=10)
+        drifted = support_ops.SupportOps.monitor()
         drifted.sense(
-            support_ops.START, support_ops.frame(400, seed=2, shift=25.0)
+            support_ops.START,
+            support_ops.SupportOps.frame(400, seed=2, shift=25.0),
         )
-        missing = support_ops.monitor()
+        missing = support_ops.SupportOps.monitor()
         missing.sense(
-            support_ops.START, support_ops.frame(400, seed=3, missing=0.4)
+            support_ops.START,
+            support_ops.SupportOps.frame(400, seed=3, missing=0.4),
         )
-        failing = support_ops.monitor(window=60.0)
-        support_ops.healthy_traffic(failing, status=500, count=100)
+        failing = support_ops.SupportOps.monitor(window=60.0)
+        support_ops.SupportOps.healthy_traffic(failing, status=500, count=100)
         start = support_ops.START
         golden.check(
             "operations_signals_monitor",
@@ -146,9 +150,11 @@ class TestSignals:
         )
 
     def test_functions(self, golden):
-        profile = support_ops.profile()
-        frames = [support_ops.frame(200, seed=5, missing=0.1, unseen=0.1)]
-        rows = support_ops.monitor().evaluate(support_ops.START)
+        profile = support_ops.SupportOps.profile()
+        frames = [
+            support_ops.SupportOps.frame(200, seed=5, missing=0.1, unseen=0.1)
+        ]
+        rows = support_ops.SupportOps.monitor().evaluate(support_ops.START)
         judge = signals.Monitor(
             signals.Window(minimum=30), signals.Thresholds()
         )
@@ -712,21 +718,27 @@ class TestEvaluation:
     """Continuous evaluation: a degradation, a review and a retrain."""
 
     def test_degraded(self, golden, tmp_path):
-        loop, evaluation, ignored, called = support_continuous.degraded(
-            tmp_path
+        loop, evaluation, ignored, called = (
+            support_continuous.SupportContinuous.degraded(tmp_path)
         )
-        decision = evaluation.review(support_continuous.loss_signals(0.4))
+        decision = evaluation.review(
+            support_continuous.SupportContinuous.loss_signals(0.4)
+        )
         target = next(e for e in loop.survey() if e.id == decision.escalation)
-        loop.reply(target.id, support_continuous.reply_to(target))
+        loop.reply(
+            target.id, support_continuous.SupportContinuous.reply_to(target)
+        )
         trained = evaluation.execute(target.id)
-        release, plane, store = support_continuous.release_world(
-            tmp_path / "release"
+        release, plane, store = (
+            support_continuous.SupportContinuous.release_world(
+                tmp_path / "release"
+            )
         )
         refused = evaluation.replace(
             "c1",
             release,
             plane,
-            support_continuous.candidate_for(store),
+            support_continuous.SupportContinuous.candidate_for(store),
             support_release.KEY,
         )
         golden.check(

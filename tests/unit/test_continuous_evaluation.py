@@ -20,16 +20,8 @@ from scmle.operations import signals
 from tests import support_ops
 from tests import support_release
 from tests import support_runtime
-from tests.support_continuous import candidate_for
-from tests.support_continuous import degraded
-from tests.support_continuous import evaluation
-from tests.support_continuous import kinds
-from tests.support_continuous import loss_signals
-from tests.support_continuous import make_loop
 from tests.support_continuous import MODEL
-from tests.support_continuous import release_world
-from tests.support_continuous import reply_to
-from tests.support_continuous import winning_challenger
+from tests.support_continuous import SupportContinuous
 
 SPECS = [
     continuous.Indicator(
@@ -83,10 +75,10 @@ class TestContinuousEvaluation:
     def test_the_f13_alarm_escalates_for_investigation_and_trains_nothing(
         self, tmp_path
     ):
-        loop, ignored, ignored, called = degraded(tmp_path)
-        assert kinds(loop, deployment_ledger.ALARM) and not kinds(
-            loop, deployment_ledger.RETRAIN
-        )
+        loop, ignored, ignored, called = SupportContinuous.degraded(tmp_path)
+        assert SupportContinuous.kinds(
+            loop, deployment_ledger.ALARM
+        ) and not SupportContinuous.kinds(loop, deployment_ledger.RETRAIN)
         assert not called and loop.policy.retrain is False
         actions = [e.question["action"] for e in loop.survey()]
         assert "l1_alarm_investigate" in actions
@@ -95,8 +87,8 @@ class TestContinuousEvaluation:
         self,
         tmp_path,
     ):
-        loop, ev, ignored, called = degraded(tmp_path)
-        decision = ev.review(loss_signals(0.4))
+        loop, ev, ignored, called = SupportContinuous.degraded(tmp_path)
+        decision = ev.review(SupportContinuous.loss_signals(0.4))
         assert decision.action == "recommend" and decision.escalation
         assert decision.retrain is False and not called
         pending = {e.id: e for e in loop.survey()}
@@ -105,25 +97,32 @@ class TestContinuousEvaluation:
         assert pending[decision.escalation].fallback == "no_retrain"
         with pytest.raises(ValueError, match="no approving reply"):
             ev.execute(decision.escalation)
-        loop.reply(decision.escalation, reply_to(pending[decision.escalation]))
+        loop.reply(
+            decision.escalation,
+            SupportContinuous.reply_to(pending[decision.escalation]),
+        )
         assert ev.execute(decision.escalation) == "challenger-1"
         assert called == [1]
         registered = [
             r
-            for r in kinds(loop, deployment_ledger.CHALLENGER_RESULT)
+            for r in SupportContinuous.kinds(
+                loop, deployment_ledger.CHALLENGER_RESULT
+            )
             if r["body"]["phase"] == deployment_ledger.REGISTERED
         ]
         assert registered[0]["body"]["name"] == "challenger-1"
         assert (
-            kinds(loop, deployment_ledger.RETRAIN)[0]["body"]["mode"]
+            SupportContinuous.kinds(loop, deployment_ledger.RETRAIN)[0]["body"][
+                "mode"
+            ]
             == "recommend"
         )
 
     def test_a_rejecting_reply_does_not_start_a_retrain(self, tmp_path):
-        loop, ev, ignored, called = degraded(tmp_path)
-        decision = ev.review(loss_signals(0.4))
+        loop, ev, ignored, called = SupportContinuous.degraded(tmp_path)
+        decision = ev.review(SupportContinuous.loss_signals(0.4))
         target = next(e for e in loop.survey() if e.id == decision.escalation)
-        loop.reply(target.id, reply_to(target, "reject"))
+        loop.reply(target.id, SupportContinuous.reply_to(target, "reject"))
         with pytest.raises(ValueError):
             ev.execute(decision.escalation)
         assert not called
@@ -131,26 +130,28 @@ class TestContinuousEvaluation:
     def test_trigger_mode_trains_a_challenger_at_once_and_still_escalates(
         self, tmp_path
     ):
-        loop, ev, ignored, called = degraded(
+        loop, ev, ignored, called = SupportContinuous.degraded(
             tmp_path, policy=continuous.Trigger()
         )
-        decision = ev.review(loss_signals(0.4))
+        decision = ev.review(SupportContinuous.loss_signals(0.4))
         assert (
             decision.action == "trigger"
             and decision.challenger == "challenger-1"
         )
         assert called == [1] and decision.escalation
         assert (
-            kinds(loop, deployment_ledger.RETRAIN)[0]["body"]["mode"]
+            SupportContinuous.kinds(loop, deployment_ledger.RETRAIN)[0]["body"][
+                "mode"
+            ]
             == "trigger"
         )
         assert loop.policy.retrain is False
         assert "challenger-1" in loop.ledger.registered
 
     def test_a_proposal_is_not_repeated_during_the_cooldown(self, tmp_path):
-        loop, ev, ignored, ignored = degraded(tmp_path)
-        first = ev.review(loss_signals(0.4))
-        again = ev.review(loss_signals(0.4))
+        loop, ev, ignored, ignored = SupportContinuous.degraded(tmp_path)
+        first = ev.review(SupportContinuous.loss_signals(0.4))
+        again = ev.review(SupportContinuous.loss_signals(0.4))
         assert first.action == "recommend" and again.action == "none"
         assert "cooldown" in again.withheld
         assert [e.question["action"] for e in loop.survey()].count(
@@ -212,10 +213,10 @@ class TestContinuousEvaluation:
     def test_a_held_back_reason_is_recorded_and_nothing_is_escalated(
         self, tmp_path
     ):
-        loop = make_loop(tmp_path)
-        ev = evaluation(tmp_path, loop)
+        loop = SupportContinuous.make_loop(tmp_path)
+        ev = SupportContinuous.evaluation(tmp_path, loop)
         rows = [
-            *loss_signals(0.4),
+            *SupportContinuous.loss_signals(0.4),
             self.named("availability", signals.Category.INFRASTRUCTURE, True),
         ]
         decision = ev.review(rows)
@@ -240,8 +241,8 @@ class TestContinuousEvaluation:
     def test_business_outcomes_become_bounded_losses_and_are_kept(
         self, tmp_path
     ):
-        loop = make_loop(tmp_path)
-        ev = evaluation(tmp_path, loop)
+        loop = SupportContinuous.make_loop(tmp_path)
+        ev = SupportContinuous.evaluation(tmp_path, loop)
         loop.observe(
             pandas.DataFrame({"case_id": ["a", "b", "c"]}),
             numpy.zeros(3),
@@ -266,12 +267,14 @@ class TestContinuousEvaluation:
     # ---- history -----------------------------------------------------------
 
     def test_datasets_are_versioned_by_content_and_preserved(self, tmp_path):
-        ev = evaluation(tmp_path, make_loop(tmp_path))
-        frame = support_ops.frame(50, seed=1)
+        ev = SupportContinuous.evaluation(
+            tmp_path, SupportContinuous.make_loop(tmp_path)
+        )
+        frame = support_ops.SupportOps.frame(50, seed=1)
         first = ev.record("m1", frame, {"auc": 0.9}, "initial")
         again = ev.record("m1b", frame.copy(), {"auc": 0.9}, "same data")
         other = ev.record(
-            "m2", support_ops.frame(50, seed=2), {"auc": 0.8}, "new"
+            "m2", support_ops.SupportOps.frame(50, seed=2), {"auc": 0.8}, "new"
         )
         version = first["facts"]["dataset_version"]
         assert version == again["facts"]["dataset_version"]
@@ -292,9 +295,15 @@ class TestContinuousEvaluation:
         assert len(ev.history.rows()) == 3
 
     def test_the_history_chain_detects_edits(self, tmp_path):
-        ev = evaluation(tmp_path, make_loop(tmp_path))
-        ev.record("m", support_ops.frame(20), {}, "r", preserve=False)
-        ev.record("n", support_ops.frame(21), {}, "r", preserve=False)
+        ev = SupportContinuous.evaluation(
+            tmp_path, SupportContinuous.make_loop(tmp_path)
+        )
+        ev.record(
+            "m", support_ops.SupportOps.frame(20), {}, "r", preserve=False
+        )
+        ev.record(
+            "n", support_ops.SupportOps.frame(21), {}, "r", preserve=False
+        )
         path = ev.history.path
         text = path.read_text()
         path.write_text(text.replace('"rows": 20', '"rows": 99'))
@@ -312,12 +321,14 @@ class TestContinuousEvaluation:
     def test_a_challenger_that_wins_is_proposed_by_the_loop_in_order(
         self, tmp_path
     ):
-        loop, ev = winning_challenger(tmp_path)
+        loop, ev = SupportContinuous.winning_challenger(tmp_path)
         assert ev.nominations() == ["challenger-1"]
         assert ev.history.select("promotion_proposal")
         decided = [
             r["body"]
-            for r in kinds(loop, deployment_ledger.CHALLENGER_RESULT)
+            for r in SupportContinuous.kinds(
+                loop, deployment_ledger.CHALLENGER_RESULT
+            )
             if r["body"]["phase"] == deployment_ledger.DECIDED
         ]
         assert decided[0]["rejected"] is True
@@ -329,8 +340,8 @@ class TestContinuousEvaluation:
     ):
         # Enforces docs/OPERATIONS.md:84.
         # Enforces website/src/learn/observability.html:33.
-        ignored, ev = winning_challenger(tmp_path)
-        release, plane, store = release_world(tmp_path)
+        ignored, ev = SupportContinuous.winning_challenger(tmp_path)
+        release, plane, store = SupportContinuous.release_world(tmp_path)
         assert release.promote(
             MODEL,
             1,
@@ -339,7 +350,7 @@ class TestContinuousEvaluation:
             support_runtime.OLD,
             signing_key=support_release.KEY,
         ).done
-        good = candidate_for(store)
+        good = SupportContinuous.candidate_for(store)
         unsigned = dataclasses.replace(
             good, model=dataclasses.replace(good.model, signed=False)
         )
@@ -380,12 +391,12 @@ class TestContinuousEvaluation:
     ):
         # Enforces docs/OPERATIONS.md:84.
         # Enforces website/src/learn/observability.html:33.
-        ignored, ev = winning_challenger(tmp_path)
-        release, plane, store = release_world(tmp_path)
-        prod = support_release.candidate(
+        ignored, ev = SupportContinuous.winning_challenger(tmp_path)
+        release, plane, store = SupportContinuous.release_world(tmp_path)
+        prod = support_release.SupportRelease.candidate(
             "production",
             model=store.resolve(MODEL, 2),
-            approval=support_runtime.sanction(2),
+            approval=support_runtime.SupportRuntime.sanction(2),
         )
         refused = ev.replace(
             "challenger-1", release, plane, prod, support_release.KEY
@@ -398,14 +409,14 @@ class TestContinuousEvaluation:
     ):
         # Enforces docs/OPERATIONS.md:84.
         # Enforces website/src/learn/observability.html:33.
-        ignored, ev = winning_challenger(tmp_path)
-        release, ignored, store = release_world(tmp_path)
+        ignored, ev = SupportContinuous.winning_challenger(tmp_path)
+        release, ignored, store = SupportContinuous.release_world(tmp_path)
         plane = support_runtime.MemoryPlane(never_settles=True)
         result = ev.replace(
             "challenger-1",
             release,
             plane,
-            candidate_for(store),
+            SupportContinuous.candidate_for(store),
             support_release.KEY,
         )
         assert not result.done and result.outcome is not None
@@ -417,14 +428,14 @@ class TestContinuousEvaluation:
     ):
         # Enforces docs/OPERATIONS.md:84.
         # Enforces website/src/learn/observability.html:33.
-        ignored, ev = winning_challenger(tmp_path)
-        release, plane, store = release_world(tmp_path)
+        ignored, ev = SupportContinuous.winning_challenger(tmp_path)
+        release, plane, store = SupportContinuous.release_world(tmp_path)
         keep = types.SimpleNamespace(decision="keep")
         result = ev.replace(
             "challenger-1",
             release,
             plane,
-            candidate_for(store),
+            SupportContinuous.candidate_for(store),
             support_release.KEY,
             comparison=keep,
         )
@@ -465,7 +476,9 @@ class TestContinuousEvaluation:
             continuous.Scorecard(specs=[]).reassess(before, after)
         with pytest.raises(ValueError):
             CARD.reassess({"conversion": [1.0]}, after)
-        ev = evaluation(tmp_path, make_loop(tmp_path))
+        ev = SupportContinuous.evaluation(
+            tmp_path, SupportContinuous.make_loop(tmp_path)
+        )
         recorded = ev.followup(CARD, before, after)
         assert (
             recorded["overall"]

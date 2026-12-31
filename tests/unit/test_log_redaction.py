@@ -127,7 +127,7 @@ class TestLogRedaction:
             package.setLevel(logging.DEBUG)
             package.addHandler(keeper)
             try:
-                support.make_project(
+                support.Support.make_project(
                     Planted.frame(),
                     "y",
                     directory=directory,

@@ -34,13 +34,15 @@ class TestUnitReleasestate:
 
     @pytest.fixture
     def release(self, tmp_path):
-        store = support_runtime.make_registry(tmp_path / "registry")
+        store = support_runtime.SupportRuntime.make_registry(
+            tmp_path / "registry"
+        )
         made = reconcile.Registry(store, self.ledger(), support_runtime.NO_WAIT)
         for number in (1, 2):
             made.approve(
                 MODEL,
                 number,
-                support_runtime.sanction(number),
+                support_runtime.SupportRuntime.sanction(number),
                 support_release.KEY,
             )
         return made
@@ -144,7 +146,7 @@ class TestUnitReleasestate:
     # ---- records ---------------------------------------------------------------
 
     def test_a_new_state_file_reads_as_empty(self, tmp_path):
-        store = support_runtime.make_registry(tmp_path)
+        store = support_runtime.SupportRuntime.make_registry(tmp_path)
         keeper = records.Records(store)
         assert keeper.read() == {"format": 1, "models": {}}
         assert keeper.ledger is None
@@ -153,7 +155,7 @@ class TestUnitReleasestate:
         assert keeper.environment(MODEL, "production") is None
 
     def test_a_state_file_of_another_format_is_refused(self, tmp_path):
-        store = support_runtime.make_registry(tmp_path)
+        store = support_runtime.SupportRuntime.make_registry(tmp_path)
         (tmp_path / "release_state.json").write_text('{"format": 2}')
         with pytest.raises(
             errors.ArtifactError, match="unsupported release state"
@@ -161,12 +163,14 @@ class TestUnitReleasestate:
             records.Records(store).read()
 
     def test_lookup_refuses_an_unregistered_version(self, tmp_path):
-        store = support_runtime.make_registry(tmp_path)
+        store = support_runtime.SupportRuntime.make_registry(tmp_path)
         with pytest.raises(errors.ArtifactError):
             records.Records(store).lookup(MODEL, 9)
 
     def test_move_records_where_a_version_came_from(self, tmp_path):
-        keeper = records.Records(support_runtime.make_registry(tmp_path))
+        keeper = records.Records(
+            support_runtime.SupportRuntime.make_registry(tmp_path)
+        )
         state = keeper.read()
         entry = keeper.entry(state, MODEL)
         assert entry == {"versions": {}, "environments": {}}
@@ -229,7 +233,9 @@ class TestUnitReleasestate:
         }
 
     def test_log_without_a_ledger_still_audits(self, tmp_path, plane):
-        keeper = records.Records(support_runtime.make_registry(tmp_path))
+        keeper = records.Records(
+            support_runtime.SupportRuntime.make_registry(tmp_path)
+        )
         keeper.log(
             keeper.body(
                 MODEL, 1, "p", plane, "x", None, support_runtime.NEW, []
@@ -268,22 +274,33 @@ class TestUnitReleasestate:
     def test_a_version_cannot_be_approved_twice(self, release):
         with pytest.raises(errors.ArtifactError, match="churn v1 is approved"):
             release.approve(
-                MODEL, 1, support_runtime.sanction(1), support_release.KEY
+                MODEL,
+                1,
+                support_runtime.SupportRuntime.sanction(1),
+                support_release.KEY,
             )
 
     def test_an_approval_for_another_bundle_is_refused(self, release):
         with pytest.raises(errors.ArtifactError):
             release.approve(
-                MODEL, 3, support_runtime.sanction(2), support_release.KEY
+                MODEL,
+                3,
+                support_runtime.SupportRuntime.sanction(2),
+                support_release.KEY,
             )
         assert release.lookup(MODEL, 3) is status.State.CANDIDATE
 
     def test_an_unsigned_bundle_cannot_be_approved(self, tmp_path):
-        store = support_runtime.make_registry(tmp_path, signed=False)
+        store = support_runtime.SupportRuntime.make_registry(
+            tmp_path, signed=False
+        )
         gate = approval.Approval(store)
         with pytest.raises(errors.ArtifactError, match="unsigned bundle"):
             gate.approve(
-                MODEL, 1, support_runtime.sanction(1), support_release.KEY
+                MODEL,
+                1,
+                support_runtime.SupportRuntime.sanction(1),
+                support_release.KEY,
             )
         assert gate.refusal(MODEL, 1, support_release.KEY) == [
             "churn v1 is candidate, not approved",
@@ -592,9 +609,14 @@ class TestUnitReleasestate:
     def test_an_alias_and_a_ledger_out_of_step_are_findings(
         self, tmp_path, plane
     ):
-        store = support_runtime.make_registry(tmp_path)
+        store = support_runtime.SupportRuntime.make_registry(tmp_path)
         bare = reconcile.Registry(store, None, support_runtime.NO_WAIT)
-        bare.approve(MODEL, 1, support_runtime.sanction(1), support_release.KEY)
+        bare.approve(
+            MODEL,
+            1,
+            support_runtime.SupportRuntime.sanction(1),
+            support_release.KEY,
+        )
         bare.promote(
             MODEL,
             1,

@@ -38,7 +38,7 @@ BOUNDED_SECONDS = (
 # outlast the 300 s budget and the demo is refused with the smallest budget
 # that fits; `tests.budget.attempt` then checks the refusal and runs the demo
 # once more with room above it, inside the same guard.
-DEMO_SECONDS = budget.stretch(1.5 * BOUNDED_SECONDS)
+DEMO_SECONDS = budget.Budget.stretch(1.5 * BOUNDED_SECONDS)
 
 
 class TestLocalDemo:
@@ -62,7 +62,7 @@ class TestLocalDemo:
             monkeypatch.setitem(fixture.FAST_OPTIONS, "budget", seconds)
             return demo.Run(workdir=tmp_path / f"demo-{seconds}").perform()
 
-        transcript, ignored = budget.attempt(
+        transcript, ignored = budget.Budget.attempt(
             train, fixture.FAST_OPTIONS["budget"], self.stopped
         )
         capsys.readouterr()

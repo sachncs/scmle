@@ -324,7 +324,7 @@ class TestKindRaster:
             data=str(manifest),
             target="label",
             modality="raster",
-            models=support.optin(tasks.Task.BINARY),
+            models=support.Support.optin(tasks.Task.BINARY),
             budget=60,
             directory=str(tmp_path / "out"),
         ).run()
@@ -364,7 +364,7 @@ class TestKindRaster:
             data=str(manifest),
             target="level",
             modality="raster",
-            models=support.optin(tasks.Task.REGRESSION),
+            models=support.Support.optin(tasks.Task.REGRESSION),
             budget=60,
             directory=str(tmp_path / "out"),
         ).run()

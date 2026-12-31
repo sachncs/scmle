@@ -120,7 +120,7 @@ class TestLifecycleParity:
             experimental_opt_in=True,
         )
 
-        run, ignored = budget.attempt(
+        run, ignored = budget.Budget.attempt(
             lambda seconds: project.train(budget=seconds), TRAIN_SECONDS
         )
 

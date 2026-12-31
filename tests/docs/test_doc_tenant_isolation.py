@@ -45,7 +45,13 @@ class TestDocTenantIsolation:
     @staticmethod
     def gateway(clock, log=None, **options):
         check = jwt.Verifier(
-            tokens.Keystore([tokens.Key.jwk(support_identity.hs_jwk("hs-1"))]),
+            tokens.Keystore(
+                [
+                    tokens.Key.jwk(
+                        support_identity.SupportIdentity.hs_jwk("hs-1")
+                    )
+                ]
+            ),
             support_identity.ISSUER,
             support_identity.AUDIENCE,
             clock=clock,
@@ -57,7 +63,7 @@ class TestDocTenantIsolation:
     def bearer(clock, **claims):
         return tokens.Symmetric(
             kid="hs-1", secret=support_identity.HS_SECRET
-        ).sign(support_identity.claims_at(clock.now, **claims))
+        ).sign(support_identity.SupportIdentity.claims_at(clock.now, **claims))
 
     @staticmethod
     def call(base, path, token=None, payload=None):
@@ -306,7 +312,7 @@ class TestDocTenantIsolation:
                 "SCMLE_AUTH_REVOKED_FILE": str(revoked),
             }
         )
-        claims = support_identity.claims_at(time.time())
+        claims = support_identity.SupportIdentity.claims_at(time.time())
         header = "Bearer " + tokens.Symmetric(
             kid="env", secret=support_identity.HS_SECRET
         ).sign(claims)

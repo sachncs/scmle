@@ -52,7 +52,9 @@ class TestPortableTraining:
 
     @staticmethod
     def local_runner(store, clock, workload=None, **options):
-        workload = workload or support_runners.toy_workload(clock)
+        workload = workload or support_runners.SupportRunners.toy_workload(
+            clock
+        )
         return local.Runner(
             store,
             workload,
@@ -92,7 +94,7 @@ class TestPortableTraining:
         runner = self.local_runner(
             store,
             clock,
-            support_runners.toy_workload(clock, log=seen),
+            support_runners.SupportRunners.toy_workload(clock, log=seen),
             interruptions=lambda attempt, step: attempt == 1 and step == 3,
         )
         manifest = runner.run(self.spec_for())
@@ -149,7 +151,7 @@ class TestPortableTraining:
 
     def test_the_cost_budget_stops_a_runaway_job(self, store):
         clock = support_runners.FakeClock()
-        slow = support_runners.toy_workload(clock, steps=1000)
+        slow = support_runners.SupportRunners.toy_workload(clock, steps=1000)
         budget = base.Budget(ceiling=0.2, rate=RATE)
         manifest = self.local_runner(store, clock, slow).run(
             self.spec_for("runaway", budget=budget)
@@ -200,7 +202,9 @@ class TestPortableTraining:
         clock = support_runners.FakeClock()
         log = []
         runner = self.local_runner(
-            store, clock, support_runners.toy_workload(clock, log=log)
+            store,
+            clock,
+            support_runners.SupportRunners.toy_workload(clock, log=log),
         )
         first = runner.run(self.spec_for())
         again = runner.run(self.spec_for())
@@ -330,14 +334,21 @@ class TestPortableTraining:
             context.finish({"metrics": {"ok": 1}})
 
         env = {"SCMLE_RUN_ID": "entry", "SCMLE_SPEC_DIGEST": spec.digest()}
-        assert support_runners.run_container(store, env, work) == 0
+        assert (
+            support_runners.SupportRunners.run_container(store, env, work) == 0
+        )
         assert json.loads(store.get("runs/entry/result.json")[0]) == {
             "metrics": {"ok": 1}
         }
         wrong = {**env, "SCMLE_SPEC_DIGEST": "0" * 64}
-        assert support_runners.run_container(store, wrong, work) == 1
         assert (
-            support_runners.run_container(store, {"SCMLE_RUN_ID": "nope"}, work)
+            support_runners.SupportRunners.run_container(store, wrong, work)
+            == 1
+        )
+        assert (
+            support_runners.SupportRunners.run_container(
+                store, {"SCMLE_RUN_ID": "nope"}, work
+            )
             == 1
         )
         shared = entrypoint.Entrypoint(os.environ)

@@ -338,5 +338,5 @@ class TestDecisionGolden:
 
     @pytest.mark.parametrize("name", sorted(CASES))
     def test_the_decision_layer_reproduces_its_recorded_outputs(self, name):
-        expected, actual = golden.check(FIXTURE, name, CASES[name])
+        expected, actual = golden.Golden.check(FIXTURE, name, CASES[name])
         assert actual == expected

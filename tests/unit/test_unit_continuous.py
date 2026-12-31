@@ -26,8 +26,10 @@ class TestUnitContinuous:
 
     @staticmethod
     def build(tmp_path, **kwargs):
-        loop = support_continuous.make_loop(tmp_path)
-        return loop, support_continuous.evaluation(tmp_path, loop, **kwargs)
+        loop = support_continuous.SupportContinuous.make_loop(tmp_path)
+        return loop, support_continuous.SupportContinuous.evaluation(
+            tmp_path, loop, **kwargs
+        )
 
     # ---- records ---------------------------------------------------------------
 
@@ -298,7 +300,9 @@ class TestUnitContinuous:
 
     def test_a_quiet_window_is_reviewed_without_a_proposal(self, tmp_path):
         loop, ev = self.build(tmp_path)
-        decision = ev.review(support_continuous.loss_signals(0.05))
+        decision = ev.review(
+            support_continuous.SupportContinuous.loss_signals(0.05)
+        )
         assert decision.action == "none"
         assert decision.escalation is None
         assert decision.challenger is None
@@ -309,14 +313,16 @@ class TestUnitContinuous:
 
     def test_a_breached_window_recommends_and_is_found_pending(self, tmp_path):
         loop, ev = self.build(tmp_path)
-        decision = ev.review(support_continuous.loss_signals(0.4))
+        decision = ev.review(
+            support_continuous.SupportContinuous.loss_signals(0.4)
+        )
         assert decision.action == "recommend"
         assert decision.escalation == ev.find()
         assert ev.proposed == loop.batch
         assert ev.history.select("retrain_decision")[0]["facts"]["action"] == (
             "recommend"
         )
-        again = support_continuous.evaluation(tmp_path, loop)
+        again = support_continuous.SupportContinuous.evaluation(tmp_path, loop)
         assert again.proposed == loop.batch
 
     def test_train_needs_a_hook_and_an_empty_queue(self, tmp_path):
@@ -327,9 +333,9 @@ class TestUnitContinuous:
             tmp_path / "two", retrain=lambda: next(names)
         )
         assert hooked.train(("why",)) == "c1"
-        row = support_continuous.kinds(loop2, deployment_ledger.RETRAIN)[0][
-            "body"
-        ]
+        row = support_continuous.SupportContinuous.kinds(
+            loop2, deployment_ledger.RETRAIN
+        )[0]["body"]
         assert row == {
             "reason": "operations retraining policy",
             "mode": "recommend",
@@ -343,7 +349,9 @@ class TestUnitContinuous:
     def test_a_hook_that_starts_nothing_trains_nothing(self, tmp_path):
         loop, ev = self.build(tmp_path, retrain=lambda: None)
         assert ev.train(("r",)) is None
-        assert not support_continuous.kinds(loop, deployment_ledger.RETRAIN)
+        assert not support_continuous.SupportContinuous.kinds(
+            loop, deployment_ledger.RETRAIN
+        )
 
     def test_an_unanswered_retrain_cannot_run(self, tmp_path):
         ignored, ev = self.build(tmp_path, retrain=lambda: "c1")
@@ -377,8 +385,10 @@ class TestUnitContinuous:
         self, tmp_path
     ):
         ignored, ev = self.build(tmp_path)
-        release, plane, store = support_continuous.release_world(tmp_path)
-        good = support_continuous.candidate_for(store)
+        release, plane, store = (
+            support_continuous.SupportContinuous.release_world(tmp_path)
+        )
+        good = support_continuous.SupportContinuous.candidate_for(store)
         refused = ev.replace("c1", release, plane, good, support_release.KEY)
         assert refused.done is False
         assert refused.reasons == (
@@ -391,8 +401,10 @@ class TestUnitContinuous:
 
     def test_an_unfavourable_comparison_is_a_reason(self, tmp_path):
         ignored, ev = self.build(tmp_path)
-        release, plane, store = support_continuous.release_world(tmp_path)
-        good = support_continuous.candidate_for(store)
+        release, plane, store = (
+            support_continuous.SupportContinuous.release_world(tmp_path)
+        )
+        good = support_continuous.SupportContinuous.candidate_for(store)
 
         class Kept:
             decision = "keep"
@@ -405,8 +417,12 @@ class TestUnitContinuous:
     def test_a_proposed_challenger_is_replaced_after_confirmation(
         self, tmp_path
     ):
-        ignored, ev = support_continuous.winning_challenger(tmp_path)
-        release, plane, store = support_continuous.release_world(tmp_path)
+        ignored, ev = support_continuous.SupportContinuous.winning_challenger(
+            tmp_path
+        )
+        release, plane, store = (
+            support_continuous.SupportContinuous.release_world(tmp_path)
+        )
         release.promote(
             support_continuous.MODEL,
             1,
@@ -415,7 +431,7 @@ class TestUnitContinuous:
             support_runtime.OLD,
             signing_key=support_release.KEY,
         )
-        good = support_continuous.candidate_for(store)
+        good = support_continuous.SupportContinuous.candidate_for(store)
         done = ev.replace(
             "challenger-1", release, plane, good, support_release.KEY
         )

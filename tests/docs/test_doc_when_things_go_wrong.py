@@ -328,7 +328,7 @@ class TestDocWhenThingsGoWrong:
         Returns:
             Every problem found, from all four checks.
         """
-        results = support_release.run_live(document, **changes)
+        results = support_release.SupportRelease.run_live(document, **changes)
         assert [r.name for r in results] == list(livetests.CHECK_NAMES)
         return [p for r in results for p in r.problems]
 
@@ -337,7 +337,7 @@ class TestDocWhenThingsGoWrong:
 
         Also enforces website/src/learn/when-things-go-wrong.html:363.
         """
-        clean = support_release.recorded
+        clean = support_release.SupportRelease.recorded
         other = {"artifact_digest": "sha256:" + "1" * 64}
         cases = [
             (

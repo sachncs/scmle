@@ -218,7 +218,7 @@ class TestLocal:
         store = objectstore.Disk(tmp_path / "jobs")
         made = local.Runner(
             store,
-            support_runners.toy_workload(fake, log=log),
+            support_runners.SupportRunners.toy_workload(fake, log=log),
             identity="serve",
             clock=base.Clock(fake.now, fake.sleep),
             interval=1.0,
@@ -421,8 +421,10 @@ class TestEntrypoint:
             "SCMLE_STORE_URI": store.root.as_uri(),
             "SCMLE_SPEC_DIGEST": spec.digest(),
         }
-        ok = support_runners.run_container(
-            store, environ, support_runners.toy_workload(fake, steps=3)
+        ok = support_runners.SupportRunners.run_container(
+            store,
+            environ,
+            support_runners.SupportRunners.toy_workload(fake, steps=3),
         )
         result, ignored = store.get("runs/run-entry/result.json")
 
@@ -441,17 +443,19 @@ class TestEntrypoint:
                 "ok": ok,
                 "result": json.loads(result),
                 "checkpoints": checkpoint.Store(store, "run-entry").steps(),
-                "transient": support_runners.run_container(
+                "transient": support_runners.SupportRunners.run_container(
                     store, environ, transient
                 ),
-                "preempted": support_runners.run_container(
+                "preempted": support_runners.SupportRunners.run_container(
                     store, environ, preempted
                 ),
-                "broken": support_runners.run_container(store, environ, broken),
-                "wrongdigest": support_runners.run_container(
+                "broken": support_runners.SupportRunners.run_container(
+                    store, environ, broken
+                ),
+                "wrongdigest": support_runners.SupportRunners.run_container(
                     store,
                     {**environ, "SCMLE_SPEC_DIGEST": "0" * 64},
-                    support_runners.toy_workload(fake),
+                    support_runners.SupportRunners.toy_workload(fake),
                 ),
                 "respec": entrypoint.Entrypoint(environ).respec(store).encode(),
                 "resolve": entrypoint.Entrypoint(

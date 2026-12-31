@@ -211,5 +211,5 @@ class TestEvaluationGolden:
     def test_the_evaluation_helpers_reproduce_their_recorded_outputs(
         self, name
     ):
-        expected, actual = golden.check(FIXTURE, name, CASES[name])
+        expected, actual = golden.Golden.check(FIXTURE, name, CASES[name])
         assert actual == expected

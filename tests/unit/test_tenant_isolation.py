@@ -234,7 +234,7 @@ class TestTenantIsolation:
 
     @staticmethod
     def bound(kid, tenant):
-        return support_identity.hs_jwk(kid, tenant=tenant)
+        return support_identity.SupportIdentity.hs_jwk(kid, tenant=tenant)
 
     @staticmethod
     def verifier(clock, *entries):
@@ -249,7 +249,7 @@ class TestTenantIsolation:
     def token(clock, kid="hs-1", **claims):
         return tokens.Symmetric(
             kid=kid, secret=support_identity.HS_SECRET
-        ).sign(support_identity.claims_at(clock.now, **claims))
+        ).sign(support_identity.SupportIdentity.claims_at(clock.now, **claims))
 
     def test_a_tenant_bound_key_verifies_only_its_tenant(self):
         clock = support_identity.Clock()
@@ -281,7 +281,7 @@ class TestTenantIsolation:
 
     @staticmethod
     def gateway(clock, tenant="acme", *entries):
-        keys = entries or (support_identity.hs_jwk("hs-1"),)
+        keys = entries or (support_identity.SupportIdentity.hs_jwk("hs-1"),)
         return access.Gateway(
             TestTenantIsolation.verifier(clock, *keys), tenant=tenant
         )
@@ -367,7 +367,10 @@ class TestTenantIsolation:
             )
         gate = access.Gateway.assemble(
             self.environment(
-                tmp_path, "acme", entries[0], support_identity.hs_jwk("x")
+                tmp_path,
+                "acme",
+                entries[0],
+                support_identity.SupportIdentity.hs_jwk("x"),
             )
         )
         assert gate is not None and gate.tenant == "acme"
@@ -376,6 +379,8 @@ class TestTenantIsolation:
         with pytest.raises(errors.ConfigError):
             access.Gateway.assemble(
                 self.environment(
-                    tmp_path, "Acme", support_identity.hs_jwk("hs-1")
+                    tmp_path,
+                    "Acme",
+                    support_identity.SupportIdentity.hs_jwk("hs-1"),
                 )
             )

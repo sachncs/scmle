@@ -42,7 +42,9 @@ class TestReleaseState:
 
     @staticmethod
     def world(tmp_path, split=True, **options):
-        store = support_runtime.make_registry(tmp_path / "registry")
+        store = support_runtime.SupportRuntime.make_registry(
+            tmp_path / "registry"
+        )
         ledger = deployment_ledger.Ledger.create(
             None, charter_hash="c" * 8, policy={}, alpha_promo="1/20"
         )
@@ -51,7 +53,7 @@ class TestReleaseState:
             release.approve(
                 MODEL,
                 number,
-                support_runtime.sanction(number),
+                support_runtime.SupportRuntime.sanction(number),
                 support_release.KEY,
             )
         plane = support_runtime.MemoryPlane(split=split, **options)
@@ -91,23 +93,27 @@ class TestReleaseState:
 
     def test_an_observation_refuses_a_tag_and_a_broken_split(self):
         with pytest.raises(errors.ConfigError):
-            support_release.seen(image_digest="repo:latest")
+            support_release.SupportRelease.seen(image_digest="repo:latest")
         with pytest.raises(errors.ConfigError):
-            support_release.seen(
+            support_release.SupportRelease.seen(
                 traffic=(observation.Traffic(revision="a", percent=60),)
             )
 
     # ---- release states ----------------------------------------------------
 
     def test_every_registered_version_starts_as_a_candidate(self, tmp_path):
-        store = support_runtime.make_registry(tmp_path / "registry")
+        store = support_runtime.SupportRuntime.make_registry(
+            tmp_path / "registry"
+        )
         release = release_state.Registry(store)
         assert set(release.states(MODEL).values()) == {
             release_state.State.CANDIDATE
         }
 
     def test_states_are_distinct_and_the_hand_moves_are_limited(self, tmp_path):
-        store = support_runtime.make_registry(tmp_path / "registry")
+        store = support_runtime.SupportRuntime.make_registry(
+            tmp_path / "registry"
+        )
         release = release_state.Registry(store)
         assert len({s.value for s in release_state.State}) == 5
         release.transition(MODEL, 1, release_state.State.CHALLENGER, "compare")
@@ -130,19 +136,25 @@ class TestReleaseState:
         self,
         tmp_path,
     ):
-        store = support_runtime.make_registry(tmp_path / "registry")
+        store = support_runtime.SupportRuntime.make_registry(
+            tmp_path / "registry"
+        )
         release = release_state.Registry(store)
         bad = {
-            "rejected": support_runtime.sanction(
+            "rejected": support_runtime.SupportRuntime.sanction(
                 1, decision=registry.Verdict.REJECTED
             ),
-            "not independent": support_runtime.sanction(1, independent=False),
-            "another bundle": support_release.approval(
+            "not independent": support_runtime.SupportRuntime.sanction(
+                1, independent=False
+            ),
+            "another bundle": support_release.SupportRelease.approval(
                 version=1, content="8" * 64
             ),
-            "unsigned approval": support_runtime.sanction(1).__class__(
+            "unsigned approval": support_runtime.SupportRuntime.sanction(
+                1
+            ).__class__(
                 **{
-                    **support_runtime.sanction(1).preimage(),
+                    **support_runtime.SupportRuntime.sanction(1).preimage(),
                     "decision": registry.Verdict.APPROVED,
                     "evidence": ("t",),
                 }
@@ -155,19 +167,30 @@ class TestReleaseState:
                 name
             )
         with pytest.raises(errors.ArtifactError):
-            release.approve(MODEL, 1, support_runtime.sanction(1), "wrong-key")
+            release.approve(
+                MODEL,
+                1,
+                support_runtime.SupportRuntime.sanction(1),
+                "wrong-key",
+            )
         release.approve(
-            MODEL, 1, support_runtime.sanction(1), support_release.KEY
+            MODEL,
+            1,
+            support_runtime.SupportRuntime.sanction(1),
+            support_release.KEY,
         )
         assert release.lookup(MODEL, 1) is release_state.State.APPROVED
 
     def test_an_unsigned_bundle_cannot_be_approved(self, tmp_path):
-        store = support_runtime.make_registry(
+        store = support_runtime.SupportRuntime.make_registry(
             tmp_path / "registry", signed=False
         )
         with pytest.raises(errors.ArtifactError, match="unsigned"):
             release_state.Registry(store).approve(
-                MODEL, 1, support_runtime.sanction(1), support_release.KEY
+                MODEL,
+                1,
+                support_runtime.SupportRuntime.sanction(1),
+                support_release.KEY,
             )
 
     # ---- promotion ----------------------------------------------------------
@@ -446,7 +469,7 @@ class TestReleaseState:
         self, released
     ):
         release = released[0]
-        other = support_release.seen(
+        other = support_release.SupportRelease.seen(
             provider="memory",
             revision="scmle-staging-serve-00099-zzz",
             image_digest=support_runtime.OTHER,
@@ -468,7 +491,7 @@ class TestReleaseState:
 
     def test_reconcile_detects_partial_traffic_and_unreadiness(self, released):
         release, seen = released
-        split = support_release.seen(
+        split = support_release.SupportRelease.seen(
             provider="memory",
             revision=seen.revision,
             image_digest=seen.image_digest,
@@ -488,7 +511,7 @@ class TestReleaseState:
             MODEL,
             3,
             registry.CHAMPION,
-            support_runtime.sanction(3),
+            support_runtime.SupportRuntime.sanction(3),
             support_release.KEY,
         )
         assert release.store.aliases(MODEL)[registry.CHAMPION] == 3

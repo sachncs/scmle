@@ -19,15 +19,23 @@ class TestDocOperations:
         Also enforces website/src/learn/observability.html:14.
         """
         watch = signals.Monitor(
-            signals.Window(sampling=0.1, seed=3), profile=support_ops.profile()
+            signals.Window(sampling=0.1, seed=3),
+            profile=support_ops.SupportOps.profile(),
         )
-        support_ops.healthy_traffic(watch, count=200)
+        support_ops.SupportOps.healthy_traffic(watch, count=200)
         watch.observe(support_ops.START, [0.0] * 100)
-        kept = watch.sense(support_ops.START, support_ops.frame(1000, seed=1))
+        kept = watch.sense(
+            support_ops.START, support_ops.SupportOps.frame(1000, seed=1)
+        )
         rows = watch.evaluate(support_ops.START + 20)
         assert 50 < kept < 150
-        assert support_ops.named(rows, "server_error_rate").samples == 200
-        assert support_ops.named(rows, "windowed_loss").samples == 100
+        assert (
+            support_ops.SupportOps.named(rows, "server_error_rate").samples
+            == 200
+        )
+        assert (
+            support_ops.SupportOps.named(rows, "windowed_loss").samples == 100
+        )
 
     @pytest.mark.parametrize(
         "name",

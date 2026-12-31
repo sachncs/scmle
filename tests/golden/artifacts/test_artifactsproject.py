@@ -178,7 +178,7 @@ class TestProject:
     def test_resume(self, golden, trainer, tmp_path):
         frame = trainer.people(seed=1)
         project = trainer.project(frame, tmp_path / "project")
-        directory = support.interrupt(project)
+        directory = support.Support.interrupt(project)
         resumed = scmle.api.project.Project.resume(directory, frame)
         golden.check(
             "projectresume",

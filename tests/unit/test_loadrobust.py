@@ -51,7 +51,7 @@ class TestLoadrobust:
             seen.append(seconds)
             return "run"
 
-        assert budget.attempt(call, 15) == ("run", 15)
+        assert budget.Budget.attempt(call, 15) == ("run", 15)
         assert seen == [15]
 
     def test_an_honest_refusal_is_retried_once_with_room_above_its_figure(self):
@@ -63,38 +63,38 @@ class TestLoadrobust:
                 raise self.refuse(seconds, 40)
             return "run"
 
-        result, used = budget.attempt(call, 15)
+        result, used = budget.Budget.attempt(call, 15)
         assert result == "run"
         assert seen == [15, used]
-        assert used == budget.retry(40) >= 40
+        assert used == budget.Budget.retry(40) >= 40
 
     def test_a_second_refusal_fails_with_both_figures(self):
         def call(seconds):
             raise self.refuse(seconds, seconds + 25)
 
         with pytest.raises(pytest.fail.Exception, match=r"15 s.*again at"):
-            budget.attempt(call, 15)
+            budget.Budget.attempt(call, 15)
 
     def test_a_refusal_whose_figure_would_have_fit_fails(self):
         def call(seconds):
             raise self.refuse(seconds, 10)
 
         with pytest.raises(pytest.fail.Exception, match="10 s fits"):
-            budget.attempt(call, 15)
+            budget.Budget.attempt(call, 15)
 
     def test_a_refusal_whose_details_disagree_with_its_text_fails(self):
         def call(seconds):
             raise self.refuse(seconds, 40, {"smallest_budget_seconds": 41})
 
         with pytest.raises(pytest.fail.Exception, match="details name 41"):
-            budget.attempt(call, 15)
+            budget.Budget.attempt(call, 15)
 
     def test_a_refusal_without_a_figure_propagates_unchanged(self):
         def call(seconds):
             raise errors.BlockedError("blocked for another reason")
 
         with pytest.raises(errors.BlockedError, match="another reason"):
-            budget.attempt(call, 15)
+            budget.Budget.attempt(call, 15)
 
     def test_other_errors_are_never_retried(self):
         seen = []
@@ -104,7 +104,7 @@ class TestLoadrobust:
             raise errors.InputError("wrong data")
 
         with pytest.raises(errors.InputError):
-            budget.attempt(call, 15)
+            budget.Budget.attempt(call, 15)
         assert seen == [15]
 
     def test_a_reported_refusal_is_read_and_retried(self):
@@ -119,34 +119,34 @@ class TestLoadrobust:
         def call(seconds):
             return seconds, reasons.pop(0)
 
-        (seconds, reason), used = budget.attempt(
+        (seconds, reason), used = budget.Budget.attempt(
             call, 20, lambda result: result[1]
         )
         assert reason is None
-        assert seconds == used == budget.retry(33)
+        assert seconds == used == budget.Budget.retry(33)
 
     def test_a_reported_refusal_without_a_larger_figure_fails(self):
         def call(seconds):
             return "the smallest budget that fits is about 20 s"
 
         with pytest.raises(pytest.fail.Exception, match="20 s fits"):
-            budget.attempt(call, 20, lambda result: result)
+            budget.Budget.attempt(call, 20, lambda result: result)
 
     def test_an_idle_machine_keeps_the_bound(self, monkeypatch):
         monkeypatch.setattr(budget.os, "getloadavg", lambda: (0.5, 0.5, 0.5))
-        assert budget.stretch(100) == 100
+        assert budget.Budget.stretch(100) == 100
 
     def test_a_loaded_machine_stretches_the_bound_by_its_load(
         self, monkeypatch
     ):
         monkeypatch.setattr(budget.os, "cpu_count", lambda: 10)
         monkeypatch.setattr(budget.os, "getloadavg", lambda: (40.0, 1.0, 1.0))
-        assert budget.stretch(100) == 400
+        assert budget.Budget.stretch(100) == 400
 
     def test_the_stretch_never_exceeds_the_worst_load(self, monkeypatch):
         monkeypatch.setattr(budget.os, "cpu_count", lambda: 1)
         monkeypatch.setattr(budget.os, "getloadavg", lambda: (1000.0, 1.0, 1.0))
-        assert budget.stretch(100) == 100 * budget.WORST_LOAD
+        assert budget.Budget.stretch(100) == 100 * budget.WORST_LOAD
 
     @staticmethod
     def exhausted(*found):
@@ -162,7 +162,7 @@ class TestLoadrobust:
                 raise self.exhausted(WINDOW, WINDOW)
             return "run"
 
-        result, used = budget.attempt(call, 15)
+        result, used = budget.Budget.attempt(call, 15)
         assert result == "run"
         assert seen == [15, used]
         assert used >= budget.HEADROOM * 15
@@ -175,7 +175,7 @@ class TestLoadrobust:
             raise self.exhausted(WINDOW, "ValueError: Input contains NaN")
 
         with pytest.raises(errors.ScmleError, match=budget.EXHAUSTED):
-            budget.attempt(call, 15)
+            budget.Budget.attempt(call, 15)
         assert seen == [15]
 
     def test_a_trial_process_that_died_is_not_counted_as_starved(self):
@@ -195,7 +195,7 @@ class TestLoadrobust:
             )
 
         with pytest.raises(errors.ScmleError, match=budget.EXHAUSTED):
-            budget.attempt(call, 15)
+            budget.Budget.attempt(call, 15)
         assert seen == [15]
 
     def test_a_second_closed_window_fails_with_both(self):
@@ -203,7 +203,7 @@ class TestLoadrobust:
             raise self.exhausted(WINDOW)
 
         with pytest.raises(pytest.fail.Exception, match="again at"):
-            budget.attempt(call, 15)
+            budget.Budget.attempt(call, 15)
 
     def test_a_reported_closed_window_is_retried(self):
         reports = [self.exhausted(WINDOW), None]
@@ -211,7 +211,7 @@ class TestLoadrobust:
         def call(seconds):
             return seconds, reports.pop(0)
 
-        (seconds, report), used = budget.attempt(
+        (seconds, report), used = budget.Budget.attempt(
             call, 20, lambda result: result[1]
         )
         assert report is None
@@ -226,7 +226,7 @@ class TestLoadrobust:
                 raise self.exhausted(WINDOW, CEILING)
             return "run"
 
-        assert budget.attempt(call, 15)[0] == "run"
+        assert budget.Budget.attempt(call, 15)[0] == "run"
         assert len(seen) == 2
 
     def test_a_run_where_only_the_baseline_fit_is_retried(self):
@@ -238,8 +238,8 @@ class TestLoadrobust:
         def call(seconds):
             return runs.pop(0)
 
-        result, used = budget.attempt(call, 30, budget.starved)
-        assert budget.starved(result) is None
+        result, used = budget.Budget.attempt(call, 30, budget.Budget.starved)
+        assert budget.Budget.starved(result) is None
         assert used >= budget.HEADROOM * 30
 
     def test_a_run_whose_learners_failed_for_another_reason_is_not_retried(
@@ -253,5 +253,5 @@ class TestLoadrobust:
                 Trial("dummy", "ok"), Trial("knn", "failed", "NaN input")
             )
 
-        assert budget.attempt(call, 30, budget.starved)[1] == 30
+        assert budget.Budget.attempt(call, 30, budget.Budget.starved)[1] == 30
         assert len(seen) == 1

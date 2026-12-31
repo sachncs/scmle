@@ -26,7 +26,7 @@ class TestDeployCli:
             ),
             encoding="utf-8",
         )
-        version = dataclasses.asdict(support_release.version())
+        version = dataclasses.asdict(support_release.SupportRelease.version())
         (root / "registry" / "registry.json").write_text(
             json.dumps(
                 {
@@ -39,7 +39,8 @@ class TestDeployCli:
         )
         digest = provenance.Digest.directory(bundle)
         (root / "approval.json").write_text(
-            json.dumps(support_release.approval().encode()), encoding="utf-8"
+            json.dumps(support_release.SupportRelease.approval().encode()),
+            encoding="utf-8",
         )
         (root / "scan.json").write_text(
             json.dumps(
@@ -51,14 +52,15 @@ class TestDeployCli:
             ),
             encoding="utf-8",
         )
-        checks = support_release.run_live(
-            support_release.recorded(digest), model_digest=digest
+        checks = support_release.SupportRelease.run_live(
+            support_release.SupportRelease.recorded(digest), model_digest=digest
         )
         (root / "checks.json").write_text(
             json.dumps([c.encode() for c in checks]), encoding="utf-8"
         )
         (root / "observation.json").write_text(
-            json.dumps(support_release.seen().encode()), encoding="utf-8"
+            json.dumps(support_release.SupportRelease.seen().encode()),
+            encoding="utf-8",
         )
         (root / "key").write_text(support_release.KEY + "\n", encoding="utf-8")
         manifest = {
@@ -240,8 +242,8 @@ class TestDeployCli:
             self.gate(root, "certify", "--output", str(output)) == cli.EXIT_OK
         )
         capsys.readouterr()
-        production = support_release.run_live(
-            support_release.recorded(digest),
+        production = support_release.SupportRelease.run_live(
+            support_release.SupportRelease.recorded(digest),
             environment="production",
             model_digest=digest,
         )
@@ -265,12 +267,14 @@ class TestDeployCli:
         # Enforces website/src/learn/when-things-go-wrong.html:363.
         root, ignored, digest = release
         (root / "token").write_text("good-token\n", encoding="utf-8")
-        document = support_release.recorded(digest)
+        document = support_release.SupportRelease.recorded(digest)
         monkeypatch.setattr(
             livetests.Transport,
             "open",
             staticmethod(
-                lambda url, timeout: support_release.fetch_from(document)
+                lambda url, timeout: support_release.SupportRelease.fetch_from(
+                    document
+                )
             ),
         )
         base = [
