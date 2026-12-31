@@ -218,13 +218,13 @@
     "kind": "constant",
     "value": "internal"
    },
+   "disclose": {
+    "kind": "classmethod",
+    "signature": "(cls, error: BaseException) -> str"
+   },
    "disclosed": {
     "kind": "constant",
     "value": true
-   },
-   "reason": {
-    "kind": "classmethod",
-    "signature": "(cls, error: BaseException) -> str"
    }
   },
   "signature": "(message: str = '', details: dict[str, Any] | None = None) -> None"

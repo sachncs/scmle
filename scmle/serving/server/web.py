@@ -150,7 +150,7 @@ class Staging(contract.Server, Watch):
             self.loaded = loader(self.readiness)
         except Exception as error:  # handled: kept as readiness
             logger.exception("verification or load failed")
-            self.readiness.fail(errors.ScmleError.reason(error))
+            self.readiness.fail(errors.ScmleError.disclose(error))
             self.announce()
             return
         self.follow(self.loaded)

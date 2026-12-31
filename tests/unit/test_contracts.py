@@ -34,7 +34,7 @@ def test_a_disclosed_error_gives_its_category_and_redacted_message():
     home = str(Path.home())
     error = errors.ArtifactError(f"missing {home}/bundle/model.joblib")
     assert errors.ArtifactError.disclosed
-    assert errors.ScmleError.reason(error) == (
+    assert errors.ScmleError.disclose(error) == (
         "artifact: missing ~/bundle/model.joblib"
     )
 
@@ -50,7 +50,7 @@ def test_a_disclosed_error_gives_its_category_and_redacted_message():
     ],
 )
 def test_an_undisclosed_error_gives_only_its_type_name(error, expected):
-    assert errors.ScmleError.reason(error) == expected
+    assert errors.ScmleError.disclose(error) == expected
 
 
 def test_feature_plan_helpers():

@@ -58,7 +58,7 @@ class ScmleError(Exception):
         self.details: dict[str, Any] = details or {}
 
     @classmethod
-    def reason(cls, error: BaseException) -> str:
+    def disclose(cls, error: BaseException) -> str:
         """Turns any exception into the reason a caller may be shown.
 
         Args:
@@ -70,7 +70,7 @@ class ScmleError(Exception):
             for any other error, a framework one included, so its message
             stays private.
         """
-        if getattr(error, "disclosed", False):
+        if isinstance(error, ScmleError) and error.disclosed:
             return f"{error.category}: {REDACTOR.text(str(error))}"
         return type(error).__name__
 
