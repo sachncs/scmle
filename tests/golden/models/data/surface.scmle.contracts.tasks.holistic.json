@@ -103,7 +103,7 @@
     "kind": "dict"
    }
   },
-  "signature": "(*, floor: float | None = None, margin: float = 0.0, alpha: Annotated[float, Gt(gt=0.0), Lt(lt=1.0)] = 0.05, ece: Annotated[float, Ge(ge=0.0), Lt(lt=1.0)] = 0.02, cover: Annotated[float, Gt(gt=0.0), Le(le=1.0)] = 0.93, slack: Annotated[float, Ge(ge=0.0), Lt(lt=1.0)] = 0.05, fragile: Annotated[float, Gt(gt=0.0), Le(le=1.0)] = 0.1, leak: Annotated[float, Gt(gt=0.5), Le(le=1.0)] = 0.6, pii: Annotated[float, Ge(ge=0.0), Lt(lt=1.0)] = 0.005, beta: Annotated[float, Gt(gt=0.0), Lt(lt=1.0)] = 0.05) -> None"
+  "signature": "(*, floor: float | None = None, margin: float = 0.0, alpha: Annotated[float, Gt(gt=0.0), Lt(lt=1.0)] = 0.05, ece: Annotated[float, Ge(ge=0.0), Lt(lt=1.0)] = 0.02, cover: Annotated[float, Gt(gt=0.0), Le(le=1.0)] = 0.93, slack: Annotated[float, Ge(ge=0.0), Lt(lt=1.0)] = 0.05, fragile: Annotated[float, Gt(gt=0.0), Le(le=1.0)] = 0.1, leak: Annotated[float, Gt(gt=0.5), Le(le=1.0)] = 0.6, pii: Annotated[float, Ge(ge=0.0), Lt(lt=1.0)] = 0.005465, beta: Annotated[float, Gt(gt=0.0), Lt(lt=1.0)] = 0.05) -> None"
  },
  "SHARE": {
   "kind": "constant",

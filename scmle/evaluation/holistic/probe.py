@@ -72,13 +72,26 @@ MULTIPLE = 10.0
 # (G20) plants personal data in 1% of rows, and section 3.2 sets `pii` =
 # 0.01; the scan derives its sample size from it (`pii.Scan.size`).
 PII = 0.01
+# Upper bound on the share of clean cells (no personal data) the in-house
+# recognizers misread as personal. Derivation: measured by
+# tests/unit/test_privacy_pii.py::TestClean on a generated corpus of 22
+# clean column kinds (integers, decimals, prices, percentages, dates, times,
+# versions, postcodes, product and order codes, hex digests, UUIDs,
+# coordinates, phrases and more), 4000 cells each: no kind had a hit, so
+# the worst kind's two-sided 95% Clopper-Pearson upper bound is
+# 1 - 0.025^(1/4000) = 0.000922, rounded up. Four-part version numbers
+# read as IPv4 addresses, a systematic false hit no rate covers; the test
+# keeps that limitation visible.
+CLEAN = 0.00093
 # Ceiling on a unit's hit-rate lower bound that the scan and the gate both
-# hold. Derivation: half of `PII`, the midpoint between a clean unit and the
-# rate to flag: a ceiling at `PII` itself could never flag a unit whose
-# rate is exactly `PII` (its lower bound lies below its rate), while one at
-# 0 would fail on a single false recognizer hit. Clean units are assumed to
-# show recognizer false hits well under it (not yet measured).
-NOISE = PII / 2.0
+# hold. Derivation: any ceiling at or above `CLEAN` keeps a clean unit's
+# false alarm under alpha / 2 (its Clopper-Pearson lower bound exceeds its
+# true rate that rarely), and the further the ceiling sits below `PII`,
+# the fewer cells flag a unit at `PII` (a ceiling at `PII` itself never
+# could: the lower bound lies below the rate). The midpoint of [`CLEAN`,
+# `PII`] splits that margin evenly, leaving room for real columns that
+# misread more often than the generated corpus: 0.005465.
+NOISE = (CLEAN + PII) / 2.0
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)

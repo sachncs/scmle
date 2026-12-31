@@ -411,9 +411,10 @@ class Identifiers(bars.Bars):
 
     Attributes:
         pii: Bar on the CP lower bound of the per-column PII hit rate.
-            Derivation: `probe.NOISE`, half the planted row rate of section
-            2.7 (G20), the ceiling the G20 probe holds too, so a unit at
-            the planted rate can be flagged.
+            Derivation: `probe.NOISE`, the midpoint between the measured
+            clean false-hit bound `probe.CLEAN` and the planted row rate of
+            section 2.7 (G20), the ceiling the G20 probe holds too, so a
+            unit at the planted rate can be flagged.
     """
 
     name = "identifiers"

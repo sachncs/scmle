@@ -211,6 +211,177 @@ class TestRecognizers:
         assert not pii.Phone().found(text)
 
 
+class Corpus:
+    """A seeded corpus of clean cells: tabular values with no personal data.
+
+    Each kind is one plausible clean column: numbers, money, dates, codes,
+    digests and short phrases, the strings a feature column holds when it
+    holds nothing personal. `probe.CLEAN` is set from the false-hit rate
+    the recognizers show on it.
+
+    Attributes:
+        cells: Cells drawn per kind, 4000: at zero hits the two-sided 95%
+            Clopper-Pearson upper bound is 0.00092, under a tenth of the
+            1% rate to flag (`probe.PII`).
+        rng: The seeded generator.
+    """
+
+    cells = 4000
+    words = [
+        "alpha",
+        "beta",
+        "gamma",
+        "delta",
+        "red",
+        "green",
+        "blue",
+        "small",
+        "large",
+        "north",
+        "south",
+        "east",
+        "west",
+        "item",
+        "unit",
+        "box",
+        "case",
+        "pack",
+        "order",
+        "shipped",
+        "pending",
+        "closed",
+    ]
+    hexadecimal = list("0123456789abcdef")
+    upper = list("ABCDEFGHJKLMNPQRSTUVWXYZ")
+
+    def __init__(self, seed: int = 0) -> None:
+        """Seeds the generator.
+
+        Args:
+            seed: The seed.
+        """
+        self.rng = numpy.random.default_rng(seed)
+
+    def whole(self, low: int, high: int) -> int:
+        """A uniform integer in [low, high).
+
+        Args:
+            low: Smallest value.
+            high: One past the largest.
+
+        Returns:
+            The draw.
+        """
+        return int(self.rng.integers(low, high))
+
+    def letters(self, alphabet: list[str], count: int) -> str:
+        """A random string over an alphabet.
+
+        Args:
+            alphabet: The characters.
+            count: Its length.
+
+        Returns:
+            The string.
+        """
+        return "".join(self.rng.choice(alphabet, count))
+
+    def day(self) -> str:
+        """An ISO date.
+
+        Returns:
+            YYYY-MM-DD.
+        """
+        return (
+            f"{self.whole(1950, 2030)}-{self.whole(1, 13):02d}-"
+            f"{self.whole(1, 29):02d}"
+        )
+
+    def kinds(self) -> dict[str, list[str]]:
+        """Every clean kind, `cells` cells each.
+
+        Returns:
+            Cells by kind.
+        """
+        draw = self.whole
+        makers = {
+            "integer": lambda: str(draw(0, 10 ** draw(1, 13))),
+            "negative": lambda: str(-draw(1, 10 ** draw(1, 9))),
+            "decimal": lambda: (
+                f"{self.rng.normal(0, 10 ** draw(0, 7)):.{draw(1, 7)}f}"
+            ),
+            "price": lambda: f"${self.rng.uniform(0, 1e6):,.2f}",
+            "percent": lambda: f"{self.rng.uniform(0, 100):.1f}%",
+            "date": self.day,
+            "datetime": lambda: (
+                f"{self.day()} {draw(0, 24):02d}:{draw(0, 60):02d}:"
+                f"{draw(0, 60):02d}"
+            ),
+            "usdate": lambda: (
+                f"{draw(1, 13):02d}/{draw(1, 29):02d}/{draw(1950, 2030)}"
+            ),
+            "time": lambda: f"{draw(0, 24):02d}:{draw(0, 60):02d}",
+            "version": lambda: f"{draw(0, 20)}.{draw(0, 50)}.{draw(0, 200)}",
+            "postcode": lambda: (
+                f"{draw(0, 100000):05d}-{draw(0, 10000):04d}"
+                if self.rng.random() < 0.5
+                else f"{draw(0, 100000):05d}"
+            ),
+            "sku": lambda: (
+                f"{self.letters(self.upper, 3)}-{draw(0, 10**5):05d}"
+            ),
+            "category": lambda: str(self.rng.choice(self.words)),
+            "phrase": lambda: (
+                " ".join(self.rng.choice(self.words, draw(2, 8)))
+                + f" {draw(0, 1000)}"
+            ),
+            "coordinate": lambda: (
+                f"{self.rng.uniform(-90, 90):.6f}, "
+                f"{self.rng.uniform(-180, 180):.6f}"
+            ),
+            "scientific": lambda: f"{self.rng.normal():.3e}",
+            "range": lambda: f"{draw(0, 1000)}-{draw(1000, 100000)}",
+            "measure": lambda: (
+                f"{self.rng.uniform(0, 300):.1f} cm x "
+                f"{self.rng.uniform(0, 300):.1f} cm"
+            ),
+            "digest": lambda: self.letters(self.hexadecimal, 32),
+            "code": lambda: self.letters(self.upper + list("0123456789"), 9),
+            "order": lambda: f"ORD-{draw(2000, 2030)}-{draw(0, 10**6):06d}",
+            "uuid": lambda: "-".join(
+                self.letters(self.hexadecimal, n) for n in (8, 4, 4, 4, 12)
+            ),
+        }
+        return {
+            kind: [make() for count in range(self.cells)]
+            for kind, make in makers.items()
+        }
+
+
+class TestClean:
+    def test_no_clean_kind_misreads_beyond_the_measured_bound(self):
+        # probe.CLEAN is set from this measurement: every kind's two-sided
+        # Clopper-Pearson upper bound on its false-hit rate must stay at or
+        # under it, so NOISE (its midpoint with PII) keeps clean units'
+        # false alarms under alpha / 2.
+        recognizers = [kind() for kind in pii.Recognizer.kinds]
+        kinds = Corpus().kinds()
+        assert len(kinds) == 22
+        rates = {}
+        for kind, cells in kinds.items():
+            hits = sum(
+                any(r.found(cell) for r in recognizers) for cell in cells
+            )
+            rates[kind] = probe.Interval.exact(hits, len(cells)).high
+        assert max(rates.values()) <= probe.CLEAN, rates
+        assert probe.CLEAN <= probe.NOISE < probe.PII
+
+    def test_a_four_part_version_is_a_known_systematic_false_hit(self):
+        # Kept visible: no rate can cover a column every cell of which a
+        # recognizer misreads, so probe.CLEAN's comment names it.
+        assert pii.Address().found("10.0.190.41")
+
+
 class Halves:
     """A model that memorises group 1 and generalises on group 0.
 

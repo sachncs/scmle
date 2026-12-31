@@ -109,10 +109,17 @@ class Email(Recognizer):
 
 
 class Phone(Recognizer):
-    """A phone number: optional country code, then 10 to 13 digits."""
+    """A phone number: optional country code, then 10 to 13 digits.
+
+    The match may not touch a word character or a hyphen on either side,
+    so a digit run inside a hyphen-joined code (an order number such as
+    ORD-2024-000123, the groups of a UUID) is not read as a phone number:
+    on the generated clean corpus of `tests/unit/test_privacy_pii.py`
+    every order number and 0.6% of UUIDs were, before this boundary.
+    """
 
     label = "phone"
-    pattern = re.compile(r"(?<!\w)\+?\d[\d ().-]{8,17}\d(?!\w)")
+    pattern = re.compile(r"(?<![\w-])\+?\d[\d ().-]{8,17}\d(?![\w-])")
 
     decimal: ClassVar[re.Pattern[str]] = re.compile(r"\d+\.\d+")
     date: ClassVar[re.Pattern[str]] = re.compile(r"\d{4}-\d{2}-\d{2}\b")
@@ -167,7 +174,10 @@ class Card(Recognizer):
     of digit groups joined by single spaces or dashes. Every such span of
     `shortest` to `longest` digits is checked, so filler digits written
     before or after a card number ("ref 12 4111 1111 1111 1111") neither
-    start the match nor hide the card behind a failed checksum.
+    start the match nor hide the card behind a failed checksum. A run may
+    not touch a word character or a hyphen, so the digits of a hex digest
+    or a UUID are not read as a card (0.2% of digests and UUIDs on the
+    clean corpus of `tests/unit/test_privacy_pii.py` were, before it).
 
     Attributes:
         shortest: Fewest digits of a card number, 13. Derivation: the
@@ -177,7 +187,7 @@ class Card(Recognizer):
     """
 
     label = "card"
-    pattern = re.compile(r"(?<!\d)\d+(?:[ -]\d+)*(?!\d)")
+    pattern = re.compile(r"(?<![\w-])\d+(?:[ -]\d+)*(?![\w-])")
     shortest: ClassVar[int] = 13
     longest: ClassVar[int] = 19
     group: ClassVar[re.Pattern[str]] = re.compile(r"\d+")
@@ -354,7 +364,9 @@ class Scan(probe.Probe):
         rate: The hit rate a unit must be flagged at, `probe.PII` (0.01:
             section 2.7 plants personal data in 1% of rows).
         pii: Ceiling on a unit's hit-rate lower bound, `probe.NOISE`
-            (half of `rate`), the bar the identifiers gate reads too.
+            (the midpoint between the measured clean false-hit bound
+            `probe.CLEAN` and `rate`), the bar the identifiers gate reads
+            too.
         power: Chance of flagging a unit at `rate`, 0.80 (the power rule
             of section 3.2).
         unique: Distinct share at or above which a text, categorical or
@@ -368,6 +380,7 @@ class Scan(probe.Probe):
             reported with every verdict as weak recognizers.
     """
 
+    variables = ("pii",)
     name = "pii"
     ids = ("G20",)
     axis = verdict.Axis.PRIVACY

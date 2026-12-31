@@ -123,10 +123,11 @@ class Gates(sections.Section):
             equal-variance Gaussians, where Yeom's bound says the
             generalization gap is non-trivial.
         pii: Ceiling on the CP lower bound of a column's PII hit rate
-            (G20). Derivation: 0.005, half the planted row rate 0.01 of
-            section 2.7 (`probe.NOISE`): a ceiling at the planted rate
-            could never flag a unit whose rate is exactly that rate, since
-            its lower bound lies below it.
+            (G20). Derivation: 0.005465 (`probe.NOISE`), the midpoint
+            between the measured clean false-hit bound 0.00093
+            (`probe.CLEAN`) and the planted row rate 0.01 of section 2.7:
+            a ceiling at the planted rate could never flag a unit whose
+            rate is exactly that rate, since its lower bound lies below it.
         beta: One minus the confidence of the audited epsilon lower bound
             (G13, G14). Derivation: 0.05 (section 3.2).
     """
@@ -141,7 +142,7 @@ class Gates(sections.Section):
     slack: float = pydantic.Field(default=0.05, ge=0.0, lt=1.0)
     fragile: float = pydantic.Field(default=0.10, gt=0.0, le=1.0)
     leak: float = pydantic.Field(default=0.60, gt=0.5, le=1.0)
-    pii: float = pydantic.Field(default=0.005, ge=0.0, lt=1.0)
+    pii: float = pydantic.Field(default=0.005465, ge=0.0, lt=1.0)
     beta: float = pydantic.Field(default=0.05, gt=0.0, lt=1.0)
 
     @pydantic.field_validator("floor", "margin")

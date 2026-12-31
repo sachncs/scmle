@@ -35,7 +35,7 @@ def test_assurance_is_on_by_default_with_the_research_variables():
         made.gates.leak,
         made.gates.pii,
         made.gates.beta,
-    ) == (0.0, 0.05, 0.02, 0.93, 0.05, 0.10, 0.60, 0.005, 0.05)
+    ) == (0.0, 0.05, 0.02, 0.93, 0.05, 0.10, 0.60, 0.005465, 0.05)
     assert made.optout == {}
     assert made.budget == holistic.SHARE
 
