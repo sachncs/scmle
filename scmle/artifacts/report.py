@@ -1,7 +1,19 @@
-"""Human-readable HTML run report."""
+"""Human-readable HTML run report.
 
+Besides the page itself (`Renderer`), this module holds the axis blocks
+(`coverage.Block` subclasses, registered by subclassing) for the tests
+whose report line plan/research/ml_testing.md section 3.1 leaves to the
+existing report: evasion (D17 random noise, D3 HopSkipJump and its excess
+over noise, D1 decision-tree attack), data (K8 split optimism) and
+reproducibility (M1 determinism, M3 latency and footprint). Each line
+states the stored statistic with its stored interval and threshold, read
+from the assessment layout; nothing is recomputed.
+"""
+
+from collections.abc import Mapping
 import html
 import logging
+from typing import Any
 
 import pandas
 
@@ -143,3 +155,155 @@ class Renderer:
             "".join(f"<p>{line}</p>" for line in lines)
             or "<p>no checks were available</p>"
         )
+
+
+class Measured(coverage.Block):
+    """An axis block whose report lines name a test and its stored numbers.
+
+    Each line follows the status counts of the base block, so the counts
+    stay the block's first line. It names no axis of its own (its
+    registry key is the empty axis, which no verdict carries).
+    """
+
+    def line(self, label: str, found: Mapping[str, Any]) -> str:
+        """One test's statistic, interval, threshold and status.
+
+        Args:
+            label: What the statistic is, already escaped.
+            found: The verdict layout.
+
+        Returns:
+            `<label>: <statistic> [<low>, <high>] against <threshold>,
+            <status>`, with the reason after the status when one is stored.
+        """
+        bar = coverage.Figures.bar(found)
+        reason = str(found.get("reason", ""))
+        return (
+            f"{label}: {coverage.Figures.measured(found)}"
+            + (f" against {bar}" if bar else "")
+            + f", {html.escape(str(found['status']))}"
+            + (f" ({html.escape(reason)})" if reason else "")
+        )
+
+
+class Evasion(Measured):
+    """Evasion: the random-noise flip rate and each attack's success."""
+
+    axis = "evasion"
+
+    def headline(self) -> list[str]:
+        """The status counts, then D17, D3 (with its excess) and D1.
+
+        Returns:
+            The counts and one line per stored evasion verdict of these
+            tests.
+        """
+        figure = coverage.Figures.figure
+        lines = super().headline()
+        for found in self.pick("evasion_noise"):
+            lines.append(self.line("Random-noise flip rate (D17)", found))
+        for found in self.pick("evasion_excess"):
+            detail = found.get("detail", {})
+            lines.append(
+                self.line("Attack success beyond random noise (D3, D17)", found)
+                + f"; attack {figure(detail.get('attack'))}, random "
+                f"{figure(detail.get('random'))}"
+            )
+        for found in self.pick("evasion_hopskipjump"):
+            lines.append(self.line("HopSkipJump success rate (D3)", found))
+        for found in self.pick("evasion_tree"):
+            lines.append(self.line("Decision-tree attack success (D1)", found))
+        return lines
+
+
+class Data(Measured):
+    """Data and leakage: the K8 split optimism."""
+
+    axis = "data"
+
+    def headline(self) -> list[str]:
+        """The status counts, then the random-split optimism (K8).
+
+        Returns:
+            The counts and one line per stored K8 verdict.
+        """
+        figure = coverage.Figures.figure
+        lines = super().headline()
+        for found in self.pick("splits"):
+            detail = found.get("detail", {})
+            design = html.escape(str(detail.get("design", "honest")))
+            lines.append(
+                self.line(
+                    f"Random-split optimism over the {design} split (K8)",
+                    found,
+                )
+                + f"; random {figure(detail.get('random'))}, honest "
+                f"{figure(detail.get('honest'))}"
+            )
+        return lines
+
+
+class Reproducibility(Measured):
+    """Reproducibility and efficiency: M1 determinism, M3 serving cost."""
+
+    axis = "reproducibility"
+
+    def headline(self) -> list[str]:
+        """The status counts, then M1 and the M3 latency and footprint.
+
+        Returns:
+            The counts and one line per stored M1 and M3 verdict.
+        """
+        lines = super().headline()
+        for found in self.pick("determinism"):
+            detail = found.get("detail", {})
+            lines.append(
+                self.line(
+                    "Share of rows whose same-seed refits differ (M1)", found
+                )
+                + f"; {detail.get('differing', 'n/a')} of "
+                f"{detail.get('rows', 'n/a')} rows"
+            )
+        for found in self.pick("latency"):
+            lines.append(self.latency(found))
+        for found in self.pick("footprint"):
+            lines.append(self.line("Model size in MB (M3)", found))
+        return lines
+
+    def latency(self, found: Mapping[str, Any]) -> str:
+        """The M3 latency line: percentiles, throughput, memory, energy.
+
+        Args:
+            found: The latency verdict layout.
+
+        Returns:
+            The scaled 95th percentile against the declared limit, then
+            each stored percentile with its exact interval, the
+            throughput, the peak memory and the energy estimate with its
+            stated basis.
+        """
+        detail = found.get("detail", {})
+        figure = coverage.Figures.figure
+        quantiles = ", ".join(
+            f"{key} "
+            + coverage.Figures.span(
+                detail.get(key),
+                detail.get(f"{key}low"),
+                detail.get(f"{key}high"),
+            )
+            for key in ("p50", "p95", "p99")
+            if key in detail
+        )
+        text = self.line(
+            "Single-row latency, 95th percentile with headroom, ms (M3)", found
+        )
+        if quantiles:
+            text += f"; {quantiles} ms"
+        if "throughput" in detail:
+            text += (
+                f"; throughput {figure(detail.get('throughput'))} rows/s, "
+                f"peak memory {figure(detail.get('memory'))} MB, energy "
+                f"{figure(detail.get('energy'))} mJ per row "
+                f"({html.escape(str(detail.get('basis', '')))})"
+            )
+        return text
