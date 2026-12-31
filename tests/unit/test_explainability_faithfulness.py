@@ -21,6 +21,7 @@ from scmle.evaluation import diagnostics
 from scmle.evaluation.holistic import probe
 from scmle.evaluation.holistic import verdict
 from scmle.explainability import faithfulness
+from scmle.explainability import shadows
 from scmle.explainability import shapley
 from tests import planted
 
@@ -85,8 +86,8 @@ class TestRegistry:
         for name, kind in (
             ("H4", faithfulness.Deletion),
             ("H5", faithfulness.Removal),
-            ("A3", faithfulness.Value),
-            ("H17", faithfulness.Value),
+            ("A3", shadows.Value),
+            ("H17", shadows.Value),
         ):
             assert kind in probe.Probe.registry[name]
 
@@ -177,7 +178,7 @@ class TestValue:
     def test_noise_labels_leave_no_feature_of_value(self):
         for seed in range(3):
             found = verdict.Verdict.decode(
-                faithfulness.Value().compute(Noise().build(seed).inputs())
+                shadows.Value().compute(Noise().build(seed).inputs())
             )
             assert found.status is verdict.Status.FAIL, seed
             assert found.statistic == 0
@@ -189,7 +190,7 @@ class TestValue:
             planted.Planted.multiclass(seed=1),
             planted.Planted.regression(seed=1),
         ):
-            report = faithfulness.Value().compute(problem.inputs())
+            report = shadows.Value().compute(problem.inputs())
             assert report["status"] == "pass", problem.task
             ranked = {
                 item["feature"]: item["valuable"]
@@ -199,12 +200,12 @@ class TestValue:
 
     def test_missing_development_rows_is_unassessable(self):
         inputs = planted.Planted.binary().inputs(reference=None, labels=None)
-        report = faithfulness.Value().compute(inputs)
+        report = shadows.Value().compute(inputs)
         assert report["status"] == "unassessable"
         assert "development rows" in report["reason"]
 
     def test_feature_pvalues_are_holm_adjusted_and_named_pvalue(self):
-        report = faithfulness.Value().compute(
+        report = shadows.Value().compute(
             planted.Planted.binary(seed=2).inputs()
         )
         assert report["ids"] == ["A3", "H17"]
@@ -221,14 +222,14 @@ class TestValue:
             ),
             linear_model.LogisticRegression(),
         ).fit(problem.reference, problem.labels)
-        report = faithfulness.Value().compute(
+        report = shadows.Value().compute(
             dataclasses.replace(problem, estimator=model).inputs()
         )
         assert report["status"] == "unassessable"
         assert "shadow" in report["reason"]
 
     def test_unclonable_model_is_unassessable(self):
-        report = faithfulness.Value().compute(
+        report = shadows.Value().compute(
             planted.Planted.miscalibrated().inputs()
         )
         assert report["status"] == "unassessable"
@@ -237,6 +238,6 @@ class TestValue:
     def test_deadline_mid_permutation_is_truncated(self, monkeypatch):
         Ticks().install(monkeypatch)
         inputs = planted.Planted.binary().inputs(deadline=2.0)
-        found = verdict.Verdict.decode(faithfulness.Value().compute(inputs))
+        found = verdict.Verdict.decode(shadows.Value().compute(inputs))
         assert found.status is verdict.Status.TRUNCATED
         assert found.detail["done"] < found.detail["planned"]

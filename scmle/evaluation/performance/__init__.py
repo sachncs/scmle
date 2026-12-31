@@ -15,7 +15,7 @@ data and reproducibility rows of plan/research/ml_testing.md section 2:
 
 Slice discovery (L1, L2) and test adequacy (A8) live in
 `scmle.evaluation.slicing`; per-feature value against shadow columns
-(A3/H17) is `scmle.explainability.faithfulness.Value`.
+(A3/H17) is `scmle.explainability.shadows.Value`.
 """
 
 import logging
