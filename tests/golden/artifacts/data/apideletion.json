@@ -232,7 +232,7 @@
     "action": "remove",
     "evidence": {
      "bytes": "<masked>",
-     "files": 161,
+     "files": 189,
      "sha256": "<masked>"
     },
     "result": {

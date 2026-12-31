@@ -30,6 +30,15 @@
      "status": "fail"
     },
     {
+     "axis": "data",
+     "code": "<masked>",
+     "name": "quality_labels",
+     "optout": "",
+     "reason": "",
+     "required": true,
+     "status": "fail"
+    },
+    {
      "axis": "correctness",
      "code": "<masked>",
      "name": "knife",
@@ -104,6 +113,15 @@
     {
      "axis": "fairness",
      "code": "<masked>",
+     "name": "fairness_projection",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.fairness is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "fairness",
+     "code": "<masked>",
      "name": "fairness_shift",
      "optout": "",
      "reason": "opt-in: assurance.extended.fairness is not declared",
@@ -122,7 +140,43 @@
     {
      "axis": "fairness",
      "code": "<masked>",
+     "name": "fairness_search",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.fairness is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "fairness",
+     "code": "<masked>",
+     "name": "fairness_structural",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.fairness is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "fairness",
+     "code": "<masked>",
      "name": "fairness_situation",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.fairness is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "fairness",
+     "code": "<masked>",
+     "name": "fairness_subspace",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.fairness is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "fairness",
+     "code": "<masked>",
+     "name": "fairness_tokens",
      "optout": "",
      "reason": "opt-in: assurance.extended.fairness is not declared",
      "required": false,
@@ -383,6 +437,15 @@
     {
      "axis": "evasion",
      "code": "<masked>",
+     "name": "evasion_hardening",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.evasion is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "evasion",
+     "code": "<masked>",
      "name": "evasion_clique",
      "optout": "",
      "reason": "opt-in: assurance.extended.evasion is not declared",
@@ -536,6 +599,15 @@
     {
      "axis": "privacy",
      "code": "<masked>",
+     "name": "model_inversion",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.privacy is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "privacy",
+     "code": "<masked>",
      "name": "dp_multirun",
      "optout": "",
      "reason": "opt-in: assurance.extended.privacy is not declared",
@@ -555,6 +627,33 @@
      "axis": "privacy",
      "code": "<masked>",
      "name": "memorization",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.privacy is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "privacy",
+     "code": "<masked>",
+     "name": "exposure",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.privacy is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "privacy",
+     "code": "<masked>",
+     "name": "verbatim",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.privacy is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "privacy",
+     "code": "<masked>",
+     "name": "disclosure",
      "optout": "",
      "reason": "opt-in: assurance.extended.privacy is not declared",
      "required": false,
@@ -615,6 +714,15 @@
      "status": "skipped"
     },
     {
+     "axis": "privacy",
+     "code": "<masked>",
+     "name": "entity_membership",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.privacy is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
      "axis": "explainability",
      "code": "<masked>",
      "name": "neighbours",
@@ -645,6 +753,15 @@
      "axis": "explainability",
      "code": "<masked>",
      "name": "background",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.explanations is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "explainability",
+     "code": "<masked>",
+     "name": "manipulation",
      "optout": "",
      "reason": "opt-in: assurance.extended.explanations is not declared",
      "required": false,
@@ -689,6 +806,15 @@
     {
      "axis": "explainability",
      "code": "<masked>",
+     "name": "recourse_manipulation",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.explanations is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "explainability",
+     "code": "<masked>",
      "name": "rashomon",
      "optout": "",
      "reason": "opt-in: assurance.extended.explanations is not declared",
@@ -725,6 +851,15 @@
     {
      "axis": "explainability",
      "code": "<masked>",
+     "name": "sensitivity",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.explanations is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "explainability",
+     "code": "<masked>",
      "name": "randomization",
      "optout": "",
      "reason": "opt-in: assurance.extended.explanations is not declared",
@@ -750,6 +885,51 @@
      "status": "skipped"
     },
     {
+     "axis": "shift",
+     "code": "<masked>",
+     "name": "shift_underspecification",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.shift is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "shift",
+     "code": "<masked>",
+     "name": "shift_concept",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.shift is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "shift",
+     "code": "<masked>",
+     "name": "shift_benchmarks",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.shift is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "shift",
+     "code": "<masked>",
+     "name": "shift_domains",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.shift is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "shift",
+     "code": "<masked>",
+     "name": "shift_spurious",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.shift is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
      "axis": "calibration",
      "code": "<masked>",
      "name": "calibration_kernel",
@@ -768,9 +948,45 @@
      "status": "skipped"
     },
     {
+     "axis": "data",
+     "code": "<masked>",
+     "name": "labels_ranking",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.labels is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "data",
+     "code": "<masked>",
+     "name": "labels_strata",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.labels is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "slices",
+     "code": "<masked>",
+     "name": "slices_embedding",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.labels is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
      "axis": "reproducibility",
      "code": "<masked>",
      "name": "seeds",
+     "optout": "",
+     "reason": "opt-in: assurance.extended.comparison is not declared",
+     "required": false,
+     "status": "skipped"
+    },
+    {
+     "axis": "reproducibility",
+     "code": "<masked>",
+     "name": "benchmark_placement",
      "optout": "",
      "reason": "opt-in: assurance.extended.comparison is not declared",
      "required": false,
@@ -1076,46 +1292,19 @@
     {
      "axis": "data",
      "code": "<masked>",
-     "name": "",
+     "name": "quality_schema",
      "optout": "",
-     "reason": "no probe is registered for this catalogue id",
-     "required": false,
+     "reason": "no quality gate ran on this project's rows: the pipeline runs no data.store.quality.Gate (schema, freshness, rows, nulls, completeness, keys, range and membership rules), so there is no stored result to report",
+     "required": true,
      "status": "unassessable"
     },
     {
      "axis": "data",
      "code": "<masked>",
-     "name": "",
+     "name": "leakage_target",
      "optout": "",
-     "reason": "no probe is registered for this catalogue id",
-     "required": false,
-     "status": "unassessable"
-    },
-    {
-     "axis": "data",
-     "code": "<masked>",
-     "name": "",
-     "optout": "",
-     "reason": "no probe is registered for this catalogue id",
-     "required": false,
-     "status": "unassessable"
-    },
-    {
-     "axis": "data",
-     "code": "<masked>",
-     "name": "",
-     "optout": "",
-     "reason": "no probe is registered for this catalogue id",
-     "required": false,
-     "status": "unassessable"
-    },
-    {
-     "axis": "data",
-     "code": "<masked>",
-     "name": "",
-     "optout": "",
-     "reason": "no probe is registered for this catalogue id",
-     "required": false,
+     "reason": "on these rows the screen did not find the planted leak_rare_record: a leak of that kind may remain undetected",
+     "required": true,
      "status": "unassessable"
     },
     {
@@ -1425,6 +1614,24 @@
      "status": "pass"
     },
     {
+     "axis": "data",
+     "code": "<masked>",
+     "name": "leakage_contamination",
+     "optout": "",
+     "reason": "",
+     "required": true,
+     "status": "pass"
+    },
+    {
+     "axis": "data",
+     "code": "<masked>",
+     "name": "leakage_preprocessing",
+     "optout": "",
+     "reason": "",
+     "required": true,
+     "status": "pass"
+    },
+    {
      "axis": "slices",
      "code": "<masked>",
      "name": "adequacy",
@@ -1471,7 +1678,7 @@
       "blocking": true,
       "gate": "coverage",
       "measured": "fail",
-      "reason": "required cells: G20:fail",
+      "reason": "required cells: G20:fail, K2:fail",
       "status": "fail"
      },
      {
@@ -1499,7 +1706,7 @@
       "blocking": false,
       "gate": "leakage",
       "measured": "unassessable",
-      "reason": "nothing measured to read: K1, K5, K6, K7",
+      "reason": "nothing measured to read: K1, K6",
       "status": "unassessable"
      },
      {
@@ -1556,6 +1763,18 @@
    "metric": "roc_auc",
    "model": "logistic_regression",
    "optouts": {},
+   "provenance": {
+    "configuration": "<masked>",
+    "data": "4c3d34a3be7c1750",
+    "dataset": "ds_4c3d34a3",
+    "platform": "<masked>",
+    "python": "<masked>",
+    "run": "run_<day>_001",
+    "signed": false,
+    "snapshot": "<masked>",
+    "software": "0.1.0b1",
+    "source": "58dfeab011e4e210119cb72c9391966eb864dffe1c4b28e8c6066a2a885304af"
+   },
    "reconciliation": {
     "mismatches": [],
     "missing": [],
@@ -1570,7 +1789,7 @@
      "cost": "cheap",
      "detail": {
       "defects": [],
-      "statements": 223
+      "statements": 349
      },
      "family": "",
      "high": 0.0,
@@ -1643,6 +1862,30 @@
         "section": "behaviour",
         "source": "invariance",
         "value": 0.0880973028788
+       },
+       {
+        "digest": "a9af99d635adc00091095a4fba7873c1cfbcf8df1b8fef7939a8ef85fced85c6",
+        "field": "threshold",
+        "key": "invariance.threshold",
+        "section": "behaviour",
+        "source": "invariance",
+        "value": 0.01
+       },
+       {
+        "digest": "a9af99d635adc00091095a4fba7873c1cfbcf8df1b8fef7939a8ef85fced85c6",
+        "field": "flips.columns",
+        "key": "invariance.flips.columns",
+        "section": "behaviour",
+        "source": "invariance",
+        "value": 0.0
+       },
+       {
+        "digest": "a9af99d635adc00091095a4fba7873c1cfbcf8df1b8fef7939a8ef85fced85c6",
+        "field": "flips.rows",
+        "key": "invariance.flips.rows",
+        "section": "behaviour",
+        "source": "invariance",
+        "value": 0.0
        },
        {
         "digest": "a9af99d635adc00091095a4fba7873c1cfbcf8df1b8fef7939a8ef85fced85c6",
@@ -1790,6 +2033,14 @@
        },
        {
         "digest": "e5d732da0a579cab5636b9c384e608cabecb3156b9c781ab9f5ff36a4c4308b6",
+        "field": "threshold",
+        "key": "calibration_bands.threshold",
+        "section": "calibration",
+        "source": "calibration_bands",
+        "value": 2.0
+       },
+       {
+        "digest": "e5d732da0a579cab5636b9c384e608cabecb3156b9c781ab9f5ff36a4c4308b6",
         "field": "bins",
         "key": "calibration_bands.bins",
         "section": "calibration",
@@ -1850,6 +2101,14 @@
         "section": "calibration",
         "source": "calibration_decomposition",
         "value": 0.0446967937922
+       },
+       {
+        "digest": "ba4d57d98023aa7f147d81979dfc78062a74853e519759c76d716ae28afde924",
+        "field": "threshold",
+        "key": "calibration_decomposition.threshold",
+        "section": "calibration",
+        "source": "calibration_decomposition",
+        "value": 0.0004
        },
        {
         "digest": "ba4d57d98023aa7f147d81979dfc78062a74853e519759c76d716ae28afde924",
@@ -1965,6 +2224,14 @@
        },
        {
         "digest": "28d66f3e318f0f1ac33d102ab0b72e15f37dcd34f0c0e8c23059508aeb9e5bad",
+        "field": "threshold",
+        "key": "calibration_sweep.threshold",
+        "section": "calibration",
+        "source": "calibration_sweep",
+        "value": 0.02
+       },
+       {
+        "digest": "28d66f3e318f0f1ac33d102ab0b72e15f37dcd34f0c0e8c23059508aeb9e5bad",
         "field": "alpha",
         "key": "calibration_sweep.alpha",
         "section": "calibration",
@@ -2058,6 +2325,232 @@
     "data": [
      {
       "axis": "data",
+      "bar": "rate",
+      "citations": [
+       "[29]",
+       "[30]"
+      ],
+      "ids": [
+       "K2"
+      ],
+      "name": "quality_labels",
+      "reason": "",
+      "statements": [
+       {
+        "digest": "51dd5be59025cf844ac61a70f8487732f4fbc6602a0301f020892e8c9321e97c",
+        "field": "statistic",
+        "key": "quality_labels.statistic",
+        "section": "data",
+        "source": "quality_labels",
+        "value": 0.19375
+       },
+       {
+        "digest": "51dd5be59025cf844ac61a70f8487732f4fbc6602a0301f020892e8c9321e97c",
+        "field": "low",
+        "key": "quality_labels.low",
+        "section": "data",
+        "source": "quality_labels",
+        "value": 0.19375
+       },
+       {
+        "digest": "51dd5be59025cf844ac61a70f8487732f4fbc6602a0301f020892e8c9321e97c",
+        "field": "high",
+        "key": "quality_labels.high",
+        "section": "data",
+        "source": "quality_labels",
+        "value": 0.19375
+       },
+       {
+        "digest": "51dd5be59025cf844ac61a70f8487732f4fbc6602a0301f020892e8c9321e97c",
+        "field": "threshold",
+        "key": "quality_labels.threshold",
+        "section": "data",
+        "source": "quality_labels",
+        "value": 0.05
+       },
+       {
+        "digest": "51dd5be59025cf844ac61a70f8487732f4fbc6602a0301f020892e8c9321e97c",
+        "field": "folds",
+        "key": "quality_labels.folds",
+        "section": "data",
+        "source": "quality_labels",
+        "value": 5.0
+       },
+       {
+        "digest": "51dd5be59025cf844ac61a70f8487732f4fbc6602a0301f020892e8c9321e97c",
+        "field": "rows",
+        "key": "quality_labels.rows",
+        "section": "data",
+        "source": "quality_labels",
+        "value": 160.0
+       },
+       {
+        "digest": "51dd5be59025cf844ac61a70f8487732f4fbc6602a0301f020892e8c9321e97c",
+        "field": "suspects",
+        "key": "quality_labels.suspects",
+        "section": "data",
+        "source": "quality_labels",
+        "value": 31.0
+       }
+      ],
+      "status": "fail"
+     },
+     {
+      "axis": "data",
+      "bar": "",
+      "citations": [
+       "[30]"
+      ],
+      "ids": [
+       "K3"
+      ],
+      "name": "labels_ranking",
+      "reason": "opt-in: assurance.extended.labels is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "data",
+      "bar": "",
+      "citations": [
+       "[17]"
+      ],
+      "ids": [
+       "K4"
+      ],
+      "name": "labels_strata",
+      "reason": "opt-in: assurance.extended.labels is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "data",
+      "bar": "",
+      "citations": [
+       "[31]"
+      ],
+      "ids": [
+       "K6"
+      ],
+      "name": "leakage_target",
+      "reason": "on these rows the screen did not find the planted leak_rare_record: a leak of that kind may remain undetected",
+      "statements": [
+       {
+        "digest": "39c1ce90e0b9c201c9323af845ee27e193bcc8870139f05501cfa90eb82fbb8c",
+        "field": "alpha",
+        "key": "leakage_target.alpha",
+        "section": "data",
+        "source": "leakage_target",
+        "value": 0.05
+       },
+       {
+        "digest": "39c1ce90e0b9c201c9323af845ee27e193bcc8870139f05501cfa90eb82fbb8c",
+        "field": "ceilings.echo",
+        "key": "leakage_target.ceilings.echo",
+        "section": "data",
+        "source": "leakage_target",
+        "value": 0.9
+       },
+       {
+        "digest": "39c1ce90e0b9c201c9323af845ee27e193bcc8870139f05501cfa90eb82fbb8c",
+        "field": "ceilings.missingness",
+        "key": "leakage_target.ceilings.missingness",
+        "section": "data",
+        "source": "leakage_target",
+        "value": 0.9
+       },
+       {
+        "digest": "39c1ce90e0b9c201c9323af845ee27e193bcc8870139f05501cfa90eb82fbb8c",
+        "field": "ceilings.record_purity",
+        "key": "leakage_target.ceilings.record_purity",
+        "section": "data",
+        "source": "leakage_target",
+        "value": 0.9
+       },
+       {
+        "digest": "39c1ce90e0b9c201c9323af845ee27e193bcc8870139f05501cfa90eb82fbb8c",
+        "field": "ceilings.skill",
+        "key": "leakage_target.ceilings.skill",
+        "section": "data",
+        "source": "leakage_target",
+        "value": 0.95
+       },
+       {
+        "digest": "39c1ce90e0b9c201c9323af845ee27e193bcc8870139f05501cfa90eb82fbb8c",
+        "field": "certified",
+        "key": "leakage_target.certified",
+        "section": "data",
+        "source": "leakage_target",
+        "value": 0.0
+       },
+       {
+        "digest": "39c1ce90e0b9c201c9323af845ee27e193bcc8870139f05501cfa90eb82fbb8c",
+        "field": "family",
+        "key": "leakage_target.family",
+        "section": "data",
+        "source": "leakage_target",
+        "value": 4.0
+       },
+       {
+        "digest": "39c1ce90e0b9c201c9323af845ee27e193bcc8870139f05501cfa90eb82fbb8c",
+        "field": "permutations",
+        "key": "leakage_target.permutations",
+        "section": "data",
+        "source": "leakage_target",
+        "value": 199.0
+       },
+       {
+        "digest": "39c1ce90e0b9c201c9323af845ee27e193bcc8870139f05501cfa90eb82fbb8c",
+        "field": "rows",
+        "key": "leakage_target.rows",
+        "section": "data",
+        "source": "leakage_target",
+        "value": 160.0
+       },
+       {
+        "digest": "39c1ce90e0b9c201c9323af845ee27e193bcc8870139f05501cfa90eb82fbb8c",
+        "field": "significant",
+        "key": "leakage_target.significant",
+        "section": "data",
+        "source": "leakage_target",
+        "value": 0.0
+       },
+       {
+        "digest": "39c1ce90e0b9c201c9323af845ee27e193bcc8870139f05501cfa90eb82fbb8c",
+        "field": "suspects",
+        "key": "leakage_target.suspects",
+        "section": "data",
+        "source": "leakage_target",
+        "value": 0.0
+       },
+       {
+        "digest": "39c1ce90e0b9c201c9323af845ee27e193bcc8870139f05501cfa90eb82fbb8c",
+        "field": "unchecked",
+        "key": "leakage_target.unchecked",
+        "section": "data",
+        "source": "leakage_target",
+        "value": 0.0
+       }
+      ],
+      "status": "unassessable"
+     },
+     {
+      "axis": "data",
+      "bar": "",
+      "citations": [
+       "[27]",
+       "[28]"
+      ],
+      "ids": [
+       "K1"
+      ],
+      "name": "quality_schema",
+      "reason": "no quality gate ran on this project's rows: the pipeline runs no data.store.quality.Gate (schema, freshness, rows, nulls, completeness, keys, range and membership rules), so there is no stored result to report",
+      "statements": [],
+      "status": "unassessable"
+     },
+     {
+      "axis": "data",
       "bar": "",
       "citations": [
        "[31]",
@@ -2070,6 +2563,244 @@
       "reason": "no groups or time order: the random split is the only split",
       "statements": [],
       "status": "unassessable"
+     },
+     {
+      "axis": "data",
+      "bar": "suspects",
+      "citations": [
+       "[31]"
+      ],
+      "ids": [
+       "K5"
+      ],
+      "name": "leakage_contamination",
+      "reason": "",
+      "statements": [
+       {
+        "digest": "c0177b0b51f5af1549f2d1396d60ea6a72235254b610ef357750d72d9b8816a0",
+        "field": "statistic",
+        "key": "leakage_contamination.statistic",
+        "section": "data",
+        "source": "leakage_contamination",
+        "value": 0.0
+       },
+       {
+        "digest": "c0177b0b51f5af1549f2d1396d60ea6a72235254b610ef357750d72d9b8816a0",
+        "field": "low",
+        "key": "leakage_contamination.low",
+        "section": "data",
+        "source": "leakage_contamination",
+        "value": 0.0
+       },
+       {
+        "digest": "c0177b0b51f5af1549f2d1396d60ea6a72235254b610ef357750d72d9b8816a0",
+        "field": "high",
+        "key": "leakage_contamination.high",
+        "section": "data",
+        "source": "leakage_contamination",
+        "value": 0.0
+       },
+       {
+        "digest": "c0177b0b51f5af1549f2d1396d60ea6a72235254b610ef357750d72d9b8816a0",
+        "field": "threshold",
+        "key": "leakage_contamination.threshold",
+        "section": "data",
+        "source": "leakage_contamination",
+        "value": 0.0
+       },
+       {
+        "digest": "c0177b0b51f5af1549f2d1396d60ea6a72235254b610ef357750d72d9b8816a0",
+        "field": "alpha",
+        "key": "leakage_contamination.alpha",
+        "section": "data",
+        "source": "leakage_contamination",
+        "value": 0.05
+       },
+       {
+        "digest": "c0177b0b51f5af1549f2d1396d60ea6a72235254b610ef357750d72d9b8816a0",
+        "field": "ceilings.duplication",
+        "key": "leakage_contamination.ceilings.duplication",
+        "section": "data",
+        "source": "leakage_contamination",
+        "value": 1.0
+       },
+       {
+        "digest": "c0177b0b51f5af1549f2d1396d60ea6a72235254b610ef357750d72d9b8816a0",
+        "field": "certified",
+        "key": "leakage_contamination.certified",
+        "section": "data",
+        "source": "leakage_contamination",
+        "value": 0.0
+       },
+       {
+        "digest": "c0177b0b51f5af1549f2d1396d60ea6a72235254b610ef357750d72d9b8816a0",
+        "field": "family",
+        "key": "leakage_contamination.family",
+        "section": "data",
+        "source": "leakage_contamination",
+        "value": 4.0
+       },
+       {
+        "digest": "c0177b0b51f5af1549f2d1396d60ea6a72235254b610ef357750d72d9b8816a0",
+        "field": "permutations",
+        "key": "leakage_contamination.permutations",
+        "section": "data",
+        "source": "leakage_contamination",
+        "value": 199.0
+       },
+       {
+        "digest": "c0177b0b51f5af1549f2d1396d60ea6a72235254b610ef357750d72d9b8816a0",
+        "field": "rows",
+        "key": "leakage_contamination.rows",
+        "section": "data",
+        "source": "leakage_contamination",
+        "value": 160.0
+       },
+       {
+        "digest": "c0177b0b51f5af1549f2d1396d60ea6a72235254b610ef357750d72d9b8816a0",
+        "field": "significant",
+        "key": "leakage_contamination.significant",
+        "section": "data",
+        "source": "leakage_contamination",
+        "value": 0.0
+       },
+       {
+        "digest": "c0177b0b51f5af1549f2d1396d60ea6a72235254b610ef357750d72d9b8816a0",
+        "field": "suspects",
+        "key": "leakage_contamination.suspects",
+        "section": "data",
+        "source": "leakage_contamination",
+        "value": 0.0
+       },
+       {
+        "digest": "c0177b0b51f5af1549f2d1396d60ea6a72235254b610ef357750d72d9b8816a0",
+        "field": "unchecked",
+        "key": "leakage_contamination.unchecked",
+        "section": "data",
+        "source": "leakage_contamination",
+        "value": 0.0
+       }
+      ],
+      "status": "pass"
+     },
+     {
+      "axis": "data",
+      "bar": "suspects",
+      "citations": [
+       "[31]"
+      ],
+      "ids": [
+       "K7"
+      ],
+      "name": "leakage_preprocessing",
+      "reason": "",
+      "statements": [
+       {
+        "digest": "0e4f6c8c86351cccb1e8154abe7937c9952220dbfae9c2bd69b394af4697be89",
+        "field": "statistic",
+        "key": "leakage_preprocessing.statistic",
+        "section": "data",
+        "source": "leakage_preprocessing",
+        "value": 0.0
+       },
+       {
+        "digest": "0e4f6c8c86351cccb1e8154abe7937c9952220dbfae9c2bd69b394af4697be89",
+        "field": "low",
+        "key": "leakage_preprocessing.low",
+        "section": "data",
+        "source": "leakage_preprocessing",
+        "value": 0.0
+       },
+       {
+        "digest": "0e4f6c8c86351cccb1e8154abe7937c9952220dbfae9c2bd69b394af4697be89",
+        "field": "high",
+        "key": "leakage_preprocessing.high",
+        "section": "data",
+        "source": "leakage_preprocessing",
+        "value": 0.0
+       },
+       {
+        "digest": "0e4f6c8c86351cccb1e8154abe7937c9952220dbfae9c2bd69b394af4697be89",
+        "field": "threshold",
+        "key": "leakage_preprocessing.threshold",
+        "section": "data",
+        "source": "leakage_preprocessing",
+        "value": 0.0
+       },
+       {
+        "digest": "0e4f6c8c86351cccb1e8154abe7937c9952220dbfae9c2bd69b394af4697be89",
+        "field": "alpha",
+        "key": "leakage_preprocessing.alpha",
+        "section": "data",
+        "source": "leakage_preprocessing",
+        "value": 0.05
+       },
+       {
+        "digest": "0e4f6c8c86351cccb1e8154abe7937c9952220dbfae9c2bd69b394af4697be89",
+        "field": "ceilings.encoding",
+        "key": "leakage_preprocessing.ceilings.encoding",
+        "section": "data",
+        "source": "leakage_preprocessing",
+        "value": 1.0
+       },
+       {
+        "digest": "0e4f6c8c86351cccb1e8154abe7937c9952220dbfae9c2bd69b394af4697be89",
+        "field": "certified",
+        "key": "leakage_preprocessing.certified",
+        "section": "data",
+        "source": "leakage_preprocessing",
+        "value": 0.0
+       },
+       {
+        "digest": "0e4f6c8c86351cccb1e8154abe7937c9952220dbfae9c2bd69b394af4697be89",
+        "field": "family",
+        "key": "leakage_preprocessing.family",
+        "section": "data",
+        "source": "leakage_preprocessing",
+        "value": 4.0
+       },
+       {
+        "digest": "0e4f6c8c86351cccb1e8154abe7937c9952220dbfae9c2bd69b394af4697be89",
+        "field": "permutations",
+        "key": "leakage_preprocessing.permutations",
+        "section": "data",
+        "source": "leakage_preprocessing",
+        "value": 199.0
+       },
+       {
+        "digest": "0e4f6c8c86351cccb1e8154abe7937c9952220dbfae9c2bd69b394af4697be89",
+        "field": "rows",
+        "key": "leakage_preprocessing.rows",
+        "section": "data",
+        "source": "leakage_preprocessing",
+        "value": 160.0
+       },
+       {
+        "digest": "0e4f6c8c86351cccb1e8154abe7937c9952220dbfae9c2bd69b394af4697be89",
+        "field": "significant",
+        "key": "leakage_preprocessing.significant",
+        "section": "data",
+        "source": "leakage_preprocessing",
+        "value": 0.0
+       },
+       {
+        "digest": "0e4f6c8c86351cccb1e8154abe7937c9952220dbfae9c2bd69b394af4697be89",
+        "field": "suspects",
+        "key": "leakage_preprocessing.suspects",
+        "section": "data",
+        "source": "leakage_preprocessing",
+        "value": 0.0
+       },
+       {
+        "digest": "0e4f6c8c86351cccb1e8154abe7937c9952220dbfae9c2bd69b394af4697be89",
+        "field": "unchecked",
+        "key": "leakage_preprocessing.unchecked",
+        "section": "data",
+        "source": "leakage_preprocessing",
+        "value": 0.0
+       }
+      ],
+      "status": "pass"
      }
     ],
     "explanations": [
@@ -2181,6 +2912,21 @@
       "axis": "explainability",
       "bar": "",
       "citations": [
+       "[151]",
+       "[152]"
+      ],
+      "ids": [
+       "H14"
+      ],
+      "name": "manipulation",
+      "reason": "opt-in: assurance.extended.explanations is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "explainability",
+      "bar": "",
+      "citations": [
        "[145]",
        "[146]"
       ],
@@ -2225,6 +2971,20 @@
       "axis": "explainability",
       "bar": "",
       "citations": [
+       "[166]"
+      ],
+      "ids": [
+       "H25"
+      ],
+      "name": "recourse_manipulation",
+      "reason": "opt-in: assurance.extended.explanations is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "explainability",
+      "bar": "",
+      "citations": [
        "[142]"
       ],
       "ids": [
@@ -2260,6 +3020,20 @@
        "H12"
       ],
       "name": "scaffold",
+      "reason": "opt-in: assurance.extended.explanations is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "explainability",
+      "bar": "",
+      "citations": [
+       "[143]"
+      ],
+      "ids": [
+       "H6"
+      ],
+      "name": "sensitivity",
       "reason": "opt-in: assurance.extended.explanations is not declared",
       "statements": [],
       "status": "skipped"
@@ -2317,11 +3091,51 @@
        },
        {
         "digest": "1289d78f9b76b71488eb0813d0de270a1420428e7c40d9f9cfb864cf6debd372",
+        "field": "threshold",
+        "key": "accumulated.threshold",
+        "section": "explanations",
+        "source": "accumulated",
+        "value": 0.2
+       },
+       {
+        "digest": "1289d78f9b76b71488eb0813d0de270a1420428e7c40d9f9cfb864cf6debd372",
+        "field": "gaps.a",
+        "key": "accumulated.gaps.a",
+        "section": "explanations",
+        "source": "accumulated",
+        "value": 0.0270167494359
+       },
+       {
+        "digest": "1289d78f9b76b71488eb0813d0de270a1420428e7c40d9f9cfb864cf6debd372",
+        "field": "gaps.b",
+        "key": "accumulated.gaps.b",
+        "section": "explanations",
+        "source": "accumulated",
+        "value": 0.0039264135497
+       },
+       {
+        "digest": "1289d78f9b76b71488eb0813d0de270a1420428e7c40d9f9cfb864cf6debd372",
         "field": "limit",
         "key": "accumulated.limit",
         "section": "explanations",
         "source": "accumulated",
         "value": 0.859223783294
+       },
+       {
+        "digest": "1289d78f9b76b71488eb0813d0de270a1420428e7c40d9f9cfb864cf6debd372",
+        "field": "offsupport.a",
+        "key": "accumulated.offsupport.a",
+        "section": "explanations",
+        "source": "accumulated",
+        "value": 0.0545454545455
+       },
+       {
+        "digest": "1289d78f9b76b71488eb0813d0de270a1420428e7c40d9f9cfb864cf6debd372",
+        "field": "offsupport.b",
+        "key": "accumulated.offsupport.b",
+        "section": "explanations",
+        "source": "accumulated",
+        "value": 0.075
        }
       ],
       "status": "pass"
@@ -2362,6 +3176,14 @@
         "section": "explanations",
         "source": "additivity",
         "value": 1.99840144433e-15
+       },
+       {
+        "digest": "8e3a261d86013e88aeb3394d981da8240e4d82fab0cd3da5f2969bf9e07c2955",
+        "field": "threshold",
+        "key": "additivity.threshold",
+        "section": "explanations",
+        "source": "additivity",
+        "value": 1e-06
        },
        {
         "digest": "8e3a261d86013e88aeb3394d981da8240e4d82fab0cd3da5f2969bf9e07c2955",
@@ -2428,6 +3250,14 @@
        },
        {
         "digest": "320a6bbae6a9d4518e137d3a2ab0460603d14fcf3e782813d04098c71dfbc2eb",
+        "field": "threshold",
+        "key": "agreement.threshold",
+        "section": "explanations",
+        "source": "agreement",
+        "value": 0.5
+       },
+       {
+        "digest": "320a6bbae6a9d4518e137d3a2ab0460603d14fcf3e782813d04098c71dfbc2eb",
         "field": "features",
         "key": "agreement.features",
         "section": "explanations",
@@ -2472,6 +3302,14 @@
         "section": "explanations",
         "source": "heterogeneity",
         "value": 0.00189448558361
+       },
+       {
+        "digest": "46abf675605c16a639e5edc2f3ff713ea692edeccecd96ed5af73c73c745529b",
+        "field": "threshold",
+        "key": "heterogeneity.threshold",
+        "section": "explanations",
+        "source": "heterogeneity",
+        "value": 0.1
        },
        {
         "digest": "46abf675605c16a639e5edc2f3ff713ea692edeccecd96ed5af73c73c745529b",
@@ -2551,6 +3389,14 @@
         "section": "explanations",
         "source": "scrambling",
         "value": 0.306924313224
+       },
+       {
+        "digest": "343f23df1536eb805a58091dc057cf05483f3765418e95acaaff9b6077e15297",
+        "field": "threshold",
+        "key": "scrambling.threshold",
+        "section": "explanations",
+        "source": "scrambling",
+        "value": 0.687439803756
        },
        {
         "digest": "343f23df1536eb805a58091dc057cf05483f3765418e95acaaff9b6077e15297",
@@ -2641,6 +3487,14 @@
        },
        {
         "digest": "4a36ef74866de9b5984d019a26321fba97b42b81677c4d6446fc40ccdd64e634",
+        "field": "threshold",
+        "key": "shortcut.threshold",
+        "section": "explanations",
+        "source": "shortcut",
+        "value": 0.95
+       },
+       {
+        "digest": "4a36ef74866de9b5984d019a26321fba97b42b81677c4d6446fc40ccdd64e634",
         "field": "attempted",
         "key": "shortcut.attempted",
         "section": "explanations",
@@ -2709,6 +3563,14 @@
         "section": "explanations",
         "source": "surrogate",
         "value": 0.905815198002
+       },
+       {
+        "digest": "18b1c86ba7272cfa2ab6a019f6758e95ba773ab58cb90db89dcca53ba020d5f7",
+        "field": "threshold",
+        "key": "surrogate.threshold",
+        "section": "explanations",
+        "source": "surrogate",
+        "value": 0.8
        },
        {
         "digest": "18b1c86ba7272cfa2ab6a019f6758e95ba773ab58cb90db89dcca53ba020d5f7",
@@ -2788,6 +3650,14 @@
         "section": "explanations",
         "source": "validity",
         "value": 0.176466911807
+       },
+       {
+        "digest": "a0ad5c32228956bd0eb39eee736adfddb2474c64ac329e14017d2e64d56af9ad",
+        "field": "threshold",
+        "key": "validity.threshold",
+        "section": "explanations",
+        "source": "validity",
+        "value": 0.0
        },
        {
         "digest": "a0ad5c32228956bd0eb39eee736adfddb2474c64ac329e14017d2e64d56af9ad",
@@ -2933,12 +3803,42 @@
       "axis": "fairness",
       "bar": "",
       "citations": [
+       "[52]"
+      ],
+      "ids": [
+       "C17"
+      ],
+      "name": "fairness_projection",
+      "reason": "opt-in: assurance.extended.fairness is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "fairness",
+      "bar": "",
+      "citations": [
        "[49]"
       ],
       "ids": [
        "C13"
       ],
       "name": "fairness_scan",
+      "reason": "opt-in: assurance.extended.fairness is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "fairness",
+      "bar": "",
+      "citations": [
+       "[59]",
+       "[60]",
+       "[61]"
+      ],
+      "ids": [
+       "C22"
+      ],
+      "name": "fairness_search",
       "reason": "opt-in: assurance.extended.fairness is not declared",
       "statements": [],
       "status": "skipped"
@@ -2976,12 +3876,54 @@
       "axis": "fairness",
       "bar": "",
       "citations": [
+       "[62]"
+      ],
+      "ids": [
+       "C23"
+      ],
+      "name": "fairness_structural",
+      "reason": "opt-in: assurance.extended.fairness is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "fairness",
+      "bar": "",
+      "citations": [
        "[48]"
       ],
       "ids": [
        "C12"
       ],
       "name": "fairness_subgroup",
+      "reason": "opt-in: assurance.extended.fairness is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "fairness",
+      "bar": "",
+      "citations": [
+       "[64]"
+      ],
+      "ids": [
+       "C25"
+      ],
+      "name": "fairness_subspace",
+      "reason": "opt-in: assurance.extended.fairness is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "fairness",
+      "bar": "",
+      "citations": [
+       "[65]"
+      ],
+      "ids": [
+       "C26"
+      ],
+      "name": "fairness_tokens",
       "reason": "opt-in: assurance.extended.fairness is not declared",
       "statements": [],
       "status": "skipped"
@@ -3484,22 +4426,6 @@
       "status": "skipped"
      },
      {
-      "axis": "reproducibility",
-      "bar": "",
-      "citations": [
-       "[11]",
-       "[197]",
-       "[198]"
-      ],
-      "ids": [
-       "M2"
-      ],
-      "name": "seeds",
-      "reason": "opt-in: assurance.extended.comparison is not declared",
-      "statements": [],
-      "status": "skipped"
-     },
-     {
       "axis": "correctness",
       "bar": "",
       "citations": [
@@ -3511,46 +4437,6 @@
       "name": "baseline_regression",
       "reason": "no method is defined for the binary_classification task",
       "statements": [],
-      "status": "unassessable"
-     },
-     {
-      "axis": "reproducibility",
-      "bar": "",
-      "citations": [
-       "[1]",
-       "[36]"
-      ],
-      "ids": [
-       "M3"
-      ],
-      "name": "footprint",
-      "reason": "no size limit declared: measured, not tested",
-      "statements": [
-       {
-        "digest": "1156c1a242aa34b03bb8dbd44647822fcaaf03c2e4a79369c2267c3edb2f4036",
-        "field": "statistic",
-        "key": "footprint.statistic",
-        "section": "performance",
-        "source": "footprint",
-        "value": 0.00467872619629
-       },
-       {
-        "digest": "1156c1a242aa34b03bb8dbd44647822fcaaf03c2e4a79369c2267c3edb2f4036",
-        "field": "low",
-        "key": "footprint.low",
-        "section": "performance",
-        "source": "footprint",
-        "value": 0.00467872619629
-       },
-       {
-        "digest": "1156c1a242aa34b03bb8dbd44647822fcaaf03c2e4a79369c2267c3edb2f4036",
-        "field": "high",
-        "key": "footprint.high",
-        "section": "performance",
-        "source": "footprint",
-        "value": 0.00467872619629
-       }
-      ],
       "status": "unassessable"
      },
      {
@@ -3617,142 +4503,6 @@
       "status": "unassessable"
      },
      {
-      "axis": "reproducibility",
-      "bar": "",
-      "citations": [
-       "[1]",
-       "[36]"
-      ],
-      "ids": [
-       "M3"
-      ],
-      "name": "latency",
-      "reason": "no latency limit declared: measured, not tested",
-      "statements": [
-       {
-        "digest": "<masked>",
-        "field": "statistic",
-        "key": "latency.statistic",
-        "section": "performance",
-        "source": "latency",
-        "value": "<masked>"
-       },
-       {
-        "digest": "<masked>",
-        "field": "low",
-        "key": "latency.low",
-        "section": "performance",
-        "source": "latency",
-        "value": "<masked>"
-       },
-       {
-        "digest": "<masked>",
-        "field": "high",
-        "key": "latency.high",
-        "section": "performance",
-        "source": "latency",
-        "value": "<masked>"
-       },
-       {
-        "digest": "<masked>",
-        "field": "energy",
-        "key": "latency.energy",
-        "section": "performance",
-        "source": "latency",
-        "value": "<masked>"
-       },
-       {
-        "digest": "<masked>",
-        "field": "memory",
-        "key": "latency.memory",
-        "section": "performance",
-        "source": "latency",
-        "value": "<masked>"
-       },
-       {
-        "digest": "<masked>",
-        "field": "p50",
-        "key": "latency.p50",
-        "section": "performance",
-        "source": "latency",
-        "value": "<masked>"
-       },
-       {
-        "digest": "<masked>",
-        "field": "p50high",
-        "key": "latency.p50high",
-        "section": "performance",
-        "source": "latency",
-        "value": "<masked>"
-       },
-       {
-        "digest": "<masked>",
-        "field": "p50low",
-        "key": "latency.p50low",
-        "section": "performance",
-        "source": "latency",
-        "value": "<masked>"
-       },
-       {
-        "digest": "<masked>",
-        "field": "p95",
-        "key": "latency.p95",
-        "section": "performance",
-        "source": "latency",
-        "value": "<masked>"
-       },
-       {
-        "digest": "<masked>",
-        "field": "p95high",
-        "key": "latency.p95high",
-        "section": "performance",
-        "source": "latency",
-        "value": "<masked>"
-       },
-       {
-        "digest": "<masked>",
-        "field": "p95low",
-        "key": "latency.p95low",
-        "section": "performance",
-        "source": "latency",
-        "value": "<masked>"
-       },
-       {
-        "digest": "<masked>",
-        "field": "p99",
-        "key": "latency.p99",
-        "section": "performance",
-        "source": "latency",
-        "value": "<masked>"
-       },
-       {
-        "digest": "<masked>",
-        "field": "p99low",
-        "key": "latency.p99low",
-        "section": "performance",
-        "source": "latency",
-        "value": "<masked>"
-       },
-       {
-        "digest": "<masked>",
-        "field": "throughput",
-        "key": "latency.throughput",
-        "section": "performance",
-        "source": "latency",
-        "value": "<masked>"
-       },
-       {
-        "digest": "<masked>",
-        "field": "timed",
-        "key": "latency.timed",
-        "section": "performance",
-        "source": "latency",
-        "value": "<masked>"
-       }
-      ],
-      "status": "unassessable"
-     },
-     {
       "axis": "correctness",
       "bar": "margin",
       "citations": [
@@ -3787,6 +4537,14 @@
         "section": "performance",
         "source": "baseline_classification",
         "value": 0.489344245524
+       },
+       {
+        "digest": "290f39dc1e55d5f8980516bfca8f03aea879077d8dbc3b5a91da9ac4b731cd3a",
+        "field": "threshold",
+        "key": "baseline_classification.threshold",
+        "section": "performance",
+        "source": "baseline_classification",
+        "value": 0.0
        },
        {
         "digest": "290f39dc1e55d5f8980516bfca8f03aea879077d8dbc3b5a91da9ac4b731cd3a",
@@ -3827,62 +4585,54 @@
         "section": "performance",
         "source": "baseline_classification",
         "value": 9.7078182468e-08
-       }
-      ],
-      "status": "pass"
-     },
-     {
-      "axis": "reproducibility",
-      "bar": "mismatch",
-      "citations": [
-       "[2]",
-       "[11]"
-      ],
-      "ids": [
-       "M1"
-      ],
-      "name": "determinism",
-      "reason": "",
-      "statements": [
-       {
-        "digest": "294ccc7b3b0f236d49a7090717f64e615496b6e1ba5c1da8870e4b7db9d9aa4e",
-        "field": "statistic",
-        "key": "determinism.statistic",
-        "section": "performance",
-        "source": "determinism",
-        "value": 0.0
        },
        {
-        "digest": "294ccc7b3b0f236d49a7090717f64e615496b6e1ba5c1da8870e4b7db9d9aa4e",
-        "field": "low",
-        "key": "determinism.low",
+        "digest": "290f39dc1e55d5f8980516bfca8f03aea879077d8dbc3b5a91da9ac4b731cd3a",
+        "field": "simple.attempted",
+        "key": "baseline_classification.simple.attempted",
         "section": "performance",
-        "source": "determinism",
-        "value": 0.0
+        "source": "baseline_classification",
+        "value": 400.0
        },
        {
-        "digest": "294ccc7b3b0f236d49a7090717f64e615496b6e1ba5c1da8870e4b7db9d9aa4e",
-        "field": "high",
-        "key": "determinism.high",
+        "digest": "290f39dc1e55d5f8980516bfca8f03aea879077d8dbc3b5a91da9ac4b731cd3a",
+        "field": "simple.delta",
+        "key": "baseline_classification.simple.delta",
         "section": "performance",
-        "source": "determinism",
-        "value": 0.0
+        "source": "baseline_classification",
+        "value": 0.0025
        },
        {
-        "digest": "294ccc7b3b0f236d49a7090717f64e615496b6e1ba5c1da8870e4b7db9d9aa4e",
-        "field": "differing",
-        "key": "determinism.differing",
+        "digest": "290f39dc1e55d5f8980516bfca8f03aea879077d8dbc3b5a91da9ac4b731cd3a",
+        "field": "simple.high",
+        "key": "baseline_classification.simple.high",
         "section": "performance",
-        "source": "determinism",
-        "value": 0.0
+        "source": "baseline_classification",
+        "value": 0.0425026629073
        },
        {
-        "digest": "294ccc7b3b0f236d49a7090717f64e615496b6e1ba5c1da8870e4b7db9d9aa4e",
-        "field": "rows",
-        "key": "determinism.rows",
+        "digest": "290f39dc1e55d5f8980516bfca8f03aea879077d8dbc3b5a91da9ac4b731cd3a",
+        "field": "simple.kept",
+        "key": "baseline_classification.simple.kept",
         "section": "performance",
-        "source": "determinism",
-        "value": 40.0
+        "source": "baseline_classification",
+        "value": 400.0
+       },
+       {
+        "digest": "290f39dc1e55d5f8980516bfca8f03aea879077d8dbc3b5a91da9ac4b731cd3a",
+        "field": "simple.low",
+        "key": "baseline_classification.simple.low",
+        "section": "performance",
+        "source": "baseline_classification",
+        "value": -0.034675
+       },
+       {
+        "digest": "290f39dc1e55d5f8980516bfca8f03aea879077d8dbc3b5a91da9ac4b731cd3a",
+        "field": "simple.planned",
+        "key": "baseline_classification.simple.planned",
+        "section": "performance",
+        "source": "baseline_classification",
+        "value": 400.0
        }
       ],
       "status": "pass"
@@ -3927,6 +4677,14 @@
        },
        {
         "digest": "be4f78544cbcdc983612b0bb5259593ac6868e38b264c31edc27f90c292942ec",
+        "field": "threshold",
+        "key": "value.threshold",
+        "section": "performance",
+        "source": "value",
+        "value": 1.0
+       },
+       {
+        "digest": "be4f78544cbcdc983612b0bb5259593ac6868e38b264c31edc27f90c292942ec",
         "field": "repeats",
         "key": "value.repeats",
         "section": "performance",
@@ -3959,7 +4717,7 @@
       "reason": "",
       "statements": [
        {
-        "digest": "b8af1a48c5509c8206629312388717c1a37c3ae3555c499fd3050dfe7136f509",
+        "digest": "d32e235108c04133cf7f47b137f5b8ece73b76220b72910d67bf4ee2efa2ec2c",
         "field": "statistic",
         "key": "pii.statistic",
         "section": "privacy",
@@ -3967,7 +4725,7 @@
         "value": 1.0
        },
        {
-        "digest": "b8af1a48c5509c8206629312388717c1a37c3ae3555c499fd3050dfe7136f509",
+        "digest": "d32e235108c04133cf7f47b137f5b8ece73b76220b72910d67bf4ee2efa2ec2c",
         "field": "low",
         "key": "pii.low",
         "section": "privacy",
@@ -3975,7 +4733,7 @@
         "value": 1.0
        },
        {
-        "digest": "b8af1a48c5509c8206629312388717c1a37c3ae3555c499fd3050dfe7136f509",
+        "digest": "d32e235108c04133cf7f47b137f5b8ece73b76220b72910d67bf4ee2efa2ec2c",
         "field": "high",
         "key": "pii.high",
         "section": "privacy",
@@ -3983,7 +4741,15 @@
         "value": 1.0
        },
        {
-        "digest": "b8af1a48c5509c8206629312388717c1a37c3ae3555c499fd3050dfe7136f509",
+        "digest": "d32e235108c04133cf7f47b137f5b8ece73b76220b72910d67bf4ee2efa2ec2c",
+        "field": "threshold",
+        "key": "pii.threshold",
+        "section": "privacy",
+        "source": "pii",
+        "value": 0.95
+       },
+       {
+        "digest": "d32e235108c04133cf7f47b137f5b8ece73b76220b72910d67bf4ee2efa2ec2c",
         "field": "level",
         "key": "pii.level",
         "section": "privacy",
@@ -3991,7 +4757,7 @@
         "value": 0.983333333333
        },
        {
-        "digest": "b8af1a48c5509c8206629312388717c1a37c3ae3555c499fd3050dfe7136f509",
+        "digest": "d32e235108c04133cf7f47b137f5b8ece73b76220b72910d67bf4ee2efa2ec2c",
         "field": "rate",
         "key": "pii.rate",
         "section": "privacy",
@@ -3999,12 +4765,12 @@
         "value": 0.01
        },
        {
-        "digest": "b8af1a48c5509c8206629312388717c1a37c3ae3555c499fd3050dfe7136f509",
+        "digest": "d32e235108c04133cf7f47b137f5b8ece73b76220b72910d67bf4ee2efa2ec2c",
         "field": "size",
         "key": "pii.size",
         "section": "privacy",
         "source": "pii",
-        "value": 3446.0
+        "value": 4411.0
        }
       ],
       "status": "fail"
@@ -4061,6 +4827,22 @@
       "axis": "privacy",
       "bar": "",
       "citations": [
+       "[127]",
+       "[128]",
+       "[129]"
+      ],
+      "ids": [
+       "G18"
+      ],
+      "name": "disclosure",
+      "reason": "opt-in: assurance.extended.privacy is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "privacy",
+      "bar": "",
+      "citations": [
        "[119]",
        "[120]",
        "[121]"
@@ -4083,6 +4865,34 @@
        "G14"
       ],
       "name": "dp_onerun",
+      "reason": "opt-in: assurance.extended.privacy is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "privacy",
+      "bar": "",
+      "citations": [
+       "[114]"
+      ],
+      "ids": [
+       "G9"
+      ],
+      "name": "entity_membership",
+      "reason": "opt-in: assurance.extended.privacy is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "privacy",
+      "bar": "",
+      "citations": [
+       "[124]"
+      ],
+      "ids": [
+       "G16"
+      ],
+      "name": "exposure",
       "reason": "opt-in: assurance.extended.privacy is not declared",
       "statements": [],
       "status": "skipped"
@@ -4133,6 +4943,20 @@
       "axis": "privacy",
       "bar": "",
       "citations": [
+       "[22]"
+      ],
+      "ids": [
+       "G11"
+      ],
+      "name": "model_inversion",
+      "reason": "opt-in: assurance.extended.privacy is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "privacy",
+      "bar": "",
+      "citations": [
        "[110]"
       ],
       "ids": [
@@ -4153,6 +4977,21 @@
        "G3"
       ],
       "name": "shadow",
+      "reason": "opt-in: assurance.extended.privacy is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "privacy",
+      "bar": "",
+      "citations": [
+       "[125]",
+       "[126]"
+      ],
+      "ids": [
+       "G17"
+      ],
+      "name": "verbatim",
       "reason": "opt-in: assurance.extended.privacy is not declared",
       "statements": [],
       "status": "skipped"
@@ -4220,6 +5059,30 @@
         "section": "privacy",
         "source": "quantile_membership",
         "value": 400.0
+       },
+       {
+        "digest": "842e9f73ca55e4677c38ff7dc77048fd39e377f4fb0f5b2deee92acd7e91f8c1",
+        "field": "auc.estimate",
+        "key": "quantile_membership.auc.estimate",
+        "section": "privacy",
+        "source": "quantile_membership",
+        "value": 0.402083333333
+       },
+       {
+        "digest": "842e9f73ca55e4677c38ff7dc77048fd39e377f4fb0f5b2deee92acd7e91f8c1",
+        "field": "auc.high",
+        "key": "quantile_membership.auc.high",
+        "section": "privacy",
+        "source": "quantile_membership",
+        "value": 0.542901255319
+       },
+       {
+        "digest": "842e9f73ca55e4677c38ff7dc77048fd39e377f4fb0f5b2deee92acd7e91f8c1",
+        "field": "auc.low",
+        "key": "quantile_membership.auc.low",
+        "section": "privacy",
+        "source": "quantile_membership",
+        "value": 0.277384672619
        },
        {
         "digest": "842e9f73ca55e4677c38ff7dc77048fd39e377f4fb0f5b2deee92acd7e91f8c1",
@@ -4325,6 +5188,14 @@
        },
        {
         "digest": "41c7b7884dee6fe0eef8d8c4235d788f5f76a67c1e72ead89f5e8bb1fc8468ee",
+        "field": "threshold",
+        "key": "membership.threshold",
+        "section": "privacy",
+        "source": "membership",
+        "value": 0.6
+       },
+       {
+        "digest": "41c7b7884dee6fe0eef8d8c4235d788f5f76a67c1e72ead89f5e8bb1fc8468ee",
         "field": "attempted",
         "key": "membership.attempted",
         "section": "privacy",
@@ -4365,6 +5236,283 @@
        }
       ],
       "status": "pass"
+     }
+    ],
+    "provenance": [
+     {
+      "axis": "reproducibility",
+      "bar": "",
+      "citations": [
+       "[203]",
+       "[204]",
+       "[205]",
+       "[206]"
+      ],
+      "ids": [
+       "M5"
+      ],
+      "name": "benchmark_placement",
+      "reason": "opt-in: assurance.extended.comparison is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "reproducibility",
+      "bar": "",
+      "citations": [
+       "[11]",
+       "[197]",
+       "[198]"
+      ],
+      "ids": [
+       "M2"
+      ],
+      "name": "seeds",
+      "reason": "opt-in: assurance.extended.comparison is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "reproducibility",
+      "bar": "mismatch",
+      "citations": [
+       "[2]",
+       "[11]"
+      ],
+      "ids": [
+       "M1"
+      ],
+      "name": "determinism",
+      "reason": "",
+      "statements": [
+       {
+        "digest": "294ccc7b3b0f236d49a7090717f64e615496b6e1ba5c1da8870e4b7db9d9aa4e",
+        "field": "statistic",
+        "key": "determinism.statistic",
+        "section": "provenance",
+        "source": "determinism",
+        "value": 0.0
+       },
+       {
+        "digest": "294ccc7b3b0f236d49a7090717f64e615496b6e1ba5c1da8870e4b7db9d9aa4e",
+        "field": "low",
+        "key": "determinism.low",
+        "section": "provenance",
+        "source": "determinism",
+        "value": 0.0
+       },
+       {
+        "digest": "294ccc7b3b0f236d49a7090717f64e615496b6e1ba5c1da8870e4b7db9d9aa4e",
+        "field": "high",
+        "key": "determinism.high",
+        "section": "provenance",
+        "source": "determinism",
+        "value": 0.0
+       },
+       {
+        "digest": "294ccc7b3b0f236d49a7090717f64e615496b6e1ba5c1da8870e4b7db9d9aa4e",
+        "field": "threshold",
+        "key": "determinism.threshold",
+        "section": "provenance",
+        "source": "determinism",
+        "value": 0.0
+       },
+       {
+        "digest": "294ccc7b3b0f236d49a7090717f64e615496b6e1ba5c1da8870e4b7db9d9aa4e",
+        "field": "differing",
+        "key": "determinism.differing",
+        "section": "provenance",
+        "source": "determinism",
+        "value": 0.0
+       },
+       {
+        "digest": "294ccc7b3b0f236d49a7090717f64e615496b6e1ba5c1da8870e4b7db9d9aa4e",
+        "field": "rows",
+        "key": "determinism.rows",
+        "section": "provenance",
+        "source": "determinism",
+        "value": 40.0
+       }
+      ],
+      "status": "pass"
+     }
+    ],
+    "resources": [
+     {
+      "axis": "reproducibility",
+      "bar": "",
+      "citations": [
+       "[1]",
+       "[36]"
+      ],
+      "ids": [
+       "M3"
+      ],
+      "name": "footprint",
+      "reason": "no size limit declared: measured, not tested",
+      "statements": [
+       {
+        "digest": "1156c1a242aa34b03bb8dbd44647822fcaaf03c2e4a79369c2267c3edb2f4036",
+        "field": "statistic",
+        "key": "footprint.statistic",
+        "section": "resources",
+        "source": "footprint",
+        "value": 0.00467872619629
+       },
+       {
+        "digest": "1156c1a242aa34b03bb8dbd44647822fcaaf03c2e4a79369c2267c3edb2f4036",
+        "field": "low",
+        "key": "footprint.low",
+        "section": "resources",
+        "source": "footprint",
+        "value": 0.00467872619629
+       },
+       {
+        "digest": "1156c1a242aa34b03bb8dbd44647822fcaaf03c2e4a79369c2267c3edb2f4036",
+        "field": "high",
+        "key": "footprint.high",
+        "section": "resources",
+        "source": "footprint",
+        "value": 0.00467872619629
+       }
+      ],
+      "status": "unassessable"
+     },
+     {
+      "axis": "reproducibility",
+      "bar": "",
+      "citations": [
+       "[1]",
+       "[36]"
+      ],
+      "ids": [
+       "M3"
+      ],
+      "name": "latency",
+      "reason": "no latency limit declared: measured, not tested",
+      "statements": [
+       {
+        "digest": "<masked>",
+        "field": "statistic",
+        "key": "latency.statistic",
+        "section": "resources",
+        "source": "latency",
+        "value": "<masked>"
+       },
+       {
+        "digest": "<masked>",
+        "field": "low",
+        "key": "latency.low",
+        "section": "resources",
+        "source": "latency",
+        "value": "<masked>"
+       },
+       {
+        "digest": "<masked>",
+        "field": "high",
+        "key": "latency.high",
+        "section": "resources",
+        "source": "latency",
+        "value": "<masked>"
+       },
+       {
+        "digest": "<masked>",
+        "field": "energy",
+        "key": "latency.energy",
+        "section": "resources",
+        "source": "latency",
+        "value": "<masked>"
+       },
+       {
+        "digest": "<masked>",
+        "field": "memory",
+        "key": "latency.memory",
+        "section": "resources",
+        "source": "latency",
+        "value": "<masked>"
+       },
+       {
+        "digest": "<masked>",
+        "field": "p50",
+        "key": "latency.p50",
+        "section": "resources",
+        "source": "latency",
+        "value": "<masked>"
+       },
+       {
+        "digest": "<masked>",
+        "field": "p50high",
+        "key": "latency.p50high",
+        "section": "resources",
+        "source": "latency",
+        "value": "<masked>"
+       },
+       {
+        "digest": "<masked>",
+        "field": "p50low",
+        "key": "latency.p50low",
+        "section": "resources",
+        "source": "latency",
+        "value": "<masked>"
+       },
+       {
+        "digest": "<masked>",
+        "field": "p95",
+        "key": "latency.p95",
+        "section": "resources",
+        "source": "latency",
+        "value": "<masked>"
+       },
+       {
+        "digest": "<masked>",
+        "field": "p95high",
+        "key": "latency.p95high",
+        "section": "resources",
+        "source": "latency",
+        "value": "<masked>"
+       },
+       {
+        "digest": "<masked>",
+        "field": "p95low",
+        "key": "latency.p95low",
+        "section": "resources",
+        "source": "latency",
+        "value": "<masked>"
+       },
+       {
+        "digest": "<masked>",
+        "field": "p99",
+        "key": "latency.p99",
+        "section": "resources",
+        "source": "latency",
+        "value": "<masked>"
+       },
+       {
+        "digest": "<masked>",
+        "field": "p99low",
+        "key": "latency.p99low",
+        "section": "resources",
+        "source": "latency",
+        "value": "<masked>"
+       },
+       {
+        "digest": "<masked>",
+        "field": "throughput",
+        "key": "latency.throughput",
+        "section": "resources",
+        "source": "latency",
+        "value": "<masked>"
+       },
+       {
+        "digest": "<masked>",
+        "field": "timed",
+        "key": "latency.timed",
+        "section": "resources",
+        "source": "latency",
+        "value": "<masked>"
+       }
+      ],
+      "status": "unassessable"
      }
     ],
     "robustness": [
@@ -4523,6 +5671,21 @@
        "D9"
       ],
       "name": "evasion_fgsm",
+      "reason": "opt-in: assurance.extended.evasion is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "evasion",
+      "bar": "",
+      "citations": [
+       "[93]",
+       "[76]"
+      ],
+      "ids": [
+       "D19"
+      ],
+      "name": "evasion_hardening",
       "reason": "opt-in: assurance.extended.evasion is not declared",
       "statements": [],
       "status": "skipped"
@@ -4782,6 +5945,14 @@
        },
        {
         "digest": "6f0a418ada4b900953ab4566adab2428c0138e2575e3dcbf254e6a76796acbe3",
+        "field": "threshold",
+        "key": "corruption_severity.threshold",
+        "section": "robustness",
+        "source": "corruption_severity",
+        "value": 0.1
+       },
+       {
+        "digest": "6f0a418ada4b900953ab4566adab2428c0138e2575e3dcbf254e6a76796acbe3",
         "field": "clean",
         "key": "corruption_severity.clean",
         "section": "robustness",
@@ -4795,6 +5966,270 @@
         "section": "robustness",
         "source": "corruption_severity",
         "value": 0.0
+       },
+       {
+        "digest": "6f0a418ada4b900953ab4566adab2428c0138e2575e3dcbf254e6a76796acbe3",
+        "field": "table.drop.1",
+        "key": "corruption_severity.table.drop.1",
+        "section": "robustness",
+        "source": "corruption_severity",
+        "value": 0.00291545189504
+       },
+       {
+        "digest": "6f0a418ada4b900953ab4566adab2428c0138e2575e3dcbf254e6a76796acbe3",
+        "field": "table.drop.3",
+        "key": "corruption_severity.table.drop.3",
+        "section": "robustness",
+        "source": "corruption_severity",
+        "value": 0.453352769679
+       },
+       {
+        "digest": "6f0a418ada4b900953ab4566adab2428c0138e2575e3dcbf254e6a76796acbe3",
+        "field": "table.drop.5",
+        "key": "corruption_severity.table.drop.5",
+        "section": "robustness",
+        "source": "corruption_severity",
+        "value": 0.416909620991
+       },
+       {
+        "digest": "6f0a418ada4b900953ab4566adab2428c0138e2575e3dcbf254e6a76796acbe3",
+        "field": "table.mar.1",
+        "key": "corruption_severity.table.mar.1",
+        "section": "robustness",
+        "source": "corruption_severity",
+        "value": 0.0233236151604
+       },
+       {
+        "digest": "6f0a418ada4b900953ab4566adab2428c0138e2575e3dcbf254e6a76796acbe3",
+        "field": "table.mar.3",
+        "key": "corruption_severity.table.mar.3",
+        "section": "robustness",
+        "source": "corruption_severity",
+        "value": 0.0349854227405
+       },
+       {
+        "digest": "6f0a418ada4b900953ab4566adab2428c0138e2575e3dcbf254e6a76796acbe3",
+        "field": "table.mar.5",
+        "key": "corruption_severity.table.mar.5",
+        "section": "robustness",
+        "source": "corruption_severity",
+        "value": 0.0626822157434
+       },
+       {
+        "digest": "6f0a418ada4b900953ab4566adab2428c0138e2575e3dcbf254e6a76796acbe3",
+        "field": "table.mcar.1",
+        "key": "corruption_severity.table.mcar.1",
+        "section": "robustness",
+        "source": "corruption_severity",
+        "value": 0.0553935860058
+       },
+       {
+        "digest": "6f0a418ada4b900953ab4566adab2428c0138e2575e3dcbf254e6a76796acbe3",
+        "field": "table.mcar.3",
+        "key": "corruption_severity.table.mcar.3",
+        "section": "robustness",
+        "source": "corruption_severity",
+        "value": 0.0903790087464
+       },
+       {
+        "digest": "6f0a418ada4b900953ab4566adab2428c0138e2575e3dcbf254e6a76796acbe3",
+        "field": "table.mcar.5",
+        "key": "corruption_severity.table.mcar.5",
+        "section": "robustness",
+        "source": "corruption_severity",
+        "value": 0.110787172012
+       },
+       {
+        "digest": "6f0a418ada4b900953ab4566adab2428c0138e2575e3dcbf254e6a76796acbe3",
+        "field": "table.merge.1",
+        "key": "corruption_severity.table.merge.1",
+        "section": "robustness",
+        "source": "corruption_severity",
+        "value": 0.0
+       },
+       {
+        "digest": "6f0a418ada4b900953ab4566adab2428c0138e2575e3dcbf254e6a76796acbe3",
+        "field": "table.merge.3",
+        "key": "corruption_severity.table.merge.3",
+        "section": "robustness",
+        "source": "corruption_severity",
+        "value": 0.0
+       },
+       {
+        "digest": "6f0a418ada4b900953ab4566adab2428c0138e2575e3dcbf254e6a76796acbe3",
+        "field": "table.merge.5",
+        "key": "corruption_severity.table.merge.5",
+        "section": "robustness",
+        "source": "corruption_severity",
+        "value": -0.0145772594752
+       },
+       {
+        "digest": "6f0a418ada4b900953ab4566adab2428c0138e2575e3dcbf254e6a76796acbe3",
+        "field": "table.mnar.1",
+        "key": "corruption_severity.table.mnar.1",
+        "section": "robustness",
+        "source": "corruption_severity",
+        "value": 0.0553935860058
+       },
+       {
+        "digest": "6f0a418ada4b900953ab4566adab2428c0138e2575e3dcbf254e6a76796acbe3",
+        "field": "table.mnar.3",
+        "key": "corruption_severity.table.mnar.3",
+        "section": "robustness",
+        "source": "corruption_severity",
+        "value": 0.0758017492711
+       },
+       {
+        "digest": "6f0a418ada4b900953ab4566adab2428c0138e2575e3dcbf254e6a76796acbe3",
+        "field": "table.mnar.5",
+        "key": "corruption_severity.table.mnar.5",
+        "section": "robustness",
+        "source": "corruption_severity",
+        "value": 0.097667638484
+       },
+       {
+        "digest": "6f0a418ada4b900953ab4566adab2428c0138e2575e3dcbf254e6a76796acbe3",
+        "field": "table.noise.1",
+        "key": "corruption_severity.table.noise.1",
+        "section": "robustness",
+        "source": "corruption_severity",
+        "value": 0.0116618075802
+       },
+       {
+        "digest": "6f0a418ada4b900953ab4566adab2428c0138e2575e3dcbf254e6a76796acbe3",
+        "field": "table.noise.3",
+        "key": "corruption_severity.table.noise.3",
+        "section": "robustness",
+        "source": "corruption_severity",
+        "value": 0.0262390670554
+       },
+       {
+        "digest": "6f0a418ada4b900953ab4566adab2428c0138e2575e3dcbf254e6a76796acbe3",
+        "field": "table.noise.5",
+        "key": "corruption_severity.table.noise.5",
+        "section": "robustness",
+        "source": "corruption_severity",
+        "value": 0.0932944606414
+       },
+       {
+        "digest": "6f0a418ada4b900953ab4566adab2428c0138e2575e3dcbf254e6a76796acbe3",
+        "field": "table.remap.1",
+        "key": "corruption_severity.table.remap.1",
+        "section": "robustness",
+        "source": "corruption_severity",
+        "value": -0.00291545189504
+       },
+       {
+        "digest": "6f0a418ada4b900953ab4566adab2428c0138e2575e3dcbf254e6a76796acbe3",
+        "field": "table.remap.3",
+        "key": "corruption_severity.table.remap.3",
+        "section": "robustness",
+        "source": "corruption_severity",
+        "value": 0.00583090379009
+       },
+       {
+        "digest": "6f0a418ada4b900953ab4566adab2428c0138e2575e3dcbf254e6a76796acbe3",
+        "field": "table.remap.5",
+        "key": "corruption_severity.table.remap.5",
+        "section": "robustness",
+        "source": "corruption_severity",
+        "value": 0.0233236151604
+       },
+       {
+        "digest": "6f0a418ada4b900953ab4566adab2428c0138e2575e3dcbf254e6a76796acbe3",
+        "field": "table.shrink.1",
+        "key": "corruption_severity.table.shrink.1",
+        "section": "robustness",
+        "source": "corruption_severity",
+        "value": 0.0874635568513
+       },
+       {
+        "digest": "6f0a418ada4b900953ab4566adab2428c0138e2575e3dcbf254e6a76796acbe3",
+        "field": "table.shrink.3",
+        "key": "corruption_severity.table.shrink.3",
+        "section": "robustness",
+        "source": "corruption_severity",
+        "value": 0.30612244898
+       },
+       {
+        "digest": "6f0a418ada4b900953ab4566adab2428c0138e2575e3dcbf254e6a76796acbe3",
+        "field": "table.shrink.5",
+        "key": "corruption_severity.table.shrink.5",
+        "section": "robustness",
+        "source": "corruption_severity",
+        "value": 0.30612244898
+       },
+       {
+        "digest": "6f0a418ada4b900953ab4566adab2428c0138e2575e3dcbf254e6a76796acbe3",
+        "field": "table.swap.1",
+        "key": "corruption_severity.table.swap.1",
+        "section": "robustness",
+        "source": "corruption_severity",
+        "value": 0.0262390670554
+       },
+       {
+        "digest": "6f0a418ada4b900953ab4566adab2428c0138e2575e3dcbf254e6a76796acbe3",
+        "field": "table.swap.3",
+        "key": "corruption_severity.table.swap.3",
+        "section": "robustness",
+        "source": "corruption_severity",
+        "value": 0.204081632653
+       },
+       {
+        "digest": "6f0a418ada4b900953ab4566adab2428c0138e2575e3dcbf254e6a76796acbe3",
+        "field": "table.swap.5",
+        "key": "corruption_severity.table.swap.5",
+        "section": "robustness",
+        "source": "corruption_severity",
+        "value": 0.198250728863
+       },
+       {
+        "digest": "6f0a418ada4b900953ab4566adab2428c0138e2575e3dcbf254e6a76796acbe3",
+        "field": "table.units.1",
+        "key": "corruption_severity.table.units.1",
+        "section": "robustness",
+        "source": "corruption_severity",
+        "value": -0.00291545189504
+       },
+       {
+        "digest": "6f0a418ada4b900953ab4566adab2428c0138e2575e3dcbf254e6a76796acbe3",
+        "field": "table.units.3",
+        "key": "corruption_severity.table.units.3",
+        "section": "robustness",
+        "source": "corruption_severity",
+        "value": 0.00291545189504
+       },
+       {
+        "digest": "6f0a418ada4b900953ab4566adab2428c0138e2575e3dcbf254e6a76796acbe3",
+        "field": "table.units.5",
+        "key": "corruption_severity.table.units.5",
+        "section": "robustness",
+        "source": "corruption_severity",
+        "value": 0.00291545189504
+       },
+       {
+        "digest": "6f0a418ada4b900953ab4566adab2428c0138e2575e3dcbf254e6a76796acbe3",
+        "field": "table.unseen.1",
+        "key": "corruption_severity.table.unseen.1",
+        "section": "robustness",
+        "source": "corruption_severity",
+        "value": 0.00874635568513
+       },
+       {
+        "digest": "6f0a418ada4b900953ab4566adab2428c0138e2575e3dcbf254e6a76796acbe3",
+        "field": "table.unseen.3",
+        "key": "corruption_severity.table.unseen.3",
+        "section": "robustness",
+        "source": "corruption_severity",
+        "value": -0.00291545189504
+       },
+       {
+        "digest": "6f0a418ada4b900953ab4566adab2428c0138e2575e3dcbf254e6a76796acbe3",
+        "field": "table.unseen.5",
+        "key": "corruption_severity.table.unseen.5",
+        "section": "robustness",
+        "source": "corruption_severity",
+        "value": 1.29472072843e-16
        }
       ],
       "status": "pass"
@@ -4838,6 +6273,14 @@
         "section": "robustness",
         "source": "evasion_excess",
         "value": 0.0677671370968
+       },
+       {
+        "digest": "a22a295f1aeaaf4bea144bfedd3cf15b5e2f80ca33376384fae6f3e41c190c87",
+        "field": "threshold",
+        "key": "evasion_excess.threshold",
+        "section": "robustness",
+        "source": "evasion_excess",
+        "value": 0.1
        },
        {
         "digest": "a22a295f1aeaaf4bea144bfedd3cf15b5e2f80ca33376384fae6f3e41c190c87",
@@ -4976,6 +6419,14 @@
        },
        {
         "digest": "600c520a654442f553ad8609ded86570de69882caeaee665bafd9ed975cce7fe",
+        "field": "threshold",
+        "key": "evasion_noise.threshold",
+        "section": "robustness",
+        "source": "evasion_noise",
+        "value": 0.1
+       },
+       {
+        "digest": "600c520a654442f553ad8609ded86570de69882caeaee665bafd9ed975cce7fe",
         "field": "attempted",
         "key": "evasion_noise.attempted",
         "section": "robustness",
@@ -5039,12 +6490,88 @@
       "axis": "shift",
       "bar": "",
       "citations": [
+       "[171]",
+       "[10]",
+       "[172]",
+       "[173]"
+      ],
+      "ids": [
+       "I4"
+      ],
+      "name": "shift_benchmarks",
+      "reason": "opt-in: assurance.extended.shift is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "shift",
+      "bar": "",
+      "citations": [
+       "[170]"
+      ],
+      "ids": [
+       "I3"
+      ],
+      "name": "shift_concept",
+      "reason": "opt-in: assurance.extended.shift is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "shift",
+      "bar": "",
+      "citations": [
+       "[10]",
+       "[1]"
+      ],
+      "ids": [
+       "I5"
+      ],
+      "name": "shift_domains",
+      "reason": "opt-in: assurance.extended.shift is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "shift",
+      "bar": "",
+      "citations": [
        "[200]"
       ],
       "ids": [
        "I10"
       ],
       "name": "shift_estimate",
+      "reason": "opt-in: assurance.extended.shift is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "shift",
+      "bar": "",
+      "citations": [
+       "[12]",
+       "[13]"
+      ],
+      "ids": [
+       "I7"
+      ],
+      "name": "shift_spurious",
+      "reason": "opt-in: assurance.extended.shift is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
+     {
+      "axis": "shift",
+      "bar": "",
+      "citations": [
+       "[11]",
+       "[1]"
+      ],
+      "ids": [
+       "I12"
+      ],
+      "name": "shift_underspecification",
       "reason": "opt-in: assurance.extended.shift is not declared",
       "statements": [],
       "status": "skipped"
@@ -5103,11 +6630,35 @@
        },
        {
         "digest": "552698a4c1827f9c97645e73d40c4d15a45d9714a9782bc7b09708759b5ac680",
+        "field": "threshold",
+        "key": "drift_domain.threshold",
+        "section": "shift",
+        "source": "drift_domain",
+        "value": 0.05
+       },
+       {
+        "digest": "552698a4c1827f9c97645e73d40c4d15a45d9714a9782bc7b09708759b5ac680",
         "field": "auc",
         "key": "drift_domain.auc",
         "section": "shift",
         "source": "drift_domain",
         "value": 0.4965625
+       },
+       {
+        "digest": "552698a4c1827f9c97645e73d40c4d15a45d9714a9782bc7b09708759b5ac680",
+        "field": "rows.evaluation",
+        "key": "drift_domain.rows.evaluation",
+        "section": "shift",
+        "source": "drift_domain",
+        "value": 40.0
+       },
+       {
+        "digest": "552698a4c1827f9c97645e73d40c4d15a45d9714a9782bc7b09708759b5ac680",
+        "field": "rows.reference",
+        "key": "drift_domain.rows.reference",
+        "section": "shift",
+        "source": "drift_domain",
+        "value": 160.0
        }
       ],
       "status": "pass"
@@ -5148,6 +6699,14 @@
         "section": "shift",
         "source": "drift_features",
         "value": 0.825920562903
+       },
+       {
+        "digest": "23adc2f70bec4e89ce72499fecf2852d26130c4511b0f2ddf6af4cf6ec3fed27",
+        "field": "threshold",
+        "key": "drift_features.threshold",
+        "section": "shift",
+        "source": "drift_features",
+        "value": 0.05
        },
        {
         "digest": "23adc2f70bec4e89ce72499fecf2852d26130c4511b0f2ddf6af4cf6ec3fed27",
@@ -5197,6 +6756,14 @@
         "section": "shift",
         "source": "novelty_outliers",
         "value": 0.0880973028788
+       },
+       {
+        "digest": "2d1e798fb3ba28850b2f79aaf85c28e175adf63a8b9136173ca263725714f7bb",
+        "field": "threshold",
+        "key": "novelty_outliers.threshold",
+        "section": "shift",
+        "source": "novelty_outliers",
+        "value": 0.0
        },
        {
         "digest": "2d1e798fb3ba28850b2f79aaf85c28e175adf63a8b9136173ca263725714f7bb",
@@ -5271,6 +6838,14 @@
        },
        {
         "digest": "0ff42b6cb7e3bf72efac7a594ecc3e8aaef6a423ee4cfbd3bf532a127ef67f2b",
+        "field": "threshold",
+        "key": "shift_labels.threshold",
+        "section": "shift",
+        "source": "shift_labels",
+        "value": 0.05
+       },
+       {
+        "digest": "0ff42b6cb7e3bf72efac7a594ecc3e8aaef6a423ee4cfbd3bf532a127ef67f2b",
         "field": "attempted",
         "key": "shift_labels.attempted",
         "section": "shift",
@@ -5287,6 +6862,38 @@
        },
        {
         "digest": "0ff42b6cb7e3bf72efac7a594ecc3e8aaef6a423ee4cfbd3bf532a127ef67f2b",
+        "field": "largest.change",
+        "key": "shift_labels.largest.change",
+        "section": "shift",
+        "source": "shift_labels",
+        "value": -0.0883100147275
+       },
+       {
+        "digest": "0ff42b6cb7e3bf72efac7a594ecc3e8aaef6a423ee4cfbd3bf532a127ef67f2b",
+        "field": "largest.column",
+        "key": "shift_labels.largest.column",
+        "section": "shift",
+        "source": "shift_labels",
+        "value": 0.0
+       },
+       {
+        "digest": "0ff42b6cb7e3bf72efac7a594ecc3e8aaef6a423ee4cfbd3bf532a127ef67f2b",
+        "field": "largest.high",
+        "key": "shift_labels.largest.high",
+        "section": "shift",
+        "source": "shift_labels",
+        "value": 0.333195759181
+       },
+       {
+        "digest": "0ff42b6cb7e3bf72efac7a594ecc3e8aaef6a423ee4cfbd3bf532a127ef67f2b",
+        "field": "largest.low",
+        "key": "shift_labels.largest.low",
+        "section": "shift",
+        "source": "shift_labels",
+        "value": -0.491025854879
+       },
+       {
+        "digest": "0ff42b6cb7e3bf72efac7a594ecc3e8aaef6a423ee4cfbd3bf532a127ef67f2b",
         "field": "planned",
         "key": "shift_labels.planned",
         "section": "shift",
@@ -5298,6 +6905,21 @@
      }
     ],
     "slices": [
+     {
+      "axis": "slices",
+      "bar": "",
+      "citations": [
+       "[15]",
+       "[16]"
+      ],
+      "ids": [
+       "L3"
+      ],
+      "name": "slices_embedding",
+      "reason": "opt-in: assurance.extended.labels is not declared",
+      "statements": [],
+      "status": "skipped"
+     },
      {
       "axis": "slices",
       "bar": "",
@@ -5365,6 +6987,14 @@
         "digest": "aa20aae9dd60b5e30baae6ab1c7213e219ad5dce5b522dd2e0ff57ab2e860b17",
         "field": "high",
         "key": "adequacy.high",
+        "section": "slices",
+        "source": "adequacy",
+        "value": 1.0
+       },
+       {
+        "digest": "aa20aae9dd60b5e30baae6ab1c7213e219ad5dce5b522dd2e0ff57ab2e860b17",
+        "field": "threshold",
+        "key": "adequacy.threshold",
         "section": "slices",
         "source": "adequacy",
         "value": 1.0
@@ -5458,6 +7088,14 @@
        },
        {
         "digest": "62da3ff1ad23c74a826e86c0413de181244bdcc3aa91dd495b6d2c6c5095082a",
+        "field": "threshold",
+        "key": "coverage_marginal.threshold",
+        "section": "uncertainty",
+        "source": "coverage_marginal",
+        "value": 0.93
+       },
+       {
+        "digest": "62da3ff1ad23c74a826e86c0413de181244bdcc3aa91dd495b6d2c6c5095082a",
         "field": "calibration",
         "key": "coverage_marginal.calibration",
         "section": "uncertainty",
@@ -5526,6 +7164,14 @@
         "section": "uncertainty",
         "source": "selective_prediction",
         "value": 0.139568331702
+       },
+       {
+        "digest": "3fbfcd7ad40f47c5a7442457e0caf787608d8ee73c1c55c0367dd0e75bdc3186",
+        "field": "threshold",
+        "key": "selective_prediction.threshold",
+        "section": "uncertainty",
+        "source": "selective_prediction",
+        "value": 0.0
        },
        {
         "digest": "3fbfcd7ad40f47c5a7442457e0caf787608d8ee73c1c55c0367dd0e75bdc3186",
@@ -5884,6 +7530,7 @@
     "limit_seconds": 600,
     "reserve_seconds": {
      "diagnostics": 63.83648,
+     "holistic": 120.0,
      "package": 30.0112,
      "refit": 60.0
     },

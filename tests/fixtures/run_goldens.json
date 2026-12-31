@@ -24,6 +24,7 @@
    "diagnostics/background.json",
    "diagnostics/baseline_classification.json",
    "diagnostics/baseline_regression.json",
+   "diagnostics/benchmark_placement.json",
    "diagnostics/calibration.json",
    "diagnostics/calibration_bands.json",
    "diagnostics/calibration_classwise.json",
@@ -49,6 +50,7 @@
    "diagnostics/determinism.json",
    "diagnostics/differential.json",
    "diagnostics/difficulty.json",
+   "diagnostics/disclosure.json",
    "diagnostics/divergence.json",
    "diagnostics/diversity.json",
    "diagnostics/dp_multirun.json",
@@ -56,6 +58,7 @@
    "diagnostics/drift_domain.json",
    "diagnostics/drift_features.json",
    "diagnostics/drift_serving.json",
+   "diagnostics/entity_membership.json",
    "diagnostics/error_analysis.json",
    "diagnostics/evasion_autoattack.json",
    "diagnostics/evasion_boundary.json",
@@ -66,6 +69,7 @@
    "diagnostics/evasion_deepfool.json",
    "diagnostics/evasion_excess.json",
    "diagnostics/evasion_fgsm.json",
+   "diagnostics/evasion_hardening.json",
    "diagnostics/evasion_hopskipjump.json",
    "diagnostics/evasion_lowprofool.json",
    "diagnostics/evasion_masking.json",
@@ -76,6 +80,7 @@
    "diagnostics/evasion_transfer.json",
    "diagnostics/evasion_tree.json",
    "diagnostics/evasion_zoo.json",
+   "diagnostics/exposure.json",
    "diagnostics/extraction.json",
    "diagnostics/fairness_adequacy.json",
    "diagnostics/fairness_amplification.json",
@@ -94,13 +99,18 @@
    "diagnostics/fairness_opportunity.json",
    "diagnostics/fairness_parity.json",
    "diagnostics/fairness_prevalence.json",
+   "diagnostics/fairness_projection.json",
    "diagnostics/fairness_proxy.json",
    "diagnostics/fairness_residual.json",
    "diagnostics/fairness_scan.json",
+   "diagnostics/fairness_search.json",
    "diagnostics/fairness_shift.json",
    "diagnostics/fairness_simultaneous.json",
    "diagnostics/fairness_situation.json",
+   "diagnostics/fairness_structural.json",
    "diagnostics/fairness_subgroup.json",
+   "diagnostics/fairness_subspace.json",
+   "diagnostics/fairness_tokens.json",
    "diagnostics/fairness_transport.json",
    "diagnostics/faithfulness.json",
    "diagnostics/flips.json",
@@ -111,8 +121,14 @@
    "diagnostics/invariance.json",
    "diagnostics/knife.json",
    "diagnostics/label_only.json",
+   "diagnostics/labels_ranking.json",
+   "diagnostics/labels_strata.json",
    "diagnostics/latency.json",
+   "diagnostics/leakage_contamination.json",
+   "diagnostics/leakage_preprocessing.json",
+   "diagnostics/leakage_target.json",
    "diagnostics/lira.json",
+   "diagnostics/manipulation.json",
    "diagnostics/membership.json",
    "diagnostics/memorization.json",
    "diagnostics/metamorphic.json",
@@ -133,6 +149,7 @@
    "diagnostics/mitigation_representations.json",
    "diagnostics/mitigation_reranking.json",
    "diagnostics/mitigation_reweighing.json",
+   "diagnostics/model_inversion.json",
    "diagnostics/monotonicity.json",
    "diagnostics/neighbours.json",
    "diagnostics/novelty_outliers.json",
@@ -142,11 +159,14 @@
    "diagnostics/pii.json",
    "diagnostics/postprocessing.json",
    "diagnostics/provenance.json",
+   "diagnostics/quality_labels.json",
+   "diagnostics/quality_schema.json",
    "diagnostics/quantile_membership.json",
    "diagnostics/randomization.json",
    "diagnostics/rashomon.json",
    "diagnostics/recommendations.json",
    "diagnostics/reconstruction.json",
+   "diagnostics/recourse_manipulation.json",
    "diagnostics/removal.json",
    "diagnostics/retraining.json",
    "diagnostics/rmia.json",
@@ -154,14 +174,21 @@
    "diagnostics/scrambling.json",
    "diagnostics/seeds.json",
    "diagnostics/selective_prediction.json",
+   "diagnostics/sensitivity.json",
    "diagnostics/shadow.json",
    "diagnostics/shapley.json",
    "diagnostics/shift.json",
+   "diagnostics/shift_benchmarks.json",
+   "diagnostics/shift_concept.json",
+   "diagnostics/shift_domains.json",
    "diagnostics/shift_estimate.json",
    "diagnostics/shift_labels.json",
+   "diagnostics/shift_spurious.json",
+   "diagnostics/shift_underspecification.json",
    "diagnostics/shortcut.json",
    "diagnostics/slice_performance.json",
    "diagnostics/slices_classification.json",
+   "diagnostics/slices_embedding.json",
    "diagnostics/slices_regression.json",
    "diagnostics/spectral.json",
    "diagnostics/splits.json",
@@ -171,6 +198,7 @@
    "diagnostics/triggers.json",
    "diagnostics/validity.json",
    "diagnostics/value.json",
+   "diagnostics/verbatim.json",
    "environment.lock",
    "evaluation.json",
    "events.jsonl",
@@ -394,6 +422,7 @@
     },
     "failure": "str",
     "fairness": {
+     "graph": {},
      "impact": "float",
      "mitigation": "NoneType",
      "opportunity": "float",
@@ -1573,7 +1602,38 @@
     },
     "elapsed": "float",
     "optouts": {},
-    "reconciliation": "NoneType",
+    "reconciliation": {
+     "mismatches": [],
+     "missing": [],
+     "outcome": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {
+       "defects": [],
+       "statements": "int"
+      },
+      "family": "str",
+      "high": "float",
+      "ids": [
+       "str"
+      ],
+      "low": "float",
+      "reason": "str",
+      "statistic": "float",
+      "status": "str",
+      "threshold": {
+       "kind": "str",
+       "name": "str",
+       "value": "float"
+      }
+     },
+     "unstated": []
+    },
     "review": {
      "alpha": "float",
      "expected": "float",
@@ -1655,8 +1715,11 @@
      "ece": "float",
      "floor": "NoneType",
      "fragile": "float",
+     "impact": "float",
      "leak": "float",
      "margin": "float",
+     "opportunity": "float",
+     "parity": "float",
      "pii": "float",
      "published": "bool",
      "served": "bool",
@@ -1953,6 +2016,26 @@
       }
      },
      "baseline_regression": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
+     "benchmark_placement": {
       "available": "bool",
       "axis": "str",
       "citations": [
@@ -2516,6 +2599,26 @@
       "status": "str",
       "threshold": "NoneType"
      },
+     "disclosure": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
      "divergence": {
       "available": "bool",
       "axis": "str",
@@ -2668,6 +2771,26 @@
       }
      },
      "drift_serving": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
+     "entity_membership": {
       "available": "bool",
       "axis": "str",
       "citations": [
@@ -2886,6 +3009,26 @@
       "status": "str",
       "threshold": "NoneType"
      },
+     "evasion_hardening": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
      "evasion_hopskipjump": {
       "available": "bool",
       "axis": "str",
@@ -3080,6 +3223,26 @@
       "threshold": "NoneType"
      },
      "evasion_zoo": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
+     "exposure": {
       "available": "bool",
       "axis": "str",
       "citations": [
@@ -3459,6 +3622,26 @@
       "status": "str",
       "threshold": "NoneType"
      },
+     "fairness_projection": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
      "fairness_proxy": {
       "available": "bool",
       "axis": "str",
@@ -3500,6 +3683,26 @@
       "threshold": "NoneType"
      },
      "fairness_scan": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
+     "fairness_search": {
       "available": "bool",
       "axis": "str",
       "citations": [
@@ -3579,7 +3782,67 @@
       "status": "str",
       "threshold": "NoneType"
      },
+     "fairness_structural": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
      "fairness_subgroup": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
+     "fairness_subspace": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
+     "fairness_tokens": {
       "available": "bool",
       "axis": "str",
       "citations": [
@@ -3829,6 +4092,46 @@
       "status": "str",
       "threshold": "NoneType"
      },
+     "labels_ranking": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
+     "labels_strata": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
      "latency": {
       "available": "bool",
       "axis": "str",
@@ -3866,7 +4169,149 @@
       "status": "str",
       "threshold": "NoneType"
      },
+     "leakage_contamination": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {
+       "alpha": "float",
+       "ceilings": {
+        "duplication": "float"
+       },
+       "certified": "int",
+       "columns": [],
+       "family": "int",
+       "mechanisms": [
+        "str"
+       ],
+       "permutations": "int",
+       "rows": "int",
+       "rule": "str",
+       "significant": "int",
+       "suspects": "int",
+       "unchecked": "int"
+      },
+      "family": "str",
+      "high": "float",
+      "ids": [
+       "str"
+      ],
+      "low": "float",
+      "reason": "str",
+      "statistic": "float",
+      "status": "str",
+      "threshold": {
+       "kind": "str",
+       "name": "str",
+       "value": "float"
+      }
+     },
+     "leakage_preprocessing": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {
+       "alpha": "float",
+       "ceilings": {
+        "encoding": "float"
+       },
+       "certified": "int",
+       "columns": [],
+       "family": "int",
+       "mechanisms": [
+        "str"
+       ],
+       "permutations": "int",
+       "rows": "int",
+       "rule": "str",
+       "significant": "int",
+       "suspects": "int",
+       "unchecked": "int"
+      },
+      "family": "str",
+      "high": "float",
+      "ids": [
+       "str"
+      ],
+      "low": "float",
+      "reason": "str",
+      "statistic": "float",
+      "status": "str",
+      "threshold": {
+       "kind": "str",
+       "name": "str",
+       "value": "float"
+      }
+     },
+     "leakage_target": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {
+       "alpha": "float",
+       "ceilings": {
+        "echo": "float",
+        "missingness": "float",
+        "record_purity": "float",
+        "skill": "float"
+       },
+       "certified": "int",
+       "columns": [],
+       "family": "int",
+       "mechanisms": [
+        "str"
+       ],
+       "permutations": "int",
+       "rows": "int",
+       "rule": "str",
+       "significant": "int",
+       "suspects": "int",
+       "unchecked": "int"
+      },
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
      "lira": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
+     "manipulation": {
       "available": "bool",
       "axis": "str",
       "citations": [
@@ -4277,6 +4722,26 @@
       "status": "str",
       "threshold": "NoneType"
      },
+     "model_inversion": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
      "monotonicity": {
       "available": "bool",
       "axis": "str",
@@ -4431,6 +4896,59 @@
       "status": "str",
       "threshold": "NoneType"
      },
+     "quality_labels": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {
+       "folds": "int",
+       "interval": [
+        "float"
+       ],
+       "method": "str",
+       "rows": "int",
+       "sampled": "bool",
+       "suspects": "int"
+      },
+      "family": "str",
+      "high": "float",
+      "ids": [
+       "str"
+      ],
+      "low": "float",
+      "reason": "str",
+      "statistic": "float",
+      "status": "str",
+      "threshold": {
+       "kind": "str",
+       "name": "str",
+       "value": "float"
+      }
+     },
+     "quality_schema": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
      "quantile_membership": {
       "available": "bool",
       "axis": "str",
@@ -4504,6 +5022,26 @@
       "threshold": "NoneType"
      },
      "reconstruction": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
+     "recourse_manipulation": {
       "available": "bool",
       "axis": "str",
       "citations": [
@@ -4683,6 +5221,26 @@
        "value": "float"
       }
      },
+     "sensitivity": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
      "shadow": {
       "available": "bool",
       "axis": "str",
@@ -4737,6 +5295,66 @@
       "threshold": "NoneType"
      },
      "shift": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
+     "shift_benchmarks": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
+     "shift_concept": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
+     "shift_domains": {
       "available": "bool",
       "axis": "str",
       "citations": [
@@ -4819,6 +5437,46 @@
        "value": "float"
       }
      },
+     "shift_spurious": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
+     "shift_underspecification": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
      "shortcut": {
       "available": "bool",
       "axis": "str",
@@ -4851,6 +5509,26 @@
       }
      },
      "slices_classification": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
+     "slices_embedding": {
       "available": "bool",
       "axis": "str",
       "citations": [
@@ -5065,6 +5743,26 @@
        "name": "str",
        "value": "float"
       }
+     },
+     "verbatim": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
      }
     },
     "waivers": {}
@@ -5189,6 +5887,26 @@
     }
    },
    "diagnostics/baseline_regression.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
+   "diagnostics/benchmark_placement.json": {
     "available": "bool",
     "axis": "str",
     "citations": [
@@ -5840,6 +6558,26 @@
     "status": "str",
     "threshold": "NoneType"
    },
+   "diagnostics/disclosure.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
    "diagnostics/divergence.json": {
     "available": "bool",
     "axis": "str",
@@ -5992,6 +6730,26 @@
     }
    },
    "diagnostics/drift_serving.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
+   "diagnostics/entity_membership.json": {
     "available": "bool",
     "axis": "str",
     "citations": [
@@ -6228,6 +6986,26 @@
     "status": "str",
     "threshold": "NoneType"
    },
+   "diagnostics/evasion_hardening.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
    "diagnostics/evasion_hopskipjump.json": {
     "available": "bool",
     "axis": "str",
@@ -6422,6 +7200,26 @@
     "threshold": "NoneType"
    },
    "diagnostics/evasion_zoo.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
+   "diagnostics/exposure.json": {
     "available": "bool",
     "axis": "str",
     "citations": [
@@ -6801,6 +7599,26 @@
     "status": "str",
     "threshold": "NoneType"
    },
+   "diagnostics/fairness_projection.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
    "diagnostics/fairness_proxy.json": {
     "available": "bool",
     "axis": "str",
@@ -6842,6 +7660,26 @@
     "threshold": "NoneType"
    },
    "diagnostics/fairness_scan.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
+   "diagnostics/fairness_search.json": {
     "available": "bool",
     "axis": "str",
     "citations": [
@@ -6921,7 +7759,67 @@
     "status": "str",
     "threshold": "NoneType"
    },
+   "diagnostics/fairness_structural.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
    "diagnostics/fairness_subgroup.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
+   "diagnostics/fairness_subspace.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
+   "diagnostics/fairness_tokens.json": {
     "available": "bool",
     "axis": "str",
     "citations": [
@@ -7171,6 +8069,46 @@
     "status": "str",
     "threshold": "NoneType"
    },
+   "diagnostics/labels_ranking.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
+   "diagnostics/labels_strata.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
    "diagnostics/latency.json": {
     "available": "bool",
     "axis": "str",
@@ -7208,7 +8146,149 @@
     "status": "str",
     "threshold": "NoneType"
    },
+   "diagnostics/leakage_contamination.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {
+     "alpha": "float",
+     "ceilings": {
+      "duplication": "float"
+     },
+     "certified": "int",
+     "columns": [],
+     "family": "int",
+     "mechanisms": [
+      "str"
+     ],
+     "permutations": "int",
+     "rows": "int",
+     "rule": "str",
+     "significant": "int",
+     "suspects": "int",
+     "unchecked": "int"
+    },
+    "family": "str",
+    "high": "float",
+    "ids": [
+     "str"
+    ],
+    "low": "float",
+    "reason": "str",
+    "statistic": "float",
+    "status": "str",
+    "threshold": {
+     "kind": "str",
+     "name": "str",
+     "value": "float"
+    }
+   },
+   "diagnostics/leakage_preprocessing.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {
+     "alpha": "float",
+     "ceilings": {
+      "encoding": "float"
+     },
+     "certified": "int",
+     "columns": [],
+     "family": "int",
+     "mechanisms": [
+      "str"
+     ],
+     "permutations": "int",
+     "rows": "int",
+     "rule": "str",
+     "significant": "int",
+     "suspects": "int",
+     "unchecked": "int"
+    },
+    "family": "str",
+    "high": "float",
+    "ids": [
+     "str"
+    ],
+    "low": "float",
+    "reason": "str",
+    "statistic": "float",
+    "status": "str",
+    "threshold": {
+     "kind": "str",
+     "name": "str",
+     "value": "float"
+    }
+   },
+   "diagnostics/leakage_target.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {
+     "alpha": "float",
+     "ceilings": {
+      "echo": "float",
+      "missingness": "float",
+      "record_purity": "float",
+      "skill": "float"
+     },
+     "certified": "int",
+     "columns": [],
+     "family": "int",
+     "mechanisms": [
+      "str"
+     ],
+     "permutations": "int",
+     "rows": "int",
+     "rule": "str",
+     "significant": "int",
+     "suspects": "int",
+     "unchecked": "int"
+    },
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
    "diagnostics/lira.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
+   "diagnostics/manipulation.json": {
     "available": "bool",
     "axis": "str",
     "citations": [
@@ -7632,6 +8712,26 @@
     "status": "str",
     "threshold": "NoneType"
    },
+   "diagnostics/model_inversion.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
    "diagnostics/monotonicity.json": {
     "available": "bool",
     "axis": "str",
@@ -7837,6 +8937,59 @@
     "status": "str",
     "threshold": "NoneType"
    },
+   "diagnostics/quality_labels.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {
+     "folds": "int",
+     "interval": [
+      "float"
+     ],
+     "method": "str",
+     "rows": "int",
+     "sampled": "bool",
+     "suspects": "int"
+    },
+    "family": "str",
+    "high": "float",
+    "ids": [
+     "str"
+    ],
+    "low": "float",
+    "reason": "str",
+    "statistic": "float",
+    "status": "str",
+    "threshold": {
+     "kind": "str",
+     "name": "str",
+     "value": "float"
+    }
+   },
+   "diagnostics/quality_schema.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
    "diagnostics/quantile_membership.json": {
     "available": "bool",
     "axis": "str",
@@ -7917,6 +9070,26 @@
     }
    ],
    "diagnostics/reconstruction.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
+   "diagnostics/recourse_manipulation.json": {
     "available": "bool",
     "axis": "str",
     "citations": [
@@ -8096,6 +9269,26 @@
      "value": "float"
     }
    },
+   "diagnostics/sensitivity.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
    "diagnostics/shadow.json": {
     "available": "bool",
     "axis": "str",
@@ -8150,6 +9343,66 @@
     "threshold": "NoneType"
    },
    "diagnostics/shift.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
+   "diagnostics/shift_benchmarks.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
+   "diagnostics/shift_concept.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
+   "diagnostics/shift_domains.json": {
     "available": "bool",
     "axis": "str",
     "citations": [
@@ -8232,6 +9485,46 @@
      "value": "float"
     }
    },
+   "diagnostics/shift_spurious.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
+   "diagnostics/shift_underspecification.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
    "diagnostics/shortcut.json": {
     "available": "bool",
     "axis": "str",
@@ -8272,6 +9565,26 @@
     "worst": []
    },
    "diagnostics/slices_classification.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
+   "diagnostics/slices_embedding.json": {
     "available": "bool",
     "axis": "str",
     "citations": [
@@ -8497,6 +9810,26 @@
      "value": "float"
     }
    },
+   "diagnostics/verbatim.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
    "evaluation.json": {
     "backend": "str",
     "baseline": "float",
@@ -8545,6 +9878,18 @@
      "metric": "str",
      "model": "str",
      "optouts": {},
+     "provenance": {
+      "configuration": "str",
+      "data": "str",
+      "dataset": "str",
+      "platform": "str",
+      "python": "str",
+      "run": "str",
+      "signed": "bool",
+      "snapshot": "str",
+      "software": "str",
+      "source": "NoneType"
+     },
      "reconciliation": {
       "mismatches": [],
       "missing": [],
@@ -8624,7 +9969,16 @@
         ],
         "name": "str",
         "reason": "str",
-        "statements": [],
+        "statements": [
+         {
+          "digest": "str",
+          "field": "str",
+          "key": "str",
+          "section": "str",
+          "source": "str",
+          "value": "float"
+         }
+        ],
         "status": "str"
        }
       ],
@@ -8698,6 +10052,47 @@
         "name": "str",
         "reason": "str",
         "statements": [],
+        "status": "str"
+       }
+      ],
+      "provenance": [
+       {
+        "axis": "str",
+        "bar": "str",
+        "citations": [
+         "str"
+        ],
+        "ids": [
+         "str"
+        ],
+        "name": "str",
+        "reason": "str",
+        "statements": [],
+        "status": "str"
+       }
+      ],
+      "resources": [
+       {
+        "axis": "str",
+        "bar": "str",
+        "citations": [
+         "str"
+        ],
+        "ids": [
+         "str"
+        ],
+        "name": "str",
+        "reason": "str",
+        "statements": [
+         {
+          "digest": "str",
+          "field": "str",
+          "key": "str",
+          "section": "str",
+          "source": "str",
+          "value": "float"
+         }
+        ],
         "status": "str"
        }
       ],
@@ -9044,6 +10439,7 @@
       "limit_seconds": "int",
       "reserve_seconds": {
        "diagnostics": "float",
+       "holistic": "float",
        "package": "float",
        "refit": "float"
       },
@@ -10098,6 +11494,18 @@
     "metric": "str",
     "model": "str",
     "optouts": {},
+    "provenance": {
+     "configuration": "str",
+     "data": "str",
+     "dataset": "str",
+     "platform": "str",
+     "python": "str",
+     "run": "str",
+     "signed": "bool",
+     "snapshot": "str",
+     "software": "str",
+     "source": "NoneType"
+    },
     "reconciliation": {
      "mismatches": [],
      "missing": [],
@@ -10177,7 +11585,16 @@
        ],
        "name": "str",
        "reason": "str",
-       "statements": [],
+       "statements": [
+        {
+         "digest": "str",
+         "field": "str",
+         "key": "str",
+         "section": "str",
+         "source": "str",
+         "value": "float"
+        }
+       ],
        "status": "str"
       }
      ],
@@ -10251,6 +11668,47 @@
        "name": "str",
        "reason": "str",
        "statements": [],
+       "status": "str"
+      }
+     ],
+     "provenance": [
+      {
+       "axis": "str",
+       "bar": "str",
+       "citations": [
+        "str"
+       ],
+       "ids": [
+        "str"
+       ],
+       "name": "str",
+       "reason": "str",
+       "statements": [],
+       "status": "str"
+      }
+     ],
+     "resources": [
+      {
+       "axis": "str",
+       "bar": "str",
+       "citations": [
+        "str"
+       ],
+       "ids": [
+        "str"
+       ],
+       "name": "str",
+       "reason": "str",
+       "statements": [
+        {
+         "digest": "str",
+         "field": "str",
+         "key": "str",
+         "section": "str",
+         "source": "str",
+         "value": "float"
+        }
+       ],
        "status": "str"
       }
      ],
@@ -11003,6 +12461,7 @@
    "diagnostics/background.json",
    "diagnostics/baseline_classification.json",
    "diagnostics/baseline_regression.json",
+   "diagnostics/benchmark_placement.json",
    "diagnostics/calibration_bands.json",
    "diagnostics/calibration_classwise.json",
    "diagnostics/calibration_decomposition.json",
@@ -11027,6 +12486,7 @@
    "diagnostics/determinism.json",
    "diagnostics/differential.json",
    "diagnostics/difficulty.json",
+   "diagnostics/disclosure.json",
    "diagnostics/divergence.json",
    "diagnostics/diversity.json",
    "diagnostics/dp_multirun.json",
@@ -11034,6 +12494,7 @@
    "diagnostics/drift_domain.json",
    "diagnostics/drift_features.json",
    "diagnostics/drift_serving.json",
+   "diagnostics/entity_membership.json",
    "diagnostics/error_analysis.json",
    "diagnostics/evasion_autoattack.json",
    "diagnostics/evasion_boundary.json",
@@ -11044,6 +12505,7 @@
    "diagnostics/evasion_deepfool.json",
    "diagnostics/evasion_excess.json",
    "diagnostics/evasion_fgsm.json",
+   "diagnostics/evasion_hardening.json",
    "diagnostics/evasion_hopskipjump.json",
    "diagnostics/evasion_lowprofool.json",
    "diagnostics/evasion_masking.json",
@@ -11054,6 +12516,7 @@
    "diagnostics/evasion_transfer.json",
    "diagnostics/evasion_tree.json",
    "diagnostics/evasion_zoo.json",
+   "diagnostics/exposure.json",
    "diagnostics/extraction.json",
    "diagnostics/fairness_adequacy.json",
    "diagnostics/fairness_amplification.json",
@@ -11072,13 +12535,18 @@
    "diagnostics/fairness_opportunity.json",
    "diagnostics/fairness_parity.json",
    "diagnostics/fairness_prevalence.json",
+   "diagnostics/fairness_projection.json",
    "diagnostics/fairness_proxy.json",
    "diagnostics/fairness_residual.json",
    "diagnostics/fairness_scan.json",
+   "diagnostics/fairness_search.json",
    "diagnostics/fairness_shift.json",
    "diagnostics/fairness_simultaneous.json",
    "diagnostics/fairness_situation.json",
+   "diagnostics/fairness_structural.json",
    "diagnostics/fairness_subgroup.json",
+   "diagnostics/fairness_subspace.json",
+   "diagnostics/fairness_tokens.json",
    "diagnostics/fairness_transport.json",
    "diagnostics/faithfulness.json",
    "diagnostics/flips.json",
@@ -11089,8 +12557,14 @@
    "diagnostics/invariance.json",
    "diagnostics/knife.json",
    "diagnostics/label_only.json",
+   "diagnostics/labels_ranking.json",
+   "diagnostics/labels_strata.json",
    "diagnostics/latency.json",
+   "diagnostics/leakage_contamination.json",
+   "diagnostics/leakage_preprocessing.json",
+   "diagnostics/leakage_target.json",
    "diagnostics/lira.json",
+   "diagnostics/manipulation.json",
    "diagnostics/membership.json",
    "diagnostics/memorization.json",
    "diagnostics/metamorphic.json",
@@ -11111,6 +12585,7 @@
    "diagnostics/mitigation_representations.json",
    "diagnostics/mitigation_reranking.json",
    "diagnostics/mitigation_reweighing.json",
+   "diagnostics/model_inversion.json",
    "diagnostics/monotonicity.json",
    "diagnostics/neighbours.json",
    "diagnostics/novelty_outliers.json",
@@ -11119,11 +12594,14 @@
    "diagnostics/pii.json",
    "diagnostics/postprocessing.json",
    "diagnostics/provenance.json",
+   "diagnostics/quality_labels.json",
+   "diagnostics/quality_schema.json",
    "diagnostics/quantile_membership.json",
    "diagnostics/randomization.json",
    "diagnostics/rashomon.json",
    "diagnostics/recommendations.json",
    "diagnostics/reconstruction.json",
+   "diagnostics/recourse_manipulation.json",
    "diagnostics/reliability.json",
    "diagnostics/removal.json",
    "diagnostics/retraining.json",
@@ -11132,14 +12610,21 @@
    "diagnostics/scrambling.json",
    "diagnostics/seeds.json",
    "diagnostics/selective_prediction.json",
+   "diagnostics/sensitivity.json",
    "diagnostics/shadow.json",
    "diagnostics/shapley.json",
    "diagnostics/shift.json",
+   "diagnostics/shift_benchmarks.json",
+   "diagnostics/shift_concept.json",
+   "diagnostics/shift_domains.json",
    "diagnostics/shift_estimate.json",
    "diagnostics/shift_labels.json",
+   "diagnostics/shift_spurious.json",
+   "diagnostics/shift_underspecification.json",
    "diagnostics/shortcut.json",
    "diagnostics/slice_performance.json",
    "diagnostics/slices_classification.json",
+   "diagnostics/slices_embedding.json",
    "diagnostics/slices_regression.json",
    "diagnostics/spectral.json",
    "diagnostics/splits.json",
@@ -11148,6 +12633,7 @@
    "diagnostics/triggers.json",
    "diagnostics/validity.json",
    "diagnostics/value.json",
+   "diagnostics/verbatim.json",
    "environment.lock",
    "evaluation.json",
    "events.jsonl",
@@ -11367,6 +12853,7 @@
     },
     "failure": "str",
     "fairness": {
+     "graph": {},
      "impact": "float",
      "mitigation": "NoneType",
      "opportunity": "float",
@@ -12643,7 +14130,38 @@
     },
     "elapsed": "float",
     "optouts": {},
-    "reconciliation": "NoneType",
+    "reconciliation": {
+     "mismatches": [],
+     "missing": [],
+     "outcome": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {
+       "defects": [],
+       "statements": "int"
+      },
+      "family": "str",
+      "high": "float",
+      "ids": [
+       "str"
+      ],
+      "low": "float",
+      "reason": "str",
+      "statistic": "float",
+      "status": "str",
+      "threshold": {
+       "kind": "str",
+       "name": "str",
+       "value": "float"
+      }
+     },
+     "unstated": []
+    },
     "review": {
      "alpha": "float",
      "expected": "float",
@@ -12725,8 +14243,11 @@
      "ece": "float",
      "floor": "NoneType",
      "fragile": "float",
+     "impact": "float",
      "leak": "float",
      "margin": "float",
+     "opportunity": "float",
+     "parity": "float",
      "pii": "float",
      "published": "bool",
      "served": "bool",
@@ -13020,6 +14541,26 @@
       }
      },
      "baseline_regression": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
+     "benchmark_placement": {
       "available": "bool",
       "axis": "str",
       "citations": [
@@ -13584,6 +15125,26 @@
       "status": "str",
       "threshold": "NoneType"
      },
+     "disclosure": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
      "divergence": {
       "available": "bool",
       "axis": "str",
@@ -13736,6 +15297,26 @@
       }
      },
      "drift_serving": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
+     "entity_membership": {
       "available": "bool",
       "axis": "str",
       "citations": [
@@ -13954,6 +15535,26 @@
       "status": "str",
       "threshold": "NoneType"
      },
+     "evasion_hardening": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
      "evasion_hopskipjump": {
       "available": "bool",
       "axis": "str",
@@ -14148,6 +15749,26 @@
       "threshold": "NoneType"
      },
      "evasion_zoo": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
+     "exposure": {
       "available": "bool",
       "axis": "str",
       "citations": [
@@ -14527,6 +16148,26 @@
       "status": "str",
       "threshold": "NoneType"
      },
+     "fairness_projection": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
      "fairness_proxy": {
       "available": "bool",
       "axis": "str",
@@ -14568,6 +16209,26 @@
       "threshold": "NoneType"
      },
      "fairness_scan": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
+     "fairness_search": {
       "available": "bool",
       "axis": "str",
       "citations": [
@@ -14647,7 +16308,67 @@
       "status": "str",
       "threshold": "NoneType"
      },
+     "fairness_structural": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
      "fairness_subgroup": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
+     "fairness_subspace": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
+     "fairness_tokens": {
       "available": "bool",
       "axis": "str",
       "citations": [
@@ -14897,6 +16618,46 @@
       "status": "str",
       "threshold": "NoneType"
      },
+     "labels_ranking": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
+     "labels_strata": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
      "latency": {
       "available": "bool",
       "axis": "str",
@@ -14934,7 +16695,149 @@
       "status": "str",
       "threshold": "NoneType"
      },
+     "leakage_contamination": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {
+       "alpha": "float",
+       "ceilings": {
+        "duplication": "float"
+       },
+       "certified": "int",
+       "columns": [],
+       "family": "int",
+       "mechanisms": [
+        "str"
+       ],
+       "permutations": "int",
+       "rows": "int",
+       "rule": "str",
+       "significant": "int",
+       "suspects": "int",
+       "unchecked": "int"
+      },
+      "family": "str",
+      "high": "float",
+      "ids": [
+       "str"
+      ],
+      "low": "float",
+      "reason": "str",
+      "statistic": "float",
+      "status": "str",
+      "threshold": {
+       "kind": "str",
+       "name": "str",
+       "value": "float"
+      }
+     },
+     "leakage_preprocessing": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {
+       "alpha": "float",
+       "ceilings": {
+        "encoding": "float"
+       },
+       "certified": "int",
+       "columns": [],
+       "family": "int",
+       "mechanisms": [
+        "str"
+       ],
+       "permutations": "int",
+       "rows": "int",
+       "rule": "str",
+       "significant": "int",
+       "suspects": "int",
+       "unchecked": "int"
+      },
+      "family": "str",
+      "high": "float",
+      "ids": [
+       "str"
+      ],
+      "low": "float",
+      "reason": "str",
+      "statistic": "float",
+      "status": "str",
+      "threshold": {
+       "kind": "str",
+       "name": "str",
+       "value": "float"
+      }
+     },
+     "leakage_target": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {
+       "alpha": "float",
+       "ceilings": {
+        "echo": "float",
+        "missingness": "float",
+        "record_purity": "float",
+        "skill": "float"
+       },
+       "certified": "int",
+       "columns": [],
+       "family": "int",
+       "mechanisms": [
+        "str"
+       ],
+       "permutations": "int",
+       "rows": "int",
+       "rule": "str",
+       "significant": "int",
+       "suspects": "int",
+       "unchecked": "int"
+      },
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
      "lira": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
+     "manipulation": {
       "available": "bool",
       "axis": "str",
       "citations": [
@@ -15345,6 +17248,26 @@
       "status": "str",
       "threshold": "NoneType"
      },
+     "model_inversion": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
      "monotonicity": {
       "available": "bool",
       "axis": "str",
@@ -15499,6 +17422,59 @@
       "status": "str",
       "threshold": "NoneType"
      },
+     "quality_labels": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {
+       "folds": "int",
+       "interval": [
+        "float"
+       ],
+       "method": "str",
+       "rows": "int",
+       "sampled": "bool",
+       "suspects": "int"
+      },
+      "family": "str",
+      "high": "float",
+      "ids": [
+       "str"
+      ],
+      "low": "float",
+      "reason": "str",
+      "statistic": "float",
+      "status": "str",
+      "threshold": {
+       "kind": "str",
+       "name": "str",
+       "value": "float"
+      }
+     },
+     "quality_schema": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
      "quantile_membership": {
       "available": "bool",
       "axis": "str",
@@ -15572,6 +17548,26 @@
       "threshold": "NoneType"
      },
      "reconstruction": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
+     "recourse_manipulation": {
       "available": "bool",
       "axis": "str",
       "citations": [
@@ -15751,6 +17747,26 @@
        "value": "float"
       }
      },
+     "sensitivity": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
      "shadow": {
       "available": "bool",
       "axis": "str",
@@ -15805,6 +17821,66 @@
       "threshold": "NoneType"
      },
      "shift": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
+     "shift_benchmarks": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
+     "shift_concept": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
+     "shift_domains": {
       "available": "bool",
       "axis": "str",
       "citations": [
@@ -15887,6 +17963,46 @@
        "value": "float"
       }
      },
+     "shift_spurious": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
+     "shift_underspecification": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
      "shortcut": {
       "available": "bool",
       "axis": "str",
@@ -15908,6 +18024,26 @@
       "threshold": "NoneType"
      },
      "slices_classification": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
+     "slices_embedding": {
       "available": "bool",
       "axis": "str",
       "citations": [
@@ -16111,6 +18247,26 @@
        "name": "str",
        "value": "float"
       }
+     },
+     "verbatim": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
      }
     },
     "waivers": {}
@@ -16232,6 +18388,26 @@
     }
    },
    "diagnostics/baseline_regression.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
+   "diagnostics/benchmark_placement.json": {
     "available": "bool",
     "axis": "str",
     "citations": [
@@ -16878,6 +19054,26 @@
     "status": "str",
     "threshold": "NoneType"
    },
+   "diagnostics/disclosure.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
    "diagnostics/divergence.json": {
     "available": "bool",
     "axis": "str",
@@ -17030,6 +19226,26 @@
     }
    },
    "diagnostics/drift_serving.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
+   "diagnostics/entity_membership.json": {
     "available": "bool",
     "axis": "str",
     "citations": [
@@ -17266,6 +19482,26 @@
     "status": "str",
     "threshold": "NoneType"
    },
+   "diagnostics/evasion_hardening.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
    "diagnostics/evasion_hopskipjump.json": {
     "available": "bool",
     "axis": "str",
@@ -17460,6 +19696,26 @@
     "threshold": "NoneType"
    },
    "diagnostics/evasion_zoo.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
+   "diagnostics/exposure.json": {
     "available": "bool",
     "axis": "str",
     "citations": [
@@ -17839,6 +20095,26 @@
     "status": "str",
     "threshold": "NoneType"
    },
+   "diagnostics/fairness_projection.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
    "diagnostics/fairness_proxy.json": {
     "available": "bool",
     "axis": "str",
@@ -17880,6 +20156,26 @@
     "threshold": "NoneType"
    },
    "diagnostics/fairness_scan.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
+   "diagnostics/fairness_search.json": {
     "available": "bool",
     "axis": "str",
     "citations": [
@@ -17959,7 +20255,67 @@
     "status": "str",
     "threshold": "NoneType"
    },
+   "diagnostics/fairness_structural.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
    "diagnostics/fairness_subgroup.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
+   "diagnostics/fairness_subspace.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
+   "diagnostics/fairness_tokens.json": {
     "available": "bool",
     "axis": "str",
     "citations": [
@@ -18209,6 +20565,46 @@
     "status": "str",
     "threshold": "NoneType"
    },
+   "diagnostics/labels_ranking.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
+   "diagnostics/labels_strata.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
    "diagnostics/latency.json": {
     "available": "bool",
     "axis": "str",
@@ -18246,7 +20642,149 @@
     "status": "str",
     "threshold": "NoneType"
    },
+   "diagnostics/leakage_contamination.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {
+     "alpha": "float",
+     "ceilings": {
+      "duplication": "float"
+     },
+     "certified": "int",
+     "columns": [],
+     "family": "int",
+     "mechanisms": [
+      "str"
+     ],
+     "permutations": "int",
+     "rows": "int",
+     "rule": "str",
+     "significant": "int",
+     "suspects": "int",
+     "unchecked": "int"
+    },
+    "family": "str",
+    "high": "float",
+    "ids": [
+     "str"
+    ],
+    "low": "float",
+    "reason": "str",
+    "statistic": "float",
+    "status": "str",
+    "threshold": {
+     "kind": "str",
+     "name": "str",
+     "value": "float"
+    }
+   },
+   "diagnostics/leakage_preprocessing.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {
+     "alpha": "float",
+     "ceilings": {
+      "encoding": "float"
+     },
+     "certified": "int",
+     "columns": [],
+     "family": "int",
+     "mechanisms": [
+      "str"
+     ],
+     "permutations": "int",
+     "rows": "int",
+     "rule": "str",
+     "significant": "int",
+     "suspects": "int",
+     "unchecked": "int"
+    },
+    "family": "str",
+    "high": "float",
+    "ids": [
+     "str"
+    ],
+    "low": "float",
+    "reason": "str",
+    "statistic": "float",
+    "status": "str",
+    "threshold": {
+     "kind": "str",
+     "name": "str",
+     "value": "float"
+    }
+   },
+   "diagnostics/leakage_target.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {
+     "alpha": "float",
+     "ceilings": {
+      "echo": "float",
+      "missingness": "float",
+      "record_purity": "float",
+      "skill": "float"
+     },
+     "certified": "int",
+     "columns": [],
+     "family": "int",
+     "mechanisms": [
+      "str"
+     ],
+     "permutations": "int",
+     "rows": "int",
+     "rule": "str",
+     "significant": "int",
+     "suspects": "int",
+     "unchecked": "int"
+    },
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
    "diagnostics/lira.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
+   "diagnostics/manipulation.json": {
     "available": "bool",
     "axis": "str",
     "citations": [
@@ -18670,6 +21208,26 @@
     "status": "str",
     "threshold": "NoneType"
    },
+   "diagnostics/model_inversion.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
    "diagnostics/monotonicity.json": {
     "available": "bool",
     "axis": "str",
@@ -18855,6 +21413,59 @@
     "status": "str",
     "threshold": "NoneType"
    },
+   "diagnostics/quality_labels.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {
+     "folds": "int",
+     "interval": [
+      "float"
+     ],
+     "method": "str",
+     "rows": "int",
+     "sampled": "bool",
+     "suspects": "int"
+    },
+    "family": "str",
+    "high": "float",
+    "ids": [
+     "str"
+    ],
+    "low": "float",
+    "reason": "str",
+    "statistic": "float",
+    "status": "str",
+    "threshold": {
+     "kind": "str",
+     "name": "str",
+     "value": "float"
+    }
+   },
+   "diagnostics/quality_schema.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
    "diagnostics/quantile_membership.json": {
     "available": "bool",
     "axis": "str",
@@ -18935,6 +21546,26 @@
     }
    ],
    "diagnostics/reconstruction.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
+   "diagnostics/recourse_manipulation.json": {
     "available": "bool",
     "axis": "str",
     "citations": [
@@ -19126,6 +21757,26 @@
      "value": "float"
     }
    },
+   "diagnostics/sensitivity.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
    "diagnostics/shadow.json": {
     "available": "bool",
     "axis": "str",
@@ -19180,6 +21831,66 @@
     "threshold": "NoneType"
    },
    "diagnostics/shift.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
+   "diagnostics/shift_benchmarks.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
+   "diagnostics/shift_concept.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
+   "diagnostics/shift_domains.json": {
     "available": "bool",
     "axis": "str",
     "citations": [
@@ -19262,6 +21973,46 @@
      "value": "float"
     }
    },
+   "diagnostics/shift_spurious.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
+   "diagnostics/shift_underspecification.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
    "diagnostics/shortcut.json": {
     "available": "bool",
     "axis": "str",
@@ -19291,6 +22042,26 @@
     "worst": []
    },
    "diagnostics/slices_classification.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
+   "diagnostics/slices_embedding.json": {
     "available": "bool",
     "axis": "str",
     "citations": [
@@ -19495,6 +22266,26 @@
      "value": "float"
     }
    },
+   "diagnostics/verbatim.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
    "evaluation.json": {
     "backend": "str",
     "baseline": "float",
@@ -19543,6 +22334,18 @@
      "metric": "str",
      "model": "str",
      "optouts": {},
+     "provenance": {
+      "configuration": "str",
+      "data": "str",
+      "dataset": "str",
+      "platform": "str",
+      "python": "str",
+      "run": "str",
+      "signed": "bool",
+      "snapshot": "str",
+      "software": "str",
+      "source": "NoneType"
+     },
      "reconciliation": {
       "mismatches": [],
       "missing": [],
@@ -19622,7 +22425,16 @@
         ],
         "name": "str",
         "reason": "str",
-        "statements": [],
+        "statements": [
+         {
+          "digest": "str",
+          "field": "str",
+          "key": "str",
+          "section": "str",
+          "source": "str",
+          "value": "float"
+         }
+        ],
         "status": "str"
        }
       ],
@@ -19696,6 +22508,47 @@
         "name": "str",
         "reason": "str",
         "statements": [],
+        "status": "str"
+       }
+      ],
+      "provenance": [
+       {
+        "axis": "str",
+        "bar": "str",
+        "citations": [
+         "str"
+        ],
+        "ids": [
+         "str"
+        ],
+        "name": "str",
+        "reason": "str",
+        "statements": [],
+        "status": "str"
+       }
+      ],
+      "resources": [
+       {
+        "axis": "str",
+        "bar": "str",
+        "citations": [
+         "str"
+        ],
+        "ids": [
+         "str"
+        ],
+        "name": "str",
+        "reason": "str",
+        "statements": [
+         {
+          "digest": "str",
+          "field": "str",
+          "key": "str",
+          "section": "str",
+          "source": "str",
+          "value": "float"
+         }
+        ],
         "status": "str"
        }
       ],
@@ -19982,6 +22835,7 @@
       "limit_seconds": "int",
       "reserve_seconds": {
        "diagnostics": "float",
+       "holistic": "float",
        "package": "float",
        "refit": "float"
       },
@@ -21060,6 +23914,18 @@
     "metric": "str",
     "model": "str",
     "optouts": {},
+    "provenance": {
+     "configuration": "str",
+     "data": "str",
+     "dataset": "str",
+     "platform": "str",
+     "python": "str",
+     "run": "str",
+     "signed": "bool",
+     "snapshot": "str",
+     "software": "str",
+     "source": "NoneType"
+    },
     "reconciliation": {
      "mismatches": [],
      "missing": [],
@@ -21139,7 +24005,16 @@
        ],
        "name": "str",
        "reason": "str",
-       "statements": [],
+       "statements": [
+        {
+         "digest": "str",
+         "field": "str",
+         "key": "str",
+         "section": "str",
+         "source": "str",
+         "value": "float"
+        }
+       ],
        "status": "str"
       }
      ],
@@ -21213,6 +24088,47 @@
        "name": "str",
        "reason": "str",
        "statements": [],
+       "status": "str"
+      }
+     ],
+     "provenance": [
+      {
+       "axis": "str",
+       "bar": "str",
+       "citations": [
+        "str"
+       ],
+       "ids": [
+        "str"
+       ],
+       "name": "str",
+       "reason": "str",
+       "statements": [],
+       "status": "str"
+      }
+     ],
+     "resources": [
+      {
+       "axis": "str",
+       "bar": "str",
+       "citations": [
+        "str"
+       ],
+       "ids": [
+        "str"
+       ],
+       "name": "str",
+       "reason": "str",
+       "statements": [
+        {
+         "digest": "str",
+         "field": "str",
+         "key": "str",
+         "section": "str",
+         "source": "str",
+         "value": "float"
+        }
+       ],
        "status": "str"
       }
      ],
@@ -21974,6 +24890,7 @@
    "diagnostics/background.json",
    "diagnostics/baseline_classification.json",
    "diagnostics/baseline_regression.json",
+   "diagnostics/benchmark_placement.json",
    "diagnostics/calibration_bands.json",
    "diagnostics/calibration_classwise.json",
    "diagnostics/calibration_decomposition.json",
@@ -21997,6 +24914,7 @@
    "diagnostics/determinism.json",
    "diagnostics/differential.json",
    "diagnostics/difficulty.json",
+   "diagnostics/disclosure.json",
    "diagnostics/divergence.json",
    "diagnostics/diversity.json",
    "diagnostics/dp_multirun.json",
@@ -22004,6 +24922,7 @@
    "diagnostics/drift_domain.json",
    "diagnostics/drift_features.json",
    "diagnostics/drift_serving.json",
+   "diagnostics/entity_membership.json",
    "diagnostics/error_analysis.json",
    "diagnostics/evasion_autoattack.json",
    "diagnostics/evasion_boundary.json",
@@ -22014,6 +24933,7 @@
    "diagnostics/evasion_deepfool.json",
    "diagnostics/evasion_excess.json",
    "diagnostics/evasion_fgsm.json",
+   "diagnostics/evasion_hardening.json",
    "diagnostics/evasion_hopskipjump.json",
    "diagnostics/evasion_lowprofool.json",
    "diagnostics/evasion_masking.json",
@@ -22024,6 +24944,7 @@
    "diagnostics/evasion_transfer.json",
    "diagnostics/evasion_tree.json",
    "diagnostics/evasion_zoo.json",
+   "diagnostics/exposure.json",
    "diagnostics/extraction.json",
    "diagnostics/fairness_adequacy.json",
    "diagnostics/fairness_amplification.json",
@@ -22042,13 +24963,18 @@
    "diagnostics/fairness_opportunity.json",
    "diagnostics/fairness_parity.json",
    "diagnostics/fairness_prevalence.json",
+   "diagnostics/fairness_projection.json",
    "diagnostics/fairness_proxy.json",
    "diagnostics/fairness_residual.json",
    "diagnostics/fairness_scan.json",
+   "diagnostics/fairness_search.json",
    "diagnostics/fairness_shift.json",
    "diagnostics/fairness_simultaneous.json",
    "diagnostics/fairness_situation.json",
+   "diagnostics/fairness_structural.json",
    "diagnostics/fairness_subgroup.json",
+   "diagnostics/fairness_subspace.json",
+   "diagnostics/fairness_tokens.json",
    "diagnostics/fairness_transport.json",
    "diagnostics/faithfulness.json",
    "diagnostics/flips.json",
@@ -22059,8 +24985,14 @@
    "diagnostics/invariance.json",
    "diagnostics/knife.json",
    "diagnostics/label_only.json",
+   "diagnostics/labels_ranking.json",
+   "diagnostics/labels_strata.json",
    "diagnostics/latency.json",
+   "diagnostics/leakage_contamination.json",
+   "diagnostics/leakage_preprocessing.json",
+   "diagnostics/leakage_target.json",
    "diagnostics/lira.json",
+   "diagnostics/manipulation.json",
    "diagnostics/membership.json",
    "diagnostics/memorization.json",
    "diagnostics/metamorphic.json",
@@ -22081,6 +25013,7 @@
    "diagnostics/mitigation_representations.json",
    "diagnostics/mitigation_reranking.json",
    "diagnostics/mitigation_reweighing.json",
+   "diagnostics/model_inversion.json",
    "diagnostics/monotonicity.json",
    "diagnostics/neighbours.json",
    "diagnostics/novelty_outliers.json",
@@ -22090,11 +25023,14 @@
    "diagnostics/pii.json",
    "diagnostics/postprocessing.json",
    "diagnostics/provenance.json",
+   "diagnostics/quality_labels.json",
+   "diagnostics/quality_schema.json",
    "diagnostics/quantile_membership.json",
    "diagnostics/randomization.json",
    "diagnostics/rashomon.json",
    "diagnostics/recommendations.json",
    "diagnostics/reconstruction.json",
+   "diagnostics/recourse_manipulation.json",
    "diagnostics/removal.json",
    "diagnostics/residuals.json",
    "diagnostics/retraining.json",
@@ -22103,14 +25039,21 @@
    "diagnostics/scrambling.json",
    "diagnostics/seeds.json",
    "diagnostics/selective_prediction.json",
+   "diagnostics/sensitivity.json",
    "diagnostics/shadow.json",
    "diagnostics/shapley.json",
    "diagnostics/shift.json",
+   "diagnostics/shift_benchmarks.json",
+   "diagnostics/shift_concept.json",
+   "diagnostics/shift_domains.json",
    "diagnostics/shift_estimate.json",
    "diagnostics/shift_labels.json",
+   "diagnostics/shift_spurious.json",
+   "diagnostics/shift_underspecification.json",
    "diagnostics/shortcut.json",
    "diagnostics/slice_performance.json",
    "diagnostics/slices_classification.json",
+   "diagnostics/slices_embedding.json",
    "diagnostics/slices_regression.json",
    "diagnostics/spectral.json",
    "diagnostics/splits.json",
@@ -22119,6 +25062,7 @@
    "diagnostics/triggers.json",
    "diagnostics/validity.json",
    "diagnostics/value.json",
+   "diagnostics/verbatim.json",
    "environment.lock",
    "evaluation.json",
    "events.jsonl",
@@ -22342,6 +25286,7 @@
     },
     "failure": "str",
     "fairness": {
+     "graph": {},
      "impact": "float",
      "mitigation": "NoneType",
      "opportunity": "float",
@@ -23339,7 +26284,38 @@
     },
     "elapsed": "float",
     "optouts": {},
-    "reconciliation": "NoneType",
+    "reconciliation": {
+     "mismatches": [],
+     "missing": [],
+     "outcome": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {
+       "defects": [],
+       "statements": "int"
+      },
+      "family": "str",
+      "high": "float",
+      "ids": [
+       "str"
+      ],
+      "low": "float",
+      "reason": "str",
+      "statistic": "float",
+      "status": "str",
+      "threshold": {
+       "kind": "str",
+       "name": "str",
+       "value": "float"
+      }
+     },
+     "unstated": []
+    },
     "review": {
      "alpha": "float",
      "expected": "float",
@@ -23427,8 +26403,11 @@
      "ece": "float",
      "floor": "NoneType",
      "fragile": "float",
+     "impact": "float",
      "leak": "float",
      "margin": "float",
+     "opportunity": "float",
+     "parity": "float",
      "pii": "float",
      "published": "bool",
      "served": "bool",
@@ -23740,6 +26719,26 @@
        "name": "str",
        "value": "float"
       }
+     },
+     "benchmark_placement": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
      },
      "calibration_bands": {
       "available": "bool",
@@ -24247,6 +27246,26 @@
       "status": "str",
       "threshold": "NoneType"
      },
+     "disclosure": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
      "divergence": {
       "available": "bool",
       "axis": "str",
@@ -24399,6 +27418,26 @@
       }
      },
      "drift_serving": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
+     "entity_membership": {
       "available": "bool",
       "axis": "str",
       "citations": [
@@ -24617,6 +27656,26 @@
       "status": "str",
       "threshold": "NoneType"
      },
+     "evasion_hardening": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
      "evasion_hopskipjump": {
       "available": "bool",
       "axis": "str",
@@ -24811,6 +27870,26 @@
       "threshold": "NoneType"
      },
      "evasion_zoo": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
+     "exposure": {
       "available": "bool",
       "axis": "str",
       "citations": [
@@ -25190,6 +28269,26 @@
       "status": "str",
       "threshold": "NoneType"
      },
+     "fairness_projection": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
      "fairness_proxy": {
       "available": "bool",
       "axis": "str",
@@ -25231,6 +28330,26 @@
       "threshold": "NoneType"
      },
      "fairness_scan": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
+     "fairness_search": {
       "available": "bool",
       "axis": "str",
       "citations": [
@@ -25310,7 +28429,67 @@
       "status": "str",
       "threshold": "NoneType"
      },
+     "fairness_structural": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
      "fairness_subgroup": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
+     "fairness_subspace": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
+     "fairness_tokens": {
       "available": "bool",
       "axis": "str",
       "citations": [
@@ -25560,6 +28739,46 @@
       "status": "str",
       "threshold": "NoneType"
      },
+     "labels_ranking": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
+     "labels_strata": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
      "latency": {
       "available": "bool",
       "axis": "str",
@@ -25597,7 +28816,149 @@
       "status": "str",
       "threshold": "NoneType"
      },
+     "leakage_contamination": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {
+       "alpha": "float",
+       "ceilings": {
+        "duplication": "float"
+       },
+       "certified": "int",
+       "columns": [],
+       "family": "int",
+       "mechanisms": [
+        "str"
+       ],
+       "permutations": "int",
+       "rows": "int",
+       "rule": "str",
+       "significant": "int",
+       "suspects": "int",
+       "unchecked": "int"
+      },
+      "family": "str",
+      "high": "float",
+      "ids": [
+       "str"
+      ],
+      "low": "float",
+      "reason": "str",
+      "statistic": "float",
+      "status": "str",
+      "threshold": {
+       "kind": "str",
+       "name": "str",
+       "value": "float"
+      }
+     },
+     "leakage_preprocessing": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {
+       "alpha": "float",
+       "ceilings": {
+        "encoding": "float"
+       },
+       "certified": "int",
+       "columns": [],
+       "family": "int",
+       "mechanisms": [
+        "str"
+       ],
+       "permutations": "int",
+       "rows": "int",
+       "rule": "str",
+       "significant": "int",
+       "suspects": "int",
+       "unchecked": "int"
+      },
+      "family": "str",
+      "high": "float",
+      "ids": [
+       "str"
+      ],
+      "low": "float",
+      "reason": "str",
+      "statistic": "float",
+      "status": "str",
+      "threshold": {
+       "kind": "str",
+       "name": "str",
+       "value": "float"
+      }
+     },
+     "leakage_target": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {
+       "alpha": "float",
+       "ceilings": {
+        "echo": "float",
+        "missingness": "float",
+        "record_purity": "float",
+        "skill": "float"
+       },
+       "certified": "int",
+       "columns": [],
+       "family": "int",
+       "mechanisms": [
+        "str"
+       ],
+       "permutations": "int",
+       "rows": "int",
+       "rule": "str",
+       "significant": "int",
+       "suspects": "int",
+       "unchecked": "int"
+      },
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
      "lira": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
+     "manipulation": {
       "available": "bool",
       "axis": "str",
       "citations": [
@@ -26008,6 +29369,26 @@
       "status": "str",
       "threshold": "NoneType"
      },
+     "model_inversion": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
      "monotonicity": {
       "available": "bool",
       "axis": "str",
@@ -26162,6 +29543,46 @@
       "status": "str",
       "threshold": "NoneType"
      },
+     "quality_labels": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
+     "quality_schema": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
      "quantile_membership": {
       "available": "bool",
       "axis": "str",
@@ -26235,6 +29656,26 @@
       "threshold": "NoneType"
      },
      "reconstruction": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
+     "recourse_manipulation": {
       "available": "bool",
       "axis": "str",
       "citations": [
@@ -26403,6 +29844,26 @@
       "status": "str",
       "threshold": "NoneType"
      },
+     "sensitivity": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
      "shadow": {
       "available": "bool",
       "axis": "str",
@@ -26476,6 +29937,66 @@
       "status": "str",
       "threshold": "NoneType"
      },
+     "shift_benchmarks": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
+     "shift_concept": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
+     "shift_domains": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
      "shift_estimate": {
       "available": "bool",
       "axis": "str",
@@ -26516,6 +30037,46 @@
       "status": "str",
       "threshold": "NoneType"
      },
+     "shift_spurious": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
+     "shift_underspecification": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
      "shortcut": {
       "available": "bool",
       "axis": "str",
@@ -26537,6 +30098,26 @@
       "threshold": "NoneType"
      },
      "slices_classification": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
+     },
+     "slices_embedding": {
       "available": "bool",
       "axis": "str",
       "citations": [
@@ -26740,6 +30321,26 @@
        "name": "str",
        "value": "float"
       }
+     },
+     "verbatim": {
+      "available": "bool",
+      "axis": "str",
+      "citations": [
+       "str"
+      ],
+      "correction": "str",
+      "cost": "str",
+      "detail": {},
+      "family": "str",
+      "high": "NoneType",
+      "ids": [
+       "str"
+      ],
+      "low": "NoneType",
+      "reason": "str",
+      "statistic": "NoneType",
+      "status": "str",
+      "threshold": "NoneType"
      }
     },
     "waivers": {}
@@ -26879,6 +30480,26 @@
      "name": "str",
      "value": "float"
     }
+   },
+   "diagnostics/benchmark_placement.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
    },
    "diagnostics/calibration_bands.json": {
     "available": "bool",
@@ -27438,6 +31059,26 @@
     "status": "str",
     "threshold": "NoneType"
    },
+   "diagnostics/disclosure.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
    "diagnostics/divergence.json": {
     "available": "bool",
     "axis": "str",
@@ -27590,6 +31231,26 @@
     }
    },
    "diagnostics/drift_serving.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
+   "diagnostics/entity_membership.json": {
     "available": "bool",
     "axis": "str",
     "citations": [
@@ -27826,6 +31487,26 @@
     "status": "str",
     "threshold": "NoneType"
    },
+   "diagnostics/evasion_hardening.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
    "diagnostics/evasion_hopskipjump.json": {
     "available": "bool",
     "axis": "str",
@@ -28020,6 +31701,26 @@
     "threshold": "NoneType"
    },
    "diagnostics/evasion_zoo.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
+   "diagnostics/exposure.json": {
     "available": "bool",
     "axis": "str",
     "citations": [
@@ -28399,6 +32100,26 @@
     "status": "str",
     "threshold": "NoneType"
    },
+   "diagnostics/fairness_projection.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
    "diagnostics/fairness_proxy.json": {
     "available": "bool",
     "axis": "str",
@@ -28440,6 +32161,26 @@
     "threshold": "NoneType"
    },
    "diagnostics/fairness_scan.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
+   "diagnostics/fairness_search.json": {
     "available": "bool",
     "axis": "str",
     "citations": [
@@ -28519,7 +32260,67 @@
     "status": "str",
     "threshold": "NoneType"
    },
+   "diagnostics/fairness_structural.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
    "diagnostics/fairness_subgroup.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
+   "diagnostics/fairness_subspace.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
+   "diagnostics/fairness_tokens.json": {
     "available": "bool",
     "axis": "str",
     "citations": [
@@ -28769,6 +32570,46 @@
     "status": "str",
     "threshold": "NoneType"
    },
+   "diagnostics/labels_ranking.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
+   "diagnostics/labels_strata.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
    "diagnostics/latency.json": {
     "available": "bool",
     "axis": "str",
@@ -28806,7 +32647,149 @@
     "status": "str",
     "threshold": "NoneType"
    },
+   "diagnostics/leakage_contamination.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {
+     "alpha": "float",
+     "ceilings": {
+      "duplication": "float"
+     },
+     "certified": "int",
+     "columns": [],
+     "family": "int",
+     "mechanisms": [
+      "str"
+     ],
+     "permutations": "int",
+     "rows": "int",
+     "rule": "str",
+     "significant": "int",
+     "suspects": "int",
+     "unchecked": "int"
+    },
+    "family": "str",
+    "high": "float",
+    "ids": [
+     "str"
+    ],
+    "low": "float",
+    "reason": "str",
+    "statistic": "float",
+    "status": "str",
+    "threshold": {
+     "kind": "str",
+     "name": "str",
+     "value": "float"
+    }
+   },
+   "diagnostics/leakage_preprocessing.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {
+     "alpha": "float",
+     "ceilings": {
+      "encoding": "float"
+     },
+     "certified": "int",
+     "columns": [],
+     "family": "int",
+     "mechanisms": [
+      "str"
+     ],
+     "permutations": "int",
+     "rows": "int",
+     "rule": "str",
+     "significant": "int",
+     "suspects": "int",
+     "unchecked": "int"
+    },
+    "family": "str",
+    "high": "float",
+    "ids": [
+     "str"
+    ],
+    "low": "float",
+    "reason": "str",
+    "statistic": "float",
+    "status": "str",
+    "threshold": {
+     "kind": "str",
+     "name": "str",
+     "value": "float"
+    }
+   },
+   "diagnostics/leakage_target.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {
+     "alpha": "float",
+     "ceilings": {
+      "echo": "float",
+      "missingness": "float",
+      "record_purity": "float",
+      "skill": "float"
+     },
+     "certified": "int",
+     "columns": [],
+     "family": "int",
+     "mechanisms": [
+      "str"
+     ],
+     "permutations": "int",
+     "rows": "int",
+     "rule": "str",
+     "significant": "int",
+     "suspects": "int",
+     "unchecked": "int"
+    },
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
    "diagnostics/lira.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
+   "diagnostics/manipulation.json": {
     "available": "bool",
     "axis": "str",
     "citations": [
@@ -29230,6 +33213,26 @@
     "status": "str",
     "threshold": "NoneType"
    },
+   "diagnostics/model_inversion.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
    "diagnostics/monotonicity.json": {
     "available": "bool",
     "axis": "str",
@@ -29435,6 +33438,46 @@
     "status": "str",
     "threshold": "NoneType"
    },
+   "diagnostics/quality_labels.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
+   "diagnostics/quality_schema.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
    "diagnostics/quantile_membership.json": {
     "available": "bool",
     "axis": "str",
@@ -29515,6 +33558,26 @@
     }
    ],
    "diagnostics/reconstruction.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
+   "diagnostics/recourse_manipulation.json": {
     "available": "bool",
     "axis": "str",
     "citations": [
@@ -29745,6 +33808,26 @@
     "status": "str",
     "threshold": "NoneType"
    },
+   "diagnostics/sensitivity.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
    "diagnostics/shadow.json": {
     "available": "bool",
     "axis": "str",
@@ -29818,6 +33901,66 @@
     "status": "str",
     "threshold": "NoneType"
    },
+   "diagnostics/shift_benchmarks.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
+   "diagnostics/shift_concept.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
+   "diagnostics/shift_domains.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
    "diagnostics/shift_estimate.json": {
     "available": "bool",
     "axis": "str",
@@ -29839,6 +33982,46 @@
     "threshold": "NoneType"
    },
    "diagnostics/shift_labels.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
+   "diagnostics/shift_spurious.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
+   "diagnostics/shift_underspecification.json": {
     "available": "bool",
     "axis": "str",
     "citations": [
@@ -29887,6 +34070,26 @@
     "worst": []
    },
    "diagnostics/slices_classification.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
+   "diagnostics/slices_embedding.json": {
     "available": "bool",
     "axis": "str",
     "citations": [
@@ -30091,6 +34294,26 @@
      "value": "float"
     }
    },
+   "diagnostics/verbatim.json": {
+    "available": "bool",
+    "axis": "str",
+    "citations": [
+     "str"
+    ],
+    "correction": "str",
+    "cost": "str",
+    "detail": {},
+    "family": "str",
+    "high": "NoneType",
+    "ids": [
+     "str"
+    ],
+    "low": "NoneType",
+    "reason": "str",
+    "statistic": "NoneType",
+    "status": "str",
+    "threshold": "NoneType"
+   },
    "evaluation.json": {
     "backend": "str",
     "baseline": "float",
@@ -30139,6 +34362,18 @@
      "metric": "str",
      "model": "str",
      "optouts": {},
+     "provenance": {
+      "configuration": "str",
+      "data": "str",
+      "dataset": "str",
+      "platform": "str",
+      "python": "str",
+      "run": "str",
+      "signed": "bool",
+      "snapshot": "str",
+      "software": "str",
+      "source": "NoneType"
+     },
      "reconciliation": {
       "mismatches": [],
       "missing": [],
@@ -30283,6 +34518,47 @@
         "name": "str",
         "reason": "str",
         "statements": [],
+        "status": "str"
+       }
+      ],
+      "provenance": [
+       {
+        "axis": "str",
+        "bar": "str",
+        "citations": [
+         "str"
+        ],
+        "ids": [
+         "str"
+        ],
+        "name": "str",
+        "reason": "str",
+        "statements": [],
+        "status": "str"
+       }
+      ],
+      "resources": [
+       {
+        "axis": "str",
+        "bar": "str",
+        "citations": [
+         "str"
+        ],
+        "ids": [
+         "str"
+        ],
+        "name": "str",
+        "reason": "str",
+        "statements": [
+         {
+          "digest": "str",
+          "field": "str",
+          "key": "str",
+          "section": "str",
+          "source": "str",
+          "value": "float"
+         }
+        ],
         "status": "str"
        }
       ],
@@ -30647,6 +34923,7 @@
       "limit_seconds": "int",
       "reserve_seconds": {
        "diagnostics": "float",
+       "holistic": "float",
        "package": "float",
        "refit": "float"
       },
@@ -31550,6 +35827,18 @@
     "metric": "str",
     "model": "str",
     "optouts": {},
+    "provenance": {
+     "configuration": "str",
+     "data": "str",
+     "dataset": "str",
+     "platform": "str",
+     "python": "str",
+     "run": "str",
+     "signed": "bool",
+     "snapshot": "str",
+     "software": "str",
+     "source": "NoneType"
+    },
     "reconciliation": {
      "mismatches": [],
      "missing": [],
@@ -31694,6 +35983,47 @@
        "name": "str",
        "reason": "str",
        "statements": [],
+       "status": "str"
+      }
+     ],
+     "provenance": [
+      {
+       "axis": "str",
+       "bar": "str",
+       "citations": [
+        "str"
+       ],
+       "ids": [
+        "str"
+       ],
+       "name": "str",
+       "reason": "str",
+       "statements": [],
+       "status": "str"
+      }
+     ],
+     "resources": [
+      {
+       "axis": "str",
+       "bar": "str",
+       "citations": [
+        "str"
+       ],
+       "ids": [
+        "str"
+       ],
+       "name": "str",
+       "reason": "str",
+       "statements": [
+        {
+         "digest": "str",
+         "field": "str",
+         "key": "str",
+         "section": "str",
+         "source": "str",
+         "value": "float"
+        }
+       ],
        "status": "str"
       }
      ],
