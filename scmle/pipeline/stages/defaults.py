@@ -14,7 +14,7 @@ untouched.
 """
 
 import abc
-from collections.abc import Iterator
+from collections.abc import Generator
 import contextlib
 import dataclasses
 import logging
@@ -145,7 +145,7 @@ class Sealer:
     stage: str
 
     @contextlib.contextmanager
-    def guard(self, board: Any) -> Iterator[None]:
+    def guard(self, board: Any) -> Generator[None, None, None]:
         """Puts a `Seal` in place of the locked set while the stage runs.
 
         A board with no partition yet holds no locked set, so nothing is
@@ -435,10 +435,17 @@ class Confined:
         Returns:
             `item` itself when it is confined already, else a stage of
             `derive(type(item))` holding the item's attributes.
+
+        Raises:
+            ScmleError: If the derived class does not run `Confined`, which
+                `derive` always makes it do.
         """
         if isinstance(item, Confined):
             return item
         stage = object.__new__(cls.derive(type(item)))
+        if not isinstance(stage, Confined):
+            logger.error("a derived stage class does not run confined")
+            raise errors.ScmleError("a derived stage class is not confined")
         stage.absorb(item)
         return stage
 

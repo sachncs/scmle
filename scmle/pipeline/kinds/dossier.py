@@ -311,7 +311,7 @@ class Curation:
             card=card,
             path=cast("str", path),
             signature=Signature.decode(layout.get("signature")).value,
-            version=version,
+            version=cast("int", version),
         )
         digest = layout.get("digest")
         if digest is not None:

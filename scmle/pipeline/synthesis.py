@@ -84,6 +84,7 @@ from scmle.assurance.ingest.synthesize import grammar
 from scmle.assurance.ingest.synthesize import selection
 from scmle.contracts import errors
 from scmle.contracts import records
+from scmle.contracts.records import Layout
 from scmle.data.readers import connectors
 from scmle.data.relational import aggregation
 from scmle.data.relational import engine
@@ -146,7 +147,7 @@ class Output:
 
     @classmethod
     def deliver(
-        cls, found: Any, table: Any, report: records.Layout | None, summary: Any
+        cls, found: Any, table: Any, report: Layout | None, summary: Any
     ) -> Self:
         """Packs the synthesized features with the documents describing them.
 
@@ -427,15 +428,15 @@ class Agreement:
         named = zip(tables, sources, extracts, strict=True)
         known = [(t, s, x) for t, s, x in named if t is not None]
         layout = schema.Schema(
-            tables=tuple(t for t, s, x in known),
+            tables=tuple(entry[0] for entry in known),
             links=tuple(
                 schema.Link.declare(
                     table=t.name, key=s.view.key, target=s.anchor
                 )
-                for t, s, x in known
+                for t, s in (entry[:2] for entry in known)
             ),
         )
-        built = engine.Engine(layout, {t.name: x for t, s, x in known})
+        built = engine.Engine(layout, {k[0].name: k[2] for k in known})
         computed = built.features(targets, self.moment, aggregates, spec.lag)
         differ = [
             f.name

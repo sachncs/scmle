@@ -227,9 +227,8 @@ class Clustering:
         stable = [c for c in candidates if c.stability >= STABLE_ARI]
         pool = stable or list(candidates)
         best = max(pool, key=lambda c: c.silhouette)
-        method, ignored, labels = next(
-            item for item in scored if item[1] is best
-        )
+        chosen = next(item for item in scored if item[1] is best)
+        method, labels = chosen[0], chosen[2]
         logger.info(
             "clustering chose %s at %d clusters from %d candidates "
             "(stable: %s)",

@@ -15,9 +15,9 @@ from scmle.causal.identification import battery
 from scmle.causal.identification import select
 from scmle.causal.identification import tier
 import scmle.causal.identification.certified
-from scmle.causal.identification.run import adjustment  # noqa: F401 -- defining the strategies registers them in `Estimator.strategies`
-from scmle.causal.identification.run import exogeneity  # noqa: F401 -- defining the strategies registers them in `Estimator.strategies`
-from scmle.causal.identification.run import panel  # noqa: F401 -- defining the strategies registers them in `Estimator.strategies`
+from scmle.causal.identification.run import adjustment
+from scmle.causal.identification.run import exogeneity
+from scmle.causal.identification.run import panel
 from scmle.causal.identification.run.documents import Outcome
 from scmle.causal.identification.run.estimator import Est
 from scmle.causal.identification.run.estimator import Estimator
@@ -25,6 +25,10 @@ from scmle.causal.identification.run.strata import Strata
 from scmle.contracts import qualification
 
 logger = logging.getLogger(__name__)
+
+REGISTERED = (adjustment, exogeneity, panel)
+"""Modules imported for their side effect: defining the strategies registers
+them in `Estimator.strategies`."""
 
 NOT_ESTIMATED = (
     "no estimate was computed on the confirmation set: it was not available "
@@ -221,7 +225,7 @@ class Trial:
         if checks is not None:
             report["dag"] = dict(checks)
         if subgroups is not None:
-            report["subgroups"] = subgroups
+            report["subgroups"] = dict(subgroups)
         return report
 
     def confirm(

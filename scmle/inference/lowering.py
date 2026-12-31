@@ -251,7 +251,7 @@ class Node:
             [numpy.resize(numpy.asarray(c, dtype=object), rows) for c in levels]
         )
         plain = preprocessing.OneHotEncoder(
-            categories=levels,
+            categories=levels,  # pyright: ignore[reportArgumentType]  # scikit-learn ships no stubs, so the parameter is typed as its default "auto"
             handle_unknown="ignore",
             sparse_output=encoder.sparse_output,
             dtype=encoder.dtype,
@@ -298,7 +298,7 @@ class Chain(Node):
         """
         last = Node.wrap(self.step.steps[-1][1])
         if last.groups() and all(
-            Node.wrap(s).prepared() for ignored, s in self.step.steps[:-1]
+            Node.wrap(pair[1]).prepared() for pair in self.step.steps[:-1]
         ):
             return last.step
         return None
@@ -317,7 +317,7 @@ class Chain(Node):
         Returns:
             Every step, in order.
         """
-        return [Node.wrap(step) for ignored, step in self.step.steps]
+        return [Node.wrap(pair[1]) for pair in self.step.steps]
 
     def strip(self) -> list[Node]:
         """Replaces the steps the exporter does by identities, in place.
@@ -350,7 +350,7 @@ class Chain(Node):
         mask = self.leading()
         if mask is None:
             return super().survey(cols)
-        later = [Node.wrap(s) for ignored, s in self.step.steps[1:]]
+        later = [Node.wrap(pair[1]) for pair in self.step.steps[1:]]
         return [(mask, self.named(cols))], [], later
 
     def adopt(self, encoder: preprocessing.OneHotEncoder) -> Any:
@@ -476,10 +476,8 @@ class Columns(Node):
             Each block's index, node and column selection.
         """
         return [
-            (index, Node.wrap(step), cols)
-            for index, (ignored, step, cols) in enumerate(
-                self.step.transformers_
-            )
+            (index, Node.wrap(block[1]), block[2])
+            for index, block in enumerate(self.step.transformers_)
         ]
 
     def strip(self) -> list[Node]:
@@ -741,14 +739,13 @@ class Graph:
             node = stack.pop()
             node.refuse()
             stack.extend(node.children())
-            for ignored, block, cols in node.blocks():
+            for entry in node.blocks():
+                block, cols = entry[1], entry[2]
                 masks, unmasked, later = block.survey(cols)
                 found.extend(masks)
                 plain.update(unmasked)
                 stack.extend(later)
-        shared = plain.intersection(
-            c for ignored, names in found for c in names
-        )
+        shared = plain.intersection(c for mask in found for c in mask[1])
         if shared:
             logger.debug("refusing columns both masked and unmasked")
             raise errors.ArtifactError(

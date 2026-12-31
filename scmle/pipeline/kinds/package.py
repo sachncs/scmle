@@ -22,6 +22,7 @@ import json
 import logging
 import pathlib
 from typing import Any
+from typing import ClassVar
 from typing import Protocol
 from typing import Self
 from typing import TYPE_CHECKING
@@ -60,10 +61,8 @@ class Origin(Protocol):
     `prepared.Preparer` also declares.
     """
 
-    @property
-    def modality(self) -> modalities.ModalityIdentity:
-        """The declared dataset family."""
-        ...
+    modality: ClassVar[modalities.ModalityIdentity]
+    """The declared dataset family, a class attribute of each preparer."""
 
     @property
     def digest(self) -> str:

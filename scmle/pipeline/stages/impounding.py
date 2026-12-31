@@ -15,6 +15,7 @@ from scmle.contracts import errors
 from scmle.contracts import experiments
 from scmle.contracts import tasks
 from scmle.data.splitting import splitters
+from scmle.data.splitting.splitters import splitter
 import scmle.evaluation.fairness.weights
 from scmle.pipeline import engine
 from scmle.pipeline.stages import exploration
@@ -276,7 +277,7 @@ class Impounding(exploration.Exploration):
                     "the charter's unit_of_prediction is known_entity_future, "
                     f"which needs data.{role} (the entity and the time order)"
                 )
-        if split.manifest.strategy not in splitters.splitter.TIMED:
+        if split.manifest.strategy not in splitter.TIMED:
             raise errors.ConfigError(
                 "known_entity_future needs time-ordered validation "
                 "(temporal or rolling), not "

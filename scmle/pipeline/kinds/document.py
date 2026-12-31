@@ -26,6 +26,7 @@ import io
 import logging
 import pathlib
 import re
+from typing import Any
 
 import pandas
 
@@ -280,7 +281,7 @@ class Document(rows.Rows):
         """
         samples, extra = self.load(spec)
         target = spec.data.target
-        labels = (
+        labels: list[Any] = (
             extra[target].tolist()
             if target in extra.columns
             else [None] * len(samples)

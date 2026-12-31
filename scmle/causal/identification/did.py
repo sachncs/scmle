@@ -135,7 +135,7 @@ class Joint:
             The events by events covariance matrix.
         """
         return numpy.sum(
-            [numpy.asarray(part) for ignored, part in self.blocks], axis=0
+            [numpy.asarray(block[1]) for block in self.blocks], axis=0
         )
 
     def dof(self, rows: Sequence[int]) -> float:
