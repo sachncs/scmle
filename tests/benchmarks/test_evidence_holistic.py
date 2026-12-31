@@ -22,9 +22,12 @@ from benchmarks.evidence.holistic import rows
 from benchmarks.evidence.holistic import specification
 from benchmarks.evidence.holistic import study
 from benchmarks.evidence.planted import streams
+from scmle.evaluation.fairness import audit
 from scmle.evaluation.holistic import matrix
+from scmle.evaluation.holistic import probe
 from scmle.evaluation.holistic import verdict
 from scmle.evaluation.stress import drift
+from scmle.explainability import sanity
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 REGISTRATION = ROOT / "docs" / "preregistration" / "c20.md"
@@ -79,6 +82,15 @@ class TestRegistration:
         assert text.startswith("# C20 ")
         assert all(section in text for section in SECTIONS)
         assert "Registered 2026-12-30" in text
+
+    def test_the_amendment_is_appended_before_any_validation_draw(self):
+        text = REGISTRATION.read_text(encoding="utf-8")
+        heading = "### Amendment 1 (2026-12-31, before any validation draw)"
+        assert "Amended 2026-12-31 (Amendment 1, below)" in text
+        assert text.index(heading) > text.index(
+            "## Where the current module differs"
+        )
+        assert "No C20 validation data has been drawn." in text
 
     def test_sample_sizes_follow_from_acceptance(self, variables):
         text = REGISTRATION.read_text(encoding="utf-8")
@@ -223,18 +235,116 @@ class TestTeeth:
             [0.03, 0.04, 0.04]
         )
 
-    def test_a_probe_that_raises_shows_as_a_skipped_cell(self):
-        pairing = carry.Pairing(
-            family="unfaithful", effect=1.0, probe=drift.Features
-        )
+    def test_an_exception_outside_the_suite_shows_as_a_skipped_cell(self):
+        pairing = carry.Pairing(family="biased", effect=5.0, probe=audit.Parity)
         carrier = carry.Carrier(stream=STREAM, count=1)
         found = carrier.run(0, (pairing,), planted=False)
-        assert set(found.errors) == {drift.Features.name}
+        assert found.errors == {audit.Parity.name: "ValueError"}
+        assert found.verdicts == {}
         assert found.defects() == []
         assert found.refused
-        cell = found.table.find(drift.Features.ids[0])[0]
+        cell = found.table.find(audit.Parity.ids[0])[0]
         assert cell.status is verdict.Status.SKIPPED
         assert cell.reason == matrix.MISSING
+
+    def test_a_probe_that_raises_in_the_suite_is_recorded(self, monkeypatch):
+        def broken(self, inputs):
+            raise RuntimeError("planted")
+
+        monkeypatch.setattr(drift.Features, "assess", broken)
+        pairing = carry.Pairing(
+            family="shifted", effect=1.0, probe=drift.Features
+        )
+        carrier = carry.Carrier(stream=STREAM, count=1)
+        found = carrier.run(0, (pairing,), planted=True)
+        assert found.errors == {drift.Features.name: "RuntimeError"}
+        assert found.statuses() == {"shifted": "error"}
+        assert found.defects() == []
+        cell = found.table.find(drift.Features.ids[0])[0]
+        assert cell.status is verdict.Status.UNASSESSABLE
+        assert cell.reason == "error: RuntimeError"
+
+
+class TestSuite:
+    """Part B through the suite: run directories, Card v3, the report."""
+
+    @pytest.fixture(scope="class")
+    def arms(self):
+        carrier = carry.Carrier(stream=STREAM, count=3)
+        return [carrier.pair(index) for index in range(2)]
+
+    def test_the_arms_are_read_back_from_their_run_directories(self, arms):
+        for pair in arms:
+            for arm in pair:
+                assert set(arm.verdicts) | set(arm.errors) == {
+                    pairing.probe.name for pairing in arm.pairings
+                }
+                assert arm.printed.card.current == 3
+                assert "<h2>Coverage matrix</h2>" in arm.printed.page
+
+    def test_the_explainer_reaches_h7_through_the_suite(self):
+        pairing = carry.Carrier.pairings[-1]
+        assert pairing.probe.ids == sanity.Randomization.ids
+        assert pairing.probe not in probe.Probe.registry["H7"]
+        carrier = carry.Carrier(stream=STREAM, count=1)
+        planted = carrier.run(0, (pairing,), planted=True)
+        clean = carrier.run(0, (pairing,), planted=False)
+        name = pairing.probe.name
+        assert planted.verdicts[name].status is verdict.Status.FAIL
+        assert clean.verdicts[name].status is verdict.Status.PASS
+
+    def test_printed_sees_a_changed_verdict(self, arms):
+        arm = arms[0][0]
+        name, found = next(
+            (n, v) for n, v in arm.verdicts.items() if v.statistic is not None
+        )
+        moved = dataclasses.replace(found, statistic=found.statistic + 0.02)
+        labels = arm.printed.defects({**arm.verdicts, name: moved}, arm.table)
+        assert any(label.startswith("card:") for label in labels)
+        assert any(name in label for label in labels)
+
+    def test_printed_sees_a_misreported_cell(self, arms):
+        arm = arms[0][0]
+        assert arm.shown() == []
+        failed = next(
+            c for c in arm.table.cells if c.status is verdict.Status.FAIL
+        )
+        row = f"<tr><td>fail</td><td>{failed.code}</td>"
+        assert row in arm.printed.page
+        page = arm.printed.page.replace(
+            row, f"<tr><td>pass</td><td>{failed.code}</td>"
+        )
+        broken = dataclasses.replace(arm.printed, page=page)
+        labels = broken.defects(arm.verdicts, arm.table)
+        assert f"report-cell:{failed.code}/{failed.name}" in labels
+
+    def test_printed_sees_a_card_cell_left_out(self, arms):
+        arm = arms[0][0]
+        evidence = arm.printed.card.evidence
+        dropped = dataclasses.replace(evidence, coverage=evidence.coverage[1:])
+        card = dataclasses.replace(arm.printed.card, evidence=dropped)
+        broken = dataclasses.replace(arm.printed, card=card)
+        labels = broken.defects(arm.verdicts, arm.table)
+        assert any(label.startswith("card-cell:") for label in labels)
+
+    def test_a_smoke_run_of_part_b_reports_the_printed_rows(self, variables):
+        work = study.Study(
+            stream=STREAM, projects=0, runs=2, variables=variables
+        )
+        document = work.run()
+        assert not document["decides"]
+        runs = document["projects"]["runs"]
+        assert [record["index"] for record in runs] == [0, 1]
+        assert all(set(record["defects"]) == {"carry"} for record in runs)
+        reported = {row["row"]: row for row in document["reported"]}
+        assert set(reported) == {
+            "refusal-planted",
+            "refusal-clean",
+            "printed-planted",
+            "printed-clean",
+        }
+        assert all(not row["deciding"] for row in reported.values())
+        assert reported["printed-planted"]["projects"] == 2
 
 
 class TestStudy:
@@ -257,14 +367,13 @@ class TestStudy:
 
     def test_the_refusal_rows_count_per_pairing_and_status(self, found):
         carrier = carry.Carrier(stream=STREAM, count=1)
-        pairing = carry.Pairing(
-            family="unfaithful", effect=1.0, probe=drift.Features
-        )
+        pairing = carry.Pairing(family="biased", effect=5.0, probe=audit.Parity)
         clean = carrier.run(0, (pairing,), planted=False)
         variables = acceptance.load()
-        work = study.Study(
-            stream=STREAM, projects=0, runs=1, variables=variables
+        reported = study.Tally(variables=variables).reported(
+            [rows.Pair(planted=clean, clean=clean)]
         )
-        reported = work.reported([rows.Pair(planted=clean, clean=clean)])
-        for row in reported:
-            assert row["pairings"] == {"unfaithful": {"error": 1}}
+        refusals = [row for row in reported if "pairings" in row]
+        assert len(refusals) == 2
+        for row in refusals:
+            assert row["pairings"] == {"biased": {"error": 1}}

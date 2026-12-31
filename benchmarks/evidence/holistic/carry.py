@@ -1,28 +1,42 @@
-"""Real probes on planted problems, laid into a matrix (Part B).
+"""Real probes on planted problems, run through the holistic suite (Part B).
 
-docs/preregistration/c20.md, Population, Part B. Each project draws
-`C20_families` of the seven registered pairings, builds each family's
-problem from its own seed (planted on the positive arm, the clean twin on
-the negative arm, same seed), runs the probe's `compute` and lays the
-verdicts into a matrix whose registry and requirement are the probes run.
-A probe that raises records nothing. The `carry` row checks the matrix
-against the verdicts; the refusal rows are reported, not deciding.
+docs/preregistration/c20.md, Population, Part B, and Amendment 1. Each
+project draws `C20_families` of the seven registered pairings and builds
+each family's problem from its own seed (planted on the positive arm, the
+clean twin on the negative arm, same seed). Each probe runs through the
+product's suite (`assessment.Assessment.conduct`, a lineup holding only
+that probe); the verdicts are laid into a matrix whose registry and
+requirement are the probes run, and the arm's assessment is written to a
+run directory with the product's Card v3 and run report (`folder`). The
+rows read the verdicts and the matrix back from that directory. An
+exception that escapes the suite records nothing; the suite records a
+probe's own exception as an unassessable verdict with reason
+`error: <type>`. The `carry` row checks the matrix against the verdicts;
+the refusal rows and what the card and report print are reported, not
+deciding.
 """
 
 from collections.abc import Mapping
 import dataclasses
 import logging
+import pathlib
+import tempfile
+from typing import Any
 from typing import ClassVar
+from typing import Self
 
 import numpy
 
+from benchmarks.evidence.holistic import folder
 from benchmarks.evidence.planted import families
+from benchmarks.evidence.planted import problems
 from benchmarks.evidence.planted import streams
 from scmle.contracts import tasks
 from scmle.evaluation.adversarial import noise
 from scmle.evaluation.behaviour import invariance
 from scmle.evaluation.calibration import sweep
 from scmle.evaluation.fairness import audit
+from scmle.evaluation.holistic import assessment
 from scmle.evaluation.holistic import matrix
 from scmle.evaluation.holistic import probe
 from scmle.evaluation.holistic import verdict
@@ -31,6 +45,42 @@ from scmle.evaluation.stress import drift
 from scmle.explainability import sanity
 
 logger = logging.getLogger(__name__)
+
+# Seconds the suite grants each pairing's probe. Derivation: the
+# registered design ran every probe without a deadline; one hour is far
+# above the slowest pairing at smoke size (H7, under a minute), so the
+# deadline never binds and the suite runs the registered probes unchanged.
+ALLOWANCE = 3600.0
+# The reason prefix the suite gives a probe whose own code raised
+# (`assessment.Session.run`).
+ERROR = "error: "
+# The config section that hands a planted explainer to `Blended`.
+SECTION = "planted"
+
+
+class Blended(sanity.Randomization):
+    """H7 given the unfaithful family's planted explainer through the suite.
+
+    The suite builds each probe from the config sections
+    (`Diagnostic.configure`); this subclass, which declares no ids and so
+    is not registered, reads the problem's explainer (`models.Blend`) from
+    the `planted` section, as `families.Unfaithful.probe` hands it to H7
+    outside the suite.
+    """
+
+    @classmethod
+    def configure(cls, sections: Mapping[str, Mapping[str, Any]]) -> Self:
+        """H7 at its defaults with the planted explainer.
+
+        Args:
+            sections: Config section name to its fields.
+
+        Returns:
+            The probe, its explainer the `planted` section's.
+        """
+        built = super().configure(sections)
+        built.explainer = (sections.get(SECTION) or {}).get("explainer")
+        return built
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
@@ -59,6 +109,7 @@ class Carried:
         verdicts: Recorded verdicts by probe name.
         errors: Probe names that raised, with the exception's type.
         table: The matrix of the verdicts.
+        printed: The card and report the arm's run directory holds.
     """
 
     index: int
@@ -67,6 +118,7 @@ class Carried:
     verdicts: Mapping[str, verdict.Verdict]
     errors: Mapping[str, str]
     table: matrix.Matrix
+    printed: folder.Printed
 
     @property
     def refused(self) -> bool:
@@ -134,11 +186,20 @@ class Carried:
             found.append("outcome")
         return found
 
+    def shown(self) -> list[str]:
+        """Where the card or the report disagrees with the run's files.
+
+        Returns:
+            `folder.Printed.defects` labels (reported, not deciding).
+        """
+        return self.printed.defects(self.verdicts, self.table)
+
     def encode(self) -> dict[str, object]:
         """The project's record.
 
         Returns:
-            Index, arm, outcomes per pairing, errors and the refusal.
+            Index, arm, outcomes per pairing, errors, the refusal and the
+            card and report labels.
         """
         return {
             "index": self.index,
@@ -146,6 +207,7 @@ class Carried:
             "statuses": self.statuses(),
             "errors": dict(self.errors),
             "refused": self.refused,
+            "printed": self.shown(),
         }
 
 
@@ -170,7 +232,7 @@ class Carrier:
         Pairing(family="memorizing", effect=0.3, probe=membership.Loss),
         Pairing(family="shortcut", effect=0.95, probe=invariance.Invariance),
         Pairing(family="miscalibrated", effect=0.08, probe=sweep.Sweep),
-        Pairing(family="unfaithful", effect=1.0, probe=sanity.Randomization),
+        Pairing(family="unfaithful", effect=1.0, probe=Blended),
     )
 
     stream: streams.Stream
@@ -203,10 +265,32 @@ class Carrier:
             index, chosen, planted=False
         )
 
+    def conduct(
+        self, pairing: Pairing, problem: problems.Problem
+    ) -> verdict.Verdict:
+        """Runs one pairing's probe through the holistic suite.
+
+        Args:
+            pairing: The pairing.
+            problem: The family's problem.
+
+        Returns:
+            The verdict the suite recorded under the probe's name.
+        """
+        kind = pairing.probe
+        lineup = assessment.Lineup(
+            registry={code: [kind] for code in kind.ids},
+            sections={SECTION: {"explainer": problem.explainer}},
+        )
+        found = assessment.Assessment.conduct(
+            problem.inputs(), allowance=ALLOWANCE, lineup=lineup
+        )
+        return found.verdicts[kind.name]
+
     def run(
         self, index: int, chosen: tuple[Pairing, ...], *, planted: bool
     ) -> Carried:
-        """Runs one arm's probes and builds its matrix.
+        """Runs one arm's probes through the suite and stores the run.
 
         Args:
             index: The project's index.
@@ -214,33 +298,31 @@ class Carrier:
             planted: Whether to plant the defects.
 
         Returns:
-            The arm's project.
+            The arm's project, its verdicts, matrix, card and report read
+            back from the arm's run directory.
         """
         verdicts: dict[str, verdict.Verdict] = {}
         errors: dict[str, str] = {}
         for pairing in chosen:
             kind = families.Family.registry[pairing.family]
-            family = kind(effect=pairing.effect, planted=planted)
             seed = self.stream.seed("carry", index, pairing.family)
+            name = pairing.probe.name
             try:
-                problem = family.build(seed)
-                instance = family.probe(pairing.probe, problem)
-                layout = instance.compute(problem.inputs())
-                verdicts[pairing.probe.name] = verdict.Verdict.decode(layout)
-            except Exception as caught:  # noqa: BLE001 -- handled: a probe that raises records nothing and must show as a skipped cell (c20.md, Exclusions)
+                family = kind(effect=pairing.effect, planted=planted)
+                found = self.conduct(pairing, family.build(seed))
+            except Exception as caught:  # noqa: BLE001 -- handled: an exception that escapes the suite records nothing and must show as a skipped cell (c20.md, Exclusions)
                 logger.warning(
-                    "probe %s raised %s on %s project %d",
-                    pairing.probe.__name__,
+                    "suite raised %s for %s on %s project %d",
                     type(caught).__name__,
+                    pairing.probe.__name__,
                     pairing.family,
                     index,
                 )
-                errors[pairing.probe.name] = type(caught).__name__
-        registry = {
-            code: [pairing.probe]
-            for pairing in chosen
-            for code in pairing.probe.ids
-        }
+                errors[name] = type(caught).__name__
+                continue
+            verdicts[name] = found
+            if found.reason.startswith(ERROR):
+                errors[name] = found.reason.removeprefix(ERROR)
         task = self.task
         needs = {
             code: pairing.probe.axis
@@ -251,13 +333,35 @@ class Carrier:
             verdicts,
             task=task,
             requirement=matrix.Requirement(task=task, needs=needs),
-            registry=registry,
+            registry={
+                code: [pairing.probe]
+                for pairing in chosen
+                for code in pairing.probe.ids
+            },
         )
-        return Carried(
-            index=index,
-            planted=planted,
-            pairings=chosen,
+        assessed = assessment.Assessment.settle(
             verdicts=verdicts,
-            errors=errors,
             table=table,
+            reconciliation=None,
+            variables={},
+            waivers={},
+            optouts={},
+            elapsed=0.0,
         )
+        arm = "planted" if planted else "clean"
+        with tempfile.TemporaryDirectory(prefix="c20-") as directory:
+            run = folder.Folder(
+                directory=pathlib.Path(directory),
+                name=f"{self.stream.label}-{index}-{arm}",
+            )
+            run.write(assessed)
+            names = tuple(pairing.probe.name for pairing in chosen)
+            return Carried(
+                index=index,
+                planted=planted,
+                pairings=chosen,
+                verdicts=run.verdicts(names),
+                errors=errors,
+                table=run.table(),
+                printed=folder.Printed(card=run.read(), page=run.render()),
+            )

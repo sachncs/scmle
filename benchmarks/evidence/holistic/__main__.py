@@ -34,7 +34,7 @@ class Command:
     """
 
     module: ClassVar[str] = "holistic"
-    smoke: ClassVar[tuple[int, int]] = (4, 1)
+    smoke: ClassVar[tuple[int, int]] = (4, 2)
 
     def parser(self) -> argparse.ArgumentParser:
         """The command's arguments.

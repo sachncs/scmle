@@ -183,7 +183,12 @@ class Study:
             self.count(name, kind.arm, labels[name])
             for name, kind in rows.Row.registry.items()
         ]
-        return self.document(found, counts, self.reported(arms), records)
+        return self.document(
+            found,
+            counts,
+            Tally(variables=self.variables).reported(arms),
+            records,
+        )
 
     def build(
         self,
@@ -289,60 +294,6 @@ class Study:
             shown=dict(list(shown.items())[:SHOWN]),
         )
 
-    def reported(self, arms: list[rows.Pair]) -> list[dict[str, object]]:
-        """The Part B refusal rows (reported, not deciding).
-
-        Args:
-            arms: Every built Part B project.
-
-        Returns:
-            The planted refusal share against `detect` and the clean-twin
-            refusal share against `alarm`.
-        """
-        alpha = self.variables["alpha"].value
-        found = []
-        for arm, variable in (("planted", "detect"), ("clean", "alarm")):
-            refused = sum(1 for pair in arms if getattr(pair, arm).refused)
-            rule = self.variables[variable].rule
-            if rule is None:
-                raise ValueError(f"{variable} has no rule")
-            found.append(
-                {
-                    "row": f"refusal-{arm}",
-                    "variable": variable,
-                    "threshold": self.variables[variable].value,
-                    "projects": len(arms),
-                    "refused": refused,
-                    "bound": rule.limit(refused, len(arms), alpha),
-                    "passed": rule.passes(refused, len(arms), alpha),
-                    "deciding": False,
-                    "pairings": self.breakdown(arms, arm),
-                }
-            )
-        return found
-
-    def breakdown(
-        self, arms: list[rows.Pair], arm: str
-    ) -> dict[str, dict[str, int]]:
-        """One arm's counts per pairing and per status (c20.md, Statistic).
-
-        Args:
-            arms: Every built Part B project.
-            arm: `planted` or `clean`.
-
-        Returns:
-            Family name to status (or `error`) to the number of projects.
-        """
-        found: dict[str, dict[str, int]] = {}
-        for pair in arms:
-            for family, status in getattr(pair, arm).statuses().items():
-                counts = found.setdefault(family, {})
-                counts[status] = counts.get(status, 0) + 1
-        return {
-            family: dict(sorted(counts.items()))
-            for family, counts in sorted(found.items())
-        }
-
     def document(
         self,
         found: catalogue.Catalogue,
@@ -393,6 +344,106 @@ class Study:
             and self.projects >= planned
             and self.runs >= planned
         )
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Tally:
+    """The reported Part B rows, beside the deciding rows; none decides C20.
+
+    Attributes:
+        variables: As returned by `acceptance.load`.
+    """
+
+    variables: dict[str, acceptance.Variable]
+
+    def reported(self, arms: list[rows.Pair]) -> list[dict[str, object]]:
+        """The Part B refusal rows (reported, not deciding).
+
+        Args:
+            arms: Every built Part B project.
+
+        Returns:
+            The planted refusal share against `detect` and the clean-twin
+            refusal share against `alarm`.
+        """
+        alpha = self.variables["alpha"].value
+        found = []
+        for arm, variable in (("planted", "detect"), ("clean", "alarm")):
+            refused = sum(1 for pair in arms if getattr(pair, arm).refused)
+            rule = self.variables[variable].rule
+            if rule is None:
+                raise ValueError(f"{variable} has no rule")
+            found.append(
+                {
+                    "row": f"refusal-{arm}",
+                    "variable": variable,
+                    "threshold": self.variables[variable].value,
+                    "projects": len(arms),
+                    "refused": refused,
+                    "bound": rule.limit(refused, len(arms), alpha),
+                    "passed": rule.passes(refused, len(arms), alpha),
+                    "deciding": False,
+                    "pairings": self.breakdown(arms, arm),
+                }
+            )
+        found.extend(self.printed(arms, arm) for arm in ("planted", "clean"))
+        return found
+
+    def printed(self, arms: list[rows.Pair], arm: str) -> dict[str, object]:
+        """One arm's card and report check (Amendment 1; reported only).
+
+        Args:
+            arms: Every built Part B project.
+            arm: `planted` or `clean`.
+
+        Returns:
+            The projects whose Card v3 or run report disagrees with the
+            run's files, counted as the deciding rows count (`C20_allowed`,
+            the bound against `C20_defect`), with the first labels.
+        """
+        alpha = self.variables["alpha"].value
+        rule = acceptance.ceiling("C20_defect", self.variables)
+        labels = [getattr(pair, arm).shown() for pair in arms]
+        hits = sum(1 for found in labels if found)
+        shown = {
+            str(pair.planted.index): found
+            for pair, found in zip(arms, labels, strict=True)
+            if found
+        }
+        return {
+            "row": f"printed-{arm}",
+            "variable": "C20_allowed",
+            "threshold": self.variables["C20_allowed"].value,
+            "projects": len(arms),
+            "refused": hits,
+            "bound": rule.limit(hits, len(arms), alpha),
+            "passed": bool(arms)
+            and hits <= self.variables["C20_allowed"].value,
+            "deciding": False,
+            "shown": dict(list(shown.items())[:SHOWN]),
+        }
+
+    def breakdown(
+        self, arms: list[rows.Pair], arm: str
+    ) -> dict[str, dict[str, int]]:
+        """One arm's counts per pairing and per status (c20.md, Statistic).
+
+        Args:
+            arms: Every built Part B project.
+            arm: `planted` or `clean`.
+
+        Returns:
+            Family name to status (or `error`) to the number of projects.
+        """
+        found: dict[str, dict[str, int]] = {}
+        for pair in arms:
+            for family, status in getattr(pair, arm).statuses().items():
+                counts = found.setdefault(family, {})
+                counts[status] = counts.get(status, 0) + 1
+        return {
+            family: dict(sorted(counts.items()))
+            for family, counts in sorted(found.items())
+        }
 
 
 class Archive:
