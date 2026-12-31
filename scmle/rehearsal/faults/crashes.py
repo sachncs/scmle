@@ -29,7 +29,8 @@ n = 0
 while True:
     body = json.dumps({"counter": n}).encode()
     durability.disk.write(sys.argv[1], body)
-    print(n, flush=True)
+    sys.stdout.write(f"{n}\\n")
+    sys.stdout.flush()
     n += 1
 """
 LEDGER_WRITER = """
@@ -39,7 +40,8 @@ log = audit.Log.open(sys.argv[1])
 n = 0
 while True:
     log.admin("writer", "tick", n=n)
-    print(n, flush=True)
+    sys.stdout.write(f"{n}\\n")
+    sys.stdout.flush()
     n += 1
 """
 
@@ -222,7 +224,8 @@ runner = executor.Executor(
     tenure=1.0,
 )
 record = runner.start("trigger-1")
-print(json.dumps({"state": record["state"]}), flush=True)
+sys.stdout.write(json.dumps({"state": record["state"]}) + "\\n")
+sys.stdout.flush()
 """
 
 

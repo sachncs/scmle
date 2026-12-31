@@ -3,6 +3,7 @@
 import dataclasses
 import logging
 import time
+from typing import IO
 from typing import Any
 
 logger = logging.getLogger(__name__)
@@ -30,23 +31,31 @@ class Transcript:
 
     Attributes:
         steps: The recorded steps, in order.
+        stream: Where each step is written as it is recorded, or None to
+            keep the steps without writing them; the command line passes
+            its standard output.
     """
 
-    def __init__(self) -> None:
-        """Starts empty."""
+    def __init__(self, stream: IO[str] | None = None) -> None:
+        """Starts empty.
+
+        Args:
+            stream: Where each step is written as it is recorded, or None.
+        """
         self.steps: list[Step] = []
+        self.stream = stream
 
     def record(
         self, name: str, started: float, ok: bool, **detail: Any
     ) -> None:
-        """Appends a step and prints it.
+        """Appends a step and writes it to `stream`.
 
         Args:
             name: Description of the step.
             started: Value of `time.monotonic()` when the step began.
             ok: Whether the step held.
             **detail: Measured values and findings, kept on the step and
-                printed.
+                written.
         """
         step = Step(
             name=name,
@@ -56,11 +65,14 @@ class Transcript:
         )
         self.steps.append(step)
         logger.info("demo step %s held: %s", name, ok)
-        print(
-            f"[{'ok' if ok else 'FAIL'}] {name} ({step.seconds}s)", flush=True
+        if self.stream is None:
+            return
+        self.stream.write(
+            f"[{'ok' if ok else 'FAIL'}] {name} ({step.seconds}s)\n"
         )
         for key, value in detail.items():
-            print(f"      {key}: {value}", flush=True)
+            self.stream.write(f"      {key}: {value}\n")
+        self.stream.flush()
 
     @property
     def passed(self) -> bool:

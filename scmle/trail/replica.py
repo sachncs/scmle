@@ -73,7 +73,7 @@ text = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
 run = orchestrator.Orchestrator(tasks.Config.model_validate_json(text)).run(
     sys.argv[2]
 )
-print(run.directory)
+sys.stdout.write(f"{run.directory}\\n")
 """
 
 

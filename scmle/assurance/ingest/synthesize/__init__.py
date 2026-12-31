@@ -18,3 +18,7 @@ here reads the target.
 primitives and the cases they are folded over, and `selection` the label-free
 gates, the provenance table and the ledger registration.
 """
+
+import logging
+
+logger = logging.getLogger(__name__)

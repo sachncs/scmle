@@ -6,4 +6,4 @@ import sys
 from scmle.deploy import vuln_gate
 
 if __name__ == "__main__":
-    sys.exit(vuln_gate.Command().main())
+    sys.exit(vuln_gate.Command().main(sys.stdout))

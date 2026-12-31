@@ -23,6 +23,7 @@ import json
 import logging
 from pathlib import Path
 import sys
+from typing import IO
 from typing import Any
 from typing import ClassVar
 from typing import TypedDict
@@ -423,10 +424,12 @@ class Command:
         self.parser.add_argument("--policy", type=Path)
         self.parser.add_argument("--sbom", type=Path)
 
-    def main(self, arguments: list[str] | None = None) -> int:
-        """Runs the gate and prints the verdict as JSON.
+    def main(self, stream: IO[str], arguments: list[str] | None = None) -> int:
+        """Runs the gate and writes the verdict as JSON to `stream`.
 
         Args:
+            stream: The command's output; the entry point passes standard
+                output.
             arguments: Command-line arguments; None reads `sys.argv`.
 
         Returns:
@@ -445,12 +448,16 @@ class Command:
                 Policy.load(options.report), sbom
             )
         except GateError as error:
-            # handled: printed failed verdict, exit code 2
-            print(json.dumps({"passed": False, "error": str(error)}, indent=2))  # noqa: T201 -- command-line output
+            # handled: written as a failed verdict, exit code 2
+            stream.write(
+                json.dumps({"passed": False, "error": str(error)}, indent=2)
+                + "\n"
+            )
             return 2
-        print(json.dumps(verdict, indent=2, sort_keys=True))  # noqa: T201 -- command-line output
+        logger.info("vulnerability gate passed: %s", verdict["passed"])
+        stream.write(json.dumps(verdict, indent=2, sort_keys=True) + "\n")
         return 0 if verdict["passed"] else 1
 
 
 if __name__ == "__main__":
-    sys.exit(Command().main())
+    sys.exit(Command().main(sys.stdout))

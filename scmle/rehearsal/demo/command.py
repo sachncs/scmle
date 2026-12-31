@@ -12,6 +12,7 @@ import logging
 import os
 import pathlib
 import time
+from typing import IO
 from typing import Any
 from typing import ClassVar
 
@@ -35,6 +36,8 @@ class Action(abc.ABC):
     Attributes:
         workdir: Working directory; created as needed.
         data: Directory holding the demo datasets.
+        stream: Where each step and the verdict are written, or None to
+            write nothing; the command line passes its standard output.
     """
 
     name: ClassVar[str] = ""
@@ -42,6 +45,7 @@ class Action(abc.ABC):
 
     workdir: pathlib.Path
     data: pathlib.Path = fixture.DATA_DIRECTORY
+    stream: IO[str] | None = None
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         """Registers a named subclass as an action of the command line.
@@ -75,13 +79,26 @@ class Action(abc.ABC):
             The transcript of what the action did.
         """
 
+    def transcript(self) -> journal.Transcript:
+        """Starts the transcript the action records its steps in.
+
+        Returns:
+            An empty transcript writing to `stream`.
+        """
+        return journal.Transcript(stream=self.stream)
+
     @classmethod
-    def main(cls, arguments: list[str] | None = None) -> int:
+    def main(
+        cls, stream: IO[str] | None, arguments: list[str] | None = None
+    ) -> int:
         """Runs the command line (`run`, `prepare` or `verify`).
 
-        Writes `transcript-<action>.json` into the working directory.
+        Writes `transcript-<action>.json` into the working directory, and
+        each step and the verdict (`DEMO PASSED` or `DEMO FAILED`) to
+        `stream`.
 
         Args:
+            stream: The command's output, or None to write nothing there.
             arguments: Command-line arguments; None reads `sys.argv`.
 
         Returns:
@@ -94,7 +111,9 @@ class Action(abc.ABC):
         for name, action in Action.actions.items():
             action.declare(subparsers.add_parser(name))
         options = vars(parser.parse_args(arguments))
-        chosen = Action.actions[options.pop("action")](**options)
+        chosen = Action.actions[options.pop("action")](
+            stream=stream, **options
+        )
         logger.info("demo action %s starting", chosen.name)
         transcript = chosen.perform()
         chosen.workdir.mkdir(parents=True, exist_ok=True)
@@ -105,7 +124,11 @@ class Action(abc.ABC):
             encoding="utf-8",
             newline="\n",
         )
-        print("DEMO PASSED" if transcript.passed else "DEMO FAILED", flush=True)
+        if stream is not None:
+            stream.write(
+                "DEMO PASSED\n" if transcript.passed else "DEMO FAILED\n"
+            )
+            stream.flush()
         return 0 if transcript.passed else 1
 
 
@@ -143,7 +166,9 @@ class Run(Action):
             The transcript. An exception in any step is recorded as a failed
             final step instead of being raised.
         """
-        live = stages.Live(workdir=self.workdir, data=self.data)
+        live = stages.Live(
+            workdir=self.workdir, data=self.data, transcript=self.transcript()
+        )
         transcript = live.transcript
         depot = collector = None
         try:
@@ -212,7 +237,9 @@ class Prepare(Action):
         Returns:
             The transcript of the training and packaging steps.
         """
-        rehearsal = stages.Rehearsal(workdir=self.workdir, data=self.data)
+        rehearsal = stages.Rehearsal(
+            workdir=self.workdir, data=self.data, transcript=self.transcript()
+        )
         rehearsal.prepare()
         return rehearsal.transcript
 
@@ -256,7 +283,9 @@ class Verify(Action):
             The transcript; it stops after the first step if the services do
             not become ready.
         """
-        rehearsal = stages.Rehearsal(workdir=self.workdir, data=self.data)
+        rehearsal = stages.Rehearsal(
+            workdir=self.workdir, data=self.data, transcript=self.transcript()
+        )
         transcript = rehearsal.transcript
         api = client.Endpoint(base=self.api)
         golden = client.Endpoint(base=self.golden)

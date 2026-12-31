@@ -21,6 +21,7 @@ metrics sink) and `release` (a bad release on a process control plane).
 Importing the package defines, and so registers, every scenario.
 """
 
+import logging
 from scmle.rehearsal.faults.crashes import Continuity
 from scmle.rehearsal.faults.crashes import Interruption
 from scmle.rehearsal.faults.crashes import JOB_CHILD
@@ -59,6 +60,8 @@ from scmle.rehearsal.faults.service import Reshape
 from scmle.rehearsal.faults.service import Restart
 from scmle.rehearsal.faults.service import Rotation
 from scmle.rehearsal.faults.service import Tampering
+
+logger = logging.getLogger(__name__)
 
 __all__ = [
     "DRAIN_REQUESTS",

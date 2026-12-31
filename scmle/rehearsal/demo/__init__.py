@@ -25,6 +25,7 @@ and `Fixture`), `journal` (`Transcript`), `client` (`Child` processes, the
 `Action` subclasses `Run`, `Prepare` and `Verify`, and `Action.main`).
 """
 
+import logging
 from scmle.rehearsal.demo.client import Authenticator
 from scmle.rehearsal.demo.client import Child
 from scmle.rehearsal.demo.client import Endpoint
@@ -50,6 +51,8 @@ from scmle.rehearsal.demo.journal import Step
 from scmle.rehearsal.demo.journal import Transcript
 from scmle.rehearsal.demo.stages import Live
 from scmle.rehearsal.demo.stages import Rehearsal
+
+logger = logging.getLogger(__name__)
 
 __all__ = [
     "DATA_DIRECTORY",

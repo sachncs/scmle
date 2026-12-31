@@ -14,6 +14,7 @@ import logging
 from typing import Any
 from typing import ClassVar
 from typing import Literal
+import urllib.parse
 
 import pydantic
 
@@ -22,6 +23,9 @@ from scmle.contracts import records
 from scmle.contracts.tasks import kinds
 
 logger = logging.getLogger(__name__)
+
+# What a password in a stored address becomes (`Resources.mask`).
+MASK = "[redacted]"
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
@@ -481,6 +485,38 @@ class Resources(Section):
     cluster: str | None = None
     gpu: Literal["auto", "disabled", "required"] = "auto"
     enforcement: Literal["hard", "cooperative"] = "hard"
+
+    @pydantic.field_serializer("cluster", when_used="json")
+    def mask(self, cluster: str | None) -> str | None:
+        """Withholds a password in the cluster address from the stored form.
+
+        The run keeps the address it was given; `config.json`, the
+        experiment store and the digest see the address with its password
+        replaced by `MASK`, so a credential never reaches the run directory
+        and rotating it does not change the configuration's hash.
+
+        Args:
+            cluster: The cluster address, or None.
+
+        Returns:
+            The address with any password in its user part masked.
+        """
+        if cluster is None:
+            return None
+        parts = urllib.parse.urlsplit(cluster)
+        if parts.password is None:
+            return cluster
+        host = parts.netloc.rpartition("@")[2]
+        user = parts.username or ""
+        return urllib.parse.urlunsplit(
+            (
+                parts.scheme,
+                f"{user}:{MASK}@{host}",
+                parts.path,
+                parts.query,
+                parts.fragment,
+            )
+        )
 
 
 class Search(Section):
