@@ -16,6 +16,7 @@ the check's own threshold.
 
 from collections.abc import Mapping
 import logging
+import math
 from typing import Any
 
 from scmle.evaluation import diagnostics
@@ -91,7 +92,13 @@ class Noise(probe.Probe):
     (`label_noise.NOTE_RATE`, stored as `minimum_finding_rate`). The
     verdict reads that evidence: the flagged share is the statistic, its
     Clopper-Pearson interval is reported beside it, and the check's own
-    status decides (flagged fails, clear passes). A check skipped for its
+    status decides (flagged fails, clear passes). The check flags a share
+    that reaches the rate (`>=`), while a `verdict.Ceiling` is breached
+    only strictly above its value, so the stored ceiling is the largest
+    float below `minimum_finding_rate` (`math.nextafter`): it is breached
+    exactly when the check flags, at the rate itself included, and any
+    re-derivation from the stored statistic agrees with the status. A
+    check skipped for its
     budget is skipped here with its reason; one whose data contract was
     not met is unassessable. Catalogue id K2, references [29] [30] of
     ml_testing.md.
@@ -181,12 +188,15 @@ class Noise(probe.Probe):
             dict(evidence.get("thresholds", {}))["minimum_finding_rate"]
         )
         exact = probe.Interval.exact(suspects, rows)
+        # The check flags rate >= bar; Ceiling breaches on low > value, so
+        # the value just below the bar makes both the same rule.
+        below = math.nextafter(bar, -math.inf)
         return self.issue(
             verdict.Status.FAIL if status == "flagged" else verdict.Status.PASS,
             statistic=rate,
             low=rate,
             high=rate,
-            threshold=verdict.Ceiling(name="rate", value=bar),
+            threshold=verdict.Ceiling(name="rate", value=below),
             detail={
                 "suspects": suspects,
                 "rows": rows,

@@ -28,6 +28,7 @@ from sklearn import tree
 from scmle.assurance.admissibility.screen import vetting
 from scmle.contracts import data
 from scmle.data.profiling import label_noise
+from scmle.evaluation.holistic import verdict
 from scmle.evaluation.quality import checks
 from scmle.evaluation.quality import labels
 from scmle.evaluation.quality import leakage
@@ -297,6 +298,30 @@ class TestNoise(Profiled):
     def test_no_evidence_is_unassessable(self):
         inputs = self.problem(0, 0.0).inputs(profile=self.portrait())
         assert checks.Noise().compute(inputs)["status"] == "unassessable"
+
+    def test_a_rate_at_the_bar_is_a_breach_of_the_stored_threshold(self):
+        # 8 of 160 flagged is exactly NOTE_RATE: the check flags it, so the
+        # stored threshold must read the stored statistic as breached too.
+        evidence = {
+            "observation": checks.OBSERVATION,
+            "status": "flagged",
+            "metrics": {"suspect_rows": 8, "suspect_rate": 8 / 160},
+            "sample_bounds": {"rows_checked": 160},
+            "thresholds": {"minimum_finding_rate": label_noise.NOTE_RATE},
+        }
+        found = checks.Noise().read(evidence)
+        assert found.status is verdict.Status.FAIL
+        assert found.statistic == label_noise.NOTE_RATE
+        assert found.threshold.breached(found.low, found.high)
+        cleared = checks.Noise().read(
+            {
+                **evidence,
+                "status": "clear",
+                "metrics": {"suspect_rows": 7, "suspect_rate": 7 / 160},
+            }
+        )
+        assert cleared.status is verdict.Status.PASS
+        assert not cleared.threshold.breached(cleared.low, cleared.high)
 
 
 class TestRanking:

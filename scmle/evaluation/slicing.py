@@ -292,12 +292,18 @@ class Slicing(probe.Probe):
     mean) / overall mean raw loss, with its normal interval at
     `probe.LEVEL`; the worst discovered slice (largest lower bound) is
     held to `excess`.
-    Without a discovery the worst slice by estimate is reported and the
-    verdict passes. Each listed slice also carries `raw`, its gap in the
-    raw loss (plain misclassification or absolute error) over the overall
-    raw loss, and `rawworst` names the slice with the largest raw gap: the
-    worst-group metric of the L1 row, reported and never decided on, so a
-    slice the model is merely unsure about is still shown. A subclass
+    Without a discovery the worst slice by estimate is reported with its
+    simultaneous (Bonferroni) interval over the m tested slices, at level
+    1 - (1 - `probe.LEVEL`) / m (`level` in `detail`), and held to
+    `excess`: a lower bound above zero there means a one-sided p below
+    (1 - `probe.LEVEL`) / (2 m), which Benjamini-Hochberg at a `discovery`
+    of at least (1 - `probe.LEVEL`) / 2 would have discovered, so the
+    verdict passes and a gate re-reading its interval agrees. Each listed
+    slice also carries `raw`, its gap in the raw loss (plain
+    misclassification or absolute error) over the overall raw loss, and
+    `rawworst` names the slice with the largest raw gap: the worst-group
+    metric of the L1 row, reported and never decided on, so a slice the
+    model is merely unsure about is still shown. A subclass
     defines the per-row loss of its tasks.
     Catalogue ids L1 and L2, references [13] [14] [207] of ml_testing.md.
 
@@ -442,8 +448,9 @@ class Slicing(probe.Probe):
             loss: The per-row losses and the overall mean raw loss.
 
         Returns:
-            The verdict on the worst discovered slice, or a pass naming
-            the worst slice by estimate when none is discovered.
+            The verdict on the worst discovered slice; when none is
+            discovered, the worst slice by estimate held to `excess` on
+            its simultaneous interval (a pass).
         """
         overall, raw = loss.scale, loss.raw
         adjusted = stats.false_discovery_control([t[3] for t in tested])
@@ -475,13 +482,17 @@ class Slicing(probe.Probe):
         threshold = verdict.Ceiling(name="excess", value=self.excess)
         if not found:
             worst = detail["worst"][0]
-            return self.issue(
-                verdict.Status.PASS,
-                statistic=worst["excess"],
-                low=worst["low"],
-                high=worst["high"],
-                threshold=threshold,
-                detail=detail,
+            level = 1.0 - (1.0 - probe.LEVEL) / len(rows)
+            wide = float(stats.norm.ppf(0.5 + level / 2.0))
+            spread = (worst["high"] - worst["low"]) / 2.0 * wide / reach
+            return self.decide(
+                probe.Interval(
+                    estimate=worst["excess"],
+                    low=worst["excess"] - spread,
+                    high=worst["excess"] + spread,
+                ),
+                threshold,
+                {**detail, "level": level},
             )
         worst = max(found, key=lambda r: r["low"])
         return self.decide(

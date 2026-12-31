@@ -124,6 +124,39 @@ class TestMisclassified:
         assert found.detail["complete"] is False
         assert found.detail["planned"] > found.detail["done"] + 1
 
+    def test_an_undiscovered_slice_is_stored_consistent_with_its_bar(self):
+        # 300 tested slices; one has relative excess 2.0 with a marginal
+        # lower bound 0.52 above the 0.5 bar and p = 0.004, which BH at
+        # 0.10 does not discover over 300 tests. The pass must not store
+        # an interval its own threshold reads as a breach.
+        rows = 100
+        mask = numpy.arange(rows) < 50
+        tested = [
+            (
+                slicing.Slice(columns=("c",), label=f"c[{k}]", mask=mask),
+                0.0,
+                0.05,
+                0.5,
+            )
+            for k in range(299)
+        ]
+        tested.append(
+            (
+                slicing.Slice(columns=("w",), label="w[0]", mask=mask),
+                0.4,
+                0.151,
+                0.004,
+            )
+        )
+        loss = slicing.Loss(
+            residual=numpy.zeros(rows), raw=numpy.full(rows, 0.2), scale=0.2
+        )
+        found = slicing.Misclassified().report(tested, loss)
+        assert found.detail["discovered"] == 0
+        assert found.detail["worst"][0]["low"] > slicing.Slicing.excess
+        assert found.status is verdict.Status.PASS
+        assert not found.threshold.breached(found.low, found.high)
+
 
 class TestResidual:
     def test_planted_region_of_large_errors_is_discovered(self):

@@ -106,7 +106,7 @@ class Domains(probe.Probe):
             )
         members = self.clusters(inputs, len(frame))
         losses: list[numpy.ndarray] = []
-        units: list[numpy.ndarray] = []
+        memberships: list[numpy.ndarray] = []
         planned = len(found) * (1 + self.folds)
         for domain in found:
             late = self.cutoff(
@@ -118,8 +118,8 @@ class Domains(probe.Probe):
             losses.append(
                 self.held(inputs, frame, target, inside, members[inside])
             )
-            units.append(members[inside])
-        return self.worst(inputs, losses, units)
+            memberships.append(members[inside])
+        return self.worst(inputs, losses, memberships)
 
     @staticmethod
     def clusters(inputs: diagnostics.Input, rows: int) -> numpy.ndarray:
@@ -176,7 +176,7 @@ class Domains(probe.Probe):
         frame: pandas.DataFrame,
         target: pandas.Series,
         inside: numpy.ndarray,
-        units: numpy.ndarray,
+        owners: numpy.ndarray,
     ) -> numpy.ndarray:
         """The out-of-domain less in-domain loss of each row of one domain.
 
@@ -185,7 +185,7 @@ class Domains(probe.Probe):
             frame: The evaluation features, indexed from zero.
             target: The evaluation target, indexed alike.
             inside: Whether each row is in the domain.
-            units: Each domain row's group (`clusters`); the in-domain
+            owners: Each domain row's group (`clusters`); the in-domain
                 folds keep a group whole when the domain holds two or more,
                 and are shuffled rows otherwise.
 
@@ -198,7 +198,7 @@ class Domains(probe.Probe):
         outside = self.fit(inputs, frame, target, others)
         away = loss.rows(outside, frame.iloc[rows], target.iloc[rows])
         home = numpy.zeros(len(rows))
-        count = len(numpy.unique(units))
+        count = len(numpy.unique(owners))
         splitter = (
             model_selection.KFold(
                 self.folds, shuffle=True, random_state=inputs.seed
@@ -206,7 +206,7 @@ class Domains(probe.Probe):
             if count < 2  # noqa: PLR2004 -- a group fold needs two groups
             else model_selection.GroupKFold(min(self.folds, count))
         )
-        for train, test in splitter.split(rows, groups=units):
+        for train, test in splitter.split(rows, groups=owners):
             model = self.fit(
                 inputs, frame, target, numpy.r_[others, rows[train]]
             )
@@ -241,14 +241,14 @@ class Domains(probe.Probe):
         self,
         inputs: diagnostics.Input,
         losses: list[numpy.ndarray],
-        units: list[numpy.ndarray],
+        memberships: list[numpy.ndarray],
     ) -> verdict.Verdict:
         """Bootstraps every domain's gap and holds the worst to `gap`.
 
         Args:
             inputs: The evaluation data, with its seed.
             losses: Each domain's per-row loss differences.
-            units: Each domain's per-row groups (`clusters`).
+            memberships: Each domain's per-row groups (`clusters`).
 
         Returns:
             The decision on the domain with the largest gap.
@@ -256,7 +256,7 @@ class Domains(probe.Probe):
         rng = numpy.random.default_rng(inputs.seed)
         tail = (1.0 - probe.LEVEL) / (2.0 * len(losses))
         intervals = []
-        for differences, members in zip(losses, units, strict=True):
+        for differences, members in zip(losses, memberships, strict=True):
             means = self.resample(rng, differences, members)
             intervals.append(
                 probe.Interval(

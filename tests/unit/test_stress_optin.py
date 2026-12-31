@@ -179,13 +179,59 @@ class TestDomains:
         problem = planted.Planted.split(draw, target, model)
         return problem.inputs(groups=problem.features.customer)
 
-    @pytest.mark.parametrize("seed", [0, 1, 2])
-    def test_merged_entities_without_a_domain_shift_pass(self, seed):
+    def test_in_domain_refits_never_see_the_scored_rows_group(
+        self, monkeypatch
+    ):
         # Merged domains must not let the in-domain refit see the held-out
-        # row's own customer, or the gap measures memorised entities, not
-        # domain shift, and a row bootstrap makes its interval too narrow.
+        # row's own customer, or the gap measures memorised entities (K8's
+        # question), not domain shift.
+        inputs = self.entities(0)
+        codes = inputs.groups.reset_index(drop=True).to_numpy()
+        labels = domains.Domains().label(inputs, len(codes))
+        fitted = []
+        original = domains.Domains.fit
+
+        def record(inputs, frame, target, rows):
+            fitted.append(rows)
+            return original(inputs, frame, target, rows)
+
+        monkeypatch.setattr(domains.Domains, "fit", staticmethod(record))
+        domains.Domains().compute(inputs)
+        partial = 0
+        for rows in fitted:
+            seen = numpy.zeros(len(codes), dtype=bool)
+            seen[rows] = True
+            for domain in numpy.unique(labels):
+                inside = labels == domain
+                if seen[inside].all() or not seen[inside].any():
+                    continue
+                partial += 1
+                trained = set(codes[inside & seen])
+                scored = set(codes[inside & ~seen])
+                assert not trained & scored
+        assert partial == domains.Domains.domains * domains.Domains.folds
+
+    @pytest.mark.parametrize("seed", [0, 1, 2])
+    def test_merged_entities_without_a_domain_shift_show_no_large_gap(
+        self, seed
+    ):
+        # With no domain shift the worst gap is the in-domain refit's extra
+        # rows alone. Before the fix it read 0.17-0.34 on seeds 0-5 (every
+        # one failing); after it, at most 0.05 over seeds 0-29, two of
+        # which (1 and 14) still fail, about the family-wise size 0.05, so
+        # the status is not asserted per seed.
         found = domains.Domains().compute(self.entities(seed))
-        assert found["status"] == "pass"
+        assert found["statistic"] < 0.1
+
+    def test_the_bootstrap_draws_whole_groups(self):
+        # Two groups of 50 rows, each constant: drawing whole groups gives
+        # means of 0, 0.5 or 1 only; drawing rows would cluster near 0.5.
+        differences = numpy.r_[numpy.zeros(50), numpy.ones(50)]
+        members = numpy.r_[numpy.zeros(50, int), numpy.ones(50, int)]
+        means = domains.Domains.resample(
+            numpy.random.default_rng(0), differences, members
+        )
+        assert set(numpy.round(means, 9)) <= {0.0, 0.5, 1.0}
 
     def test_no_domain_is_unassessable(self):
         found = domains.Domains().compute(planted.Planted.binary().inputs())
