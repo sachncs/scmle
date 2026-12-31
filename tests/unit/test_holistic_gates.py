@@ -153,6 +153,29 @@ class TestBars(Kit):
         assert found.status is verdict.Status.UNASSESSABLE
         assert found.blocking is (gate is gates.Card)
 
+    def test_privacy_gate_and_g6_probe_read_one_bar(self, monkeypatch):
+        # Ties put the achieved FPR at 0.02: the probe's bar is then
+        # 10 x 0.02 = 0.2, and a TPR lower bound of 0.15 passes both.
+        tpr = {"fpr": probe.FPR, "achieved": 0.02}
+        recorded = {
+            "quantile": self.make(
+                "G6", low=0.15, high=0.3, detail={"tpr": tpr}
+            ),
+            "membership": self.make("G1", low=0.4, high=0.5),
+        }
+        gate = gates.Privacy()
+        assert gate.ratio == probe.MULTIPLE
+        assert gate.fpr == probe.FPR
+        assert gate.examine(self.table(monkeypatch, recorded)).status is (
+            verdict.Status.PASS
+        )
+        recorded["quantile"] = self.make(
+            "G6", low=0.25, high=0.3, detail={"tpr": tpr}
+        )
+        assert gate.examine(self.table(monkeypatch, recorded)).status is (
+            verdict.Status.FAIL
+        )
+
     def test_calibration_without_a_pvalue_is_unassessable(self, monkeypatch):
         recorded = {"ece": self.make("J1", low=0.2, high=0.3)}
         found = gates.Calibration(served=True).examine(

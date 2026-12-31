@@ -5,8 +5,9 @@ verdicts to rules. A `Bar` is one such rule on one id: `Bound` holds the
 verdict's interval to a named threshold, `Sided` does so on the side
 the probe chose, `Echo` reads a decision the probe
 made itself (a null computed inside the probe, an existing refusal),
-`Joint` joins a stated p-value to its bar, and `Count` fails on a counted
-defect stated in the verdict's detail. `Margin` is the threshold an
+`Joint` joins a stated p-value to its bar, `Operating` holds a TPR to a
+multiple of its achieved FPR, and `Count` fails on a counted defect stated
+in the verdict's detail. `Margin` is the threshold an
 improvement must clear. `Gate` is the base of every gate and registers
 each by name; `Bars` is a gate made of bars; `Ruling` is what a gate
 decides. Nothing here runs a probe.
@@ -259,6 +260,68 @@ class Count(Bar):
             A one-element tuple.
         """
         return (self.threshold,)
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Operating(Bar):
+    """Holds a TPR's lower bound to a multiple of the achieved FPR.
+
+    The membership probes threshold at the smallest achievable false-
+    positive rate of at least `fpr` (ties can push it above), state it in
+    `detail[key]["achieved"]`, and hold the TPR to `multiple` times it,
+    capped at 1. The gate applies the same rule with its own configured
+    values, so the probe and the gate disagree only when the user sets a
+    different multiple.
+
+    Attributes:
+        multiple: The bar is this multiple of the achieved FPR.
+        fpr: The nominal FPR, used when no achieved rate is stated.
+        key: The `detail` key the operating point is stated under.
+    """
+
+    multiple: float
+    fpr: float
+    key: str = "tpr"
+
+    def bar(self, found: verdict.Verdict) -> float:
+        """The TPR ceiling for one verdict.
+
+        Args:
+            found: A measured verdict.
+
+        Returns:
+            `multiple` times the achieved FPR (the nominal one when none is
+            stated), capped at 1.
+        """
+        stated = found.detail.get(self.key)
+        achieved = (
+            Bar.number(stated.get("achieved"))
+            if isinstance(stated, Mapping)
+            else None
+        )
+        return min(
+            1.0, self.multiple * (self.fpr if achieved is None else achieved)
+        )
+
+    def breached(self, found: verdict.Verdict) -> bool | None:
+        """Whether the TPR's lower bound is above the bar.
+
+        Args:
+            found: A measured verdict whose statistic is the TPR.
+
+        Returns:
+            The decision, None without a statistic.
+        """
+        bar = verdict.Ceiling(name="tpr", value=self.bar(found))
+        return Bound(code=self.code, threshold=bar).breached(found)
+
+    def limits(self) -> tuple[verdict.Threshold, ...]:
+        """The multiple, as the configured variable.
+
+        Returns:
+            A one-element tuple.
+        """
+        return (verdict.Ceiling(name="ratio", value=self.multiple),)
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)

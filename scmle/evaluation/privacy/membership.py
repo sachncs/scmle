@@ -439,10 +439,12 @@ class Attack(probe.Probe):
             equal-variance Gaussian scores, where Yeom's bound says the
             generalisation gap is non-trivial; kept as a variable, to be
             revisited from the planted-defect study.
-        fpr: The low false-positive operating point, 0.01 (section 2.7,
-            `fpr` in {1e-2, 1e-3}; 1e-3 needs 3000 non-members).
-        multiple: The TPR bar is `multiple` x the achieved FPR, 10
-            (section 3.2: TPR at 1% CP lower bound > 10 x FPR).
+        fpr: The low false-positive operating point, `probe.FPR` (0.01;
+            section 2.7, `fpr` in {1e-2, 1e-3}; 1e-3 needs 3000
+            non-members), shared with the privacy release gate.
+        multiple: The TPR bar is `multiple` x the achieved FPR,
+            `probe.MULTIPLE` (10; section 3.2: TPR at 1% CP lower bound >
+            10 x FPR), the constant the privacy release gate reads too.
         resolution: Non-members needed per unit of 1 / `fpr` to resolve
             it, 3 (section 2.7: at least 3 / f non-member rows).
     """
@@ -452,8 +454,8 @@ class Attack(probe.Probe):
     correction = verdict.Correction.HOLM
     tasks = diagnostics.CLASSIFICATION | diagnostics.REGRESSION_ONLY
     leak: ClassVar[float] = 0.60
-    fpr: ClassVar[float] = 0.01
-    multiple: ClassVar[float] = 10.0
+    fpr: ClassVar[float] = probe.FPR
+    multiple: ClassVar[float] = probe.MULTIPLE
     resolution: ClassVar[float] = 3.0
 
     @abc.abstractmethod
@@ -541,6 +543,7 @@ class Attack(probe.Probe):
         try:
             found = self.attack(inputs)
         except Halt as halt:
+            # handled: the halt carries the verdict the probe returns
             return halt.verdict
         return self.judge(inputs, found)
 

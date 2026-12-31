@@ -25,11 +25,13 @@ import abc
 from collections.abc import Callable
 from collections.abc import Mapping
 import dataclasses
+import io
 import logging
 import math
 from typing import Any
 from typing import ClassVar
 
+import joblib
 import numpy
 
 from scmle.contracts import errors
@@ -54,6 +56,29 @@ RESAMPLES = 400
 # 0.95 each tail is 2.5% wide, so 40 resamples are the fewest that put one
 # resample in each tail.
 FEWEST = 40
+# The low false-positive operating point of the membership attacks (G1, G6)
+# and of the privacy release gate. Derivation: ml_testing.md section 2.7
+# sets `fpr` in {1e-2, 1e-3}; 1e-2 is resolved by 300 non-members (3 / f),
+# which the default suite has, while 1e-3 needs 3000.
+FPR = 0.01
+# Multiple of the achieved false-positive rate the TPR's Clopper-Pearson
+# lower bound may not exceed, read by the membership probes and the privacy
+# release gate alike. Derivation: section 3.2, "TPR@1% CP lower bound > 10
+# x FPR": an attack that finds members ten times as often as it accuses
+# non-members leaks beyond chance.
+MULTIPLE = 10.0
+# The smallest per-unit personal-data hit rate the PII scan (G20) and the
+# identifiers release gate must flag. Derivation: ml_testing.md section 2.7
+# (G20) plants personal data in 1% of rows, and section 3.2 sets `pii` =
+# 0.01; the scan derives its sample size from it (`pii.Scan.size`).
+PII = 0.01
+# Ceiling on a unit's hit-rate lower bound that the scan and the gate both
+# hold. Derivation: half of `PII`, the midpoint between a clean unit and the
+# rate to flag: a ceiling at `PII` itself could never flag a unit whose
+# rate is exactly `PII` (its lower bound lies below its rate), while one at
+# 0 would fail on a single false recognizer hit. Clean units are assumed to
+# show recognizer false hits well under it (not yet measured).
+NOISE = PII / 2.0
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
@@ -208,6 +233,34 @@ class Interval:
             return None
         number = float(value)
         return number if math.isfinite(number) else None
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Stored:
+    """A fitted model as a bundle stores it.
+
+    Attributes:
+        estimator: The fitted model.
+    """
+
+    estimator: Any
+
+    def reload(self) -> Any:
+        """The model read back from the bytes a bundle stores it as.
+
+        The one deserialisation of the holistic probes (A7 compares the
+        stored path with the native model, H23 re-scores counterfactuals
+        with the deployed copy). It is a round trip: the bytes are dumped
+        into an empty in-process buffer here and never leave the process,
+        so `scmle.security.deserialisation` lists it as `roundtrip`.
+
+        Returns:
+            The copy, loaded from the joblib bytes of the model.
+        """
+        buffer = io.BytesIO()
+        joblib.dump(self.estimator, buffer)
+        buffer.seek(0)
+        return joblib.load(buffer)  # nosec B301 -- bytes dumped just above
 
 
 class Probe(diagnostics.Diagnostic):

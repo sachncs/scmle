@@ -33,6 +33,7 @@ from scmle.contracts import errors
 from scmle.contracts import records
 from scmle.evaluation.holistic import bars
 from scmle.evaluation.holistic import matrix
+from scmle.evaluation.holistic import probe
 from scmle.evaluation.holistic import verdict
 
 logger = logging.getLogger(__name__)
@@ -376,18 +377,18 @@ class Privacy(bars.Bars):
             equal-variance Gaussians, where Yeom's bound says the
             generalization gap is non-trivial (section 3.2).
         fpr: The false-positive rate G6's quantile attack is set at.
-            Derivation: 1% (section 2.7, G6).
-        ratio: Bar on G6's TPR lower bound as a multiple of `fpr`.
-            Derivation: 10, so the attack finds members at ten times the
-            rate it accuses non-members (section 3.2).
+            Derivation: `probe.FPR`, the operating point the probe uses.
+        ratio: Bar on G6's TPR lower bound as a multiple of the achieved
+            FPR. Derivation: `probe.MULTIPLE`, the multiple the probe's
+            own bar uses, so gate and probe agree unless configured apart.
     """
 
     name = "privacy"
     ids = ("G1", "G6")
 
     leak: float = 0.60
-    fpr: float = 0.01
-    ratio: float = 10.0
+    fpr: float = probe.FPR
+    ratio: float = probe.MULTIPLE
 
     def checks(self) -> tuple[bars.Bar, ...]:
         """The AUC bar and the TPR bar.
@@ -400,12 +401,7 @@ class Privacy(bars.Bars):
                 code="G1",
                 threshold=verdict.Ceiling(name="leak", value=self.leak),
             ),
-            bars.Bound(
-                code="G6",
-                threshold=verdict.Ceiling(
-                    name="ratio", value=self.ratio * self.fpr
-                ),
-            ),
+            bars.Operating(code="G6", multiple=self.ratio, fpr=self.fpr),
         )
 
 
@@ -415,13 +411,15 @@ class Identifiers(bars.Bars):
 
     Attributes:
         pii: Bar on the CP lower bound of the per-column PII hit rate.
-            Derivation: 0.01, the planted row rate of section 2.7 (G20).
+            Derivation: `probe.NOISE`, half the planted row rate of section
+            2.7 (G20), the ceiling the G20 probe holds too, so a unit at
+            the planted rate can be flagged.
     """
 
     name = "identifiers"
     ids = ("G20",)
 
-    pii: float = 0.01
+    pii: float = probe.NOISE
 
     def checks(self) -> tuple[bars.Bar, ...]:
         """The hit-rate bar.
@@ -445,14 +443,17 @@ class Differential(bars.Bars):
 
     Attributes:
         claimed: The advertised epsilon. Derivation: declared with the DP
-            claim; the audit's lower bound is at confidence 1 - beta,
-            beta = 0.05 (section 3.2).
+            claim (no default exists).
+        beta: One minus the confidence the audits state their epsilon
+            lower bound at, recorded with the ruling. Derivation: 0.05
+            (section 3.2).
     """
 
     name = "differential"
     ids = ("G13", "G14")
 
     claimed: float | None = None
+    beta: float = 0.05
 
     def exemption(self) -> str:
         """Exempt when no DP claim is advertised.
@@ -606,6 +607,49 @@ class Gates:
     optouts: Mapping[str, str] = dataclasses.field(default_factory=dict)
 
     @classmethod
+    def configure(
+        cls,
+        variables: Mapping[str, object] | None = None,
+        optouts: Mapping[str, str] | None = None,
+    ) -> Self:
+        """Every registered gate, its fields set from a flat mapping.
+
+        The release layer passes the gate variables (`assurance.gates`)
+        and the release facts (`served`, `published`, `claimed`) as one
+        mapping, so this layer never imports the contracts. Each key sets
+        the field of that name on every gate that declares one (`alpha`
+        reaches both the calibration and the interval gates).
+
+        Args:
+            variables: Field name to value.
+            optouts: Declared opt-outs: gate name to the reason.
+
+        Returns:
+            The gate set.
+
+        Raises:
+            InputError: When a key names no field of any gate, or an
+                opt-out names no registered gate.
+        """
+        given = dict(variables or {})
+        fields = {
+            name: {f.name for f in dataclasses.fields(kind)}
+            for name, kind in bars.Gate.registry.items()
+        }
+        unknown = sorted(set(given) - set().union(*fields.values()))
+        if unknown:
+            logger.debug("refused: gate variables %s", unknown)
+            raise errors.InputError(
+                f"no release gate reads {unknown}; known: "
+                f"{sorted(set().union(*fields.values()))}"
+            )
+        overrides = [
+            kind(**{k: v for k, v in given.items() if k in fields[name]})
+            for name, kind in sorted(bars.Gate.registry.items())
+        ]
+        return cls.default(overrides, optouts)
+
+    @classmethod
     def default(
         cls,
         overrides: Sequence[bars.Gate] = (),
@@ -638,6 +682,33 @@ class Gates:
             for name, kind in sorted(bars.Gate.registry.items())
         )
         return cls(gates=gates, optouts=declared)
+
+    @staticmethod
+    def waived(optouts: Mapping[str, str]) -> dict[str, str]:
+        """The catalogue ids of opted-out gates, for the coverage matrix.
+
+        Args:
+            optouts: Gate name to the reason.
+
+        Returns:
+            Catalogue id to "gate <name>: <reason>", so each id's cells
+            carry the opt-out (section 3.2: recorded in the matrix).
+
+        Raises:
+            InputError: When an opt-out names no registered gate.
+        """
+        unknown = sorted(set(optouts) - set(bars.Gate.registry))
+        if unknown:
+            logger.debug("refused: opt-out of unknown gates %s", unknown)
+            raise errors.InputError(
+                f"opt-out of unknown gates {unknown}; "
+                f"known: {sorted(bars.Gate.registry)}"
+            )
+        return {
+            code: f"gate {name}: {reason}"
+            for name, reason in optouts.items()
+            for code in bars.Gate.registry[name].ids
+        }
 
     def rule(self, table: matrix.Matrix) -> Decision:
         """Applies every gate to the run's coverage matrix.
