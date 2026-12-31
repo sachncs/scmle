@@ -41,7 +41,7 @@ import DocsLayout from "../../layouts/DocsLayout.astro";
 ├── family: fairness, correction: holm
 ├── reason: "smallest group ... needs ..." when unassessable
 └── detail: privileged rule, comparisons, p-value, sizes`}</code></pre>
-  <p>A disparity flag is a decision-support signal, not a causal conclusion. Check the cell counts, label prevalence, uncertainty, measurement process, and domain policy before deciding whether to mitigate or block promotion.</p>
+  <p>A failed gap is a measured disparity, not a causal conclusion. Its verdict carries the interval and the group sizes the power rule checked, and <code>fairness_prevalence.json</code> (C14) holds the gap in label base rates with its own interval. Check them, the measurement process, and domain policy before deciding whether to mitigate.</p>
 
   <h2>Read diagnostics as evidence, not decoration</h2>
   <p>The evaluation evidence includes two bounded diagnostics that answer different questions. <code>error_analysis</code> identifies the held-out rows the model handled least well. <code>pairwise_interaction</code> asks whether the model output changes differently when two numeric features move together than when each feature moves alone. Both are evidence attached to the exact evaluation input and model; neither is a causal explanation.</p>

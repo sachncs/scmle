@@ -16,10 +16,12 @@ from scmle.contracts import errors
 from scmle.contracts import modalities
 from scmle.contracts import tasks
 from scmle.evaluation import parameter_estimation
-import scmle.evaluation.fairness.report
+from scmle.evaluation.fairness import admission
+from scmle.evaluation.fairness import audit
 from scmle.governance import keyring
 from scmle.governance import review
 from scmle.pipeline.kinds import prepared
+from tests import planted
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 PAGES = ROOT / "website" / "src" / "pages" / "docs"
@@ -64,35 +66,17 @@ def test_the_observational_uplift_estimate_is_no_better_than_chance():
     assert "it should not be read as a causal result" in page("benchmarks")
 
 
-def test_a_fairness_flag_comes_with_counts_and_prevalence_and_decides_nothing():
+def test_a_fairness_verdict_carries_counts_prevalence_and_its_interval():
     # Enforces website/src/pages/docs/evidence.astro:44.
-    groups = pandas.Series(["a"] * 100 + ["b"] * 100 + ["c"] * 10)
-    truth = numpy.array([1, 0] * 50 + [1] * 20 + [0] * 80 + [1] * 10)
-    predicted = numpy.array([1] * 100 + [0] * 100 + [1] * 10)
-    report = scmle.evaluation.fairness.report.Selection().rates(
-        groups, truth, predicted, 1
-    )
-    assert {name: g["rows"] for name, g in report["groups"].items()} == {
-        "a": 100,
-        "b": 100,
-    }
-    assert report["groups"]["a"]["base_rate"] == 0.5
-    assert report["groups"]["b"]["base_rate"] == 0.2
-    assert report["excluded_groups"] == {"c": 10}
-    assert report["power_warning"] is True
-    assert report["flags"]
-    # The report describes; mitigating or blocking promotion is left to the
-    # reader.
-    assert set(report) == {
-        "groups",
-        "demographic_parity_difference",
-        "equal_opportunity_difference",
-        "equalized_odds_difference",
-        "disparate_impact_ratio",
-        "flags",
-        "excluded_groups",
-        "power_warning",
-    }
+    problem = planted.Planted.biased()
+    gap = audit.Parity().compute(problem.inputs())
+    assert gap["status"] == "fail"
+    assert gap["low"] <= gap["statistic"] <= gap["high"]
+    assert {"rows", "required", "powered", "comparisons"} <= set(gap["detail"])
+    prevalence = admission.Prevalence().compute(problem.inputs())
+    assert prevalence["ids"] == ["C14"]
+    assert prevalence["low"] <= prevalence["statistic"] <= prevalence["high"]
+    assert {"rows", "required", "powered"} <= set(prevalence["detail"])
 
 
 def test_the_core_leaves_a_new_family_semantics_to_its_adapter():

@@ -12,7 +12,6 @@ from scmle.evaluation import metrics
 from scmle.evaluation import robustness
 from scmle.evaluation import shift
 from scmle.evaluation import slices
-from scmle.evaluation.fairness import report
 from scmle.models import registry
 from scmle.preparation import preprocessing
 
@@ -123,29 +122,6 @@ class TestDiagnostics:
                     kind.name: sorted(t.value for t in kind.tasks)
                     for kind in SIMPLE
                 },
-            },
-        )
-
-
-class TestFairness:
-    def test_compute(self, golden):
-        binary = Inputs.make(tasks.Task.BINARY, seed=1)
-        regression = Inputs.make(tasks.Task.REGRESSION, seed=1)
-        bare = dataclasses.replace(binary, sensitive=())
-        groups = pandas.Series(["a", "b", None, "a", "c"])
-        golden.check(
-            "fairness",
-            {
-                "binary": report.Selection().compute(binary),
-                "regression": report.Bias().compute(regression),
-                "bare": report.Selection().compute(bare),
-                "groups": report.Selection().groups(groups),
-                "numeric": report.Selection().groups(
-                    pandas.Series(numpy.linspace(0, 1, 12))
-                ),
-                "exclude": report.Selection().exclude(
-                    pandas.Series(["a"] * 40 + ["b"] * 3)
-                ),
             },
         )
 
