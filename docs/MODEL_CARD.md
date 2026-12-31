@@ -33,17 +33,18 @@ human review before release.
 | `waivers` | Declared gate opt-outs: gate name to the reason. |
 | `optouts` | Declared test opt-outs: catalogue id to the reason. |
 | `reconciliation` | The card reconciliation (N2), or null before one. |
+| `provenance` | The run's provenance record (`provenance.json`) as the provenance section restates it: `run`, `software`, `configuration` (the configuration digest), `dataset`, `snapshot`, `data` (the data digest), `source` (the raw-source digest, or null), `python`, `platform` and `signed`. None of it is measured, so none of it is reconciled. |
 
 ## Sections
 
 `sections` holds one list per section, in this order: `performance`,
 `behaviour`, `calibration`, `uncertainty`, `robustness`, `shift`,
-`slices`, `fairness`, `privacy`, `explanations`, `data`. Each verdict goes
-to the section of its axis:
+`slices`, `fairness`, `privacy`, `explanations`, `data`, `resources`,
+`provenance`. Each verdict goes to the section of its axis:
 
 | Section | Axes and ids |
 | --- | --- |
-| `performance` | correctness (A1-A8) and reproducibility (M1-M3) |
+| `performance` | correctness (A1-A8) |
 | `behaviour` | behaviour (B1-B3) |
 | `calibration` | calibration (J1-J7) |
 | `uncertainty` | the conformal coverage and selective-prediction tests J8, J9, J10, J11 |
@@ -54,21 +55,23 @@ to the section of its axis:
 | `privacy` | privacy (G) |
 | `explanations` | explainability (H) |
 | `data` | data and leakage (K) and reporting (N3, N4) |
+| `resources` | serving cost: M3 latency and footprint, M4 energy |
+| `provenance` | reproducibility: M1 determinism and M2 seed spread, beside the run's provenance record (the `provenance` key) |
 
 Each entry states one verdict: `name` (the test, matching
 `diagnostics/<name>.json`), `ids`, `axis`, `status`, `reason`, `bar` (the
 name of the threshold it was held to), `citations` and `statements`. The
 statements are every finite number the verdict holds: its statistic, its
-interval ends, then each number in its detail, each linked to the verdict
-by key (`<name>.<field>`) and digest. A threshold is named, not stated:
-its value is in the verdict file and in the assessment's variables,
-because the card states no number that does not reconcile.
+interval ends, the value of its threshold (field `threshold`: the value
+the probe was held to, so a configured bar shows as configured), then
+each number in its detail, a number nested in the detail by its dotted
+path (`rates.<group>`), each linked to the verdict by key
+(`<name>.<field>`) and digest.
 
 The fairness section states each fairness verdict's gap (computed by
-AIF360), its interval and the flat numbers of its detail (p-values,
-comparisons, sizes). Per-group values nested inside a verdict's detail are
-not stated, and non-finite numbers are left out because they never equal
-themselves. The explanations section states the sanity checks (H1
+AIF360), its interval, its bar, the per-group gaps nested in its detail
+and the flat numbers of its detail (p-values, comparisons, sizes).
+Non-finite numbers are left out because they never equal themselves. The explanations section states the sanity checks (H1
 additivity, H7 model randomization) with their status like every other
 verdict.
 

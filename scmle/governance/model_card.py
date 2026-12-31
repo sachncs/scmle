@@ -3,16 +3,20 @@
 A card states the run's identity, its intended and excluded uses, and one
 section per evaluation axis of plan/responsible_ml_plan.md section 3:
 performance, behaviour, calibration, uncertainty, robustness, shift,
-slices, fairness, privacy, explanations and data. It adds the coverage
-matrix (failures first), the release gates' rulings, the declared gate and
-probe opt-outs with their reasons, and the card reconciliation (N2).
+slices, fairness, privacy, explanations and data, with the `resources`
+(M3 latency and footprint) and `provenance` (M1 determinism) sections of
+plan/research/ml_testing.md section 3.1. The provenance section's
+`Lineage` restates the run's provenance record (`provenance.json`). It
+adds the coverage matrix (failures first), the release gates' rulings, the
+declared gate and probe opt-outs with their reasons, and the card
+reconciliation (N2).
 
 Every number a section states is a `reconcile.Statement` citing the
 verdict it came from, so `reconcile.Reconciler` checks the whole card
-against the `assessment.Assessment` it was filled from. The card states no
-other measured number: a threshold is named, and its value is in the
-probe's `diagnostics/<name>.json`. Only the current version is read; an
-older card is refused, never migrated.
+against the `assessment.Assessment` it was filled from; the value of the
+bar a verdict was held to is one of them, so a configured bar shows as
+the probe used it. The card states no other measured number. Only the
+current version is read; an older card is refused, never migrated.
 """
 
 from collections.abc import Mapping
@@ -57,6 +61,7 @@ KEYS = (
     "waivers",
     "optouts",
     "reconciliation",
+    "provenance",
 )
 
 EXCLUSIONS = (
@@ -85,6 +90,112 @@ ARTIFACTS = (
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Lineage:
+    """The run's provenance record, as the card's provenance section states it.
+
+    Every value is copied from the record `Documentation.notarise` writes
+    to `provenance.json`; none is measured, so none is reconciled (N2).
+    The record's library list and lock are left in the record, and its
+    model manifest digest is the card's own fingerprint.
+
+    Attributes:
+        run: The run identifier.
+        software: The scmle version that ran it.
+        configuration: The digest of the run's configuration.
+        dataset: The dataset identifier.
+        snapshot: The dataset snapshot.
+        data: The digest of the data.
+        source: The digest of the raw source, None when not recorded.
+        python: The Python version of the packaged environment.
+        platform: The platform of the packaged environment.
+        signed: Whether the model bundle carries a signature.
+    """
+
+    run: str
+    software: str
+    configuration: str
+    dataset: str
+    snapshot: str
+    data: str
+    source: str | None
+    python: str
+    platform: str
+    signed: bool
+
+    @classmethod
+    def trace(cls, record: Mapping[str, Any]) -> Self:
+        """The lineage of a provenance record.
+
+        Args:
+            record: The record written to `provenance.json`.
+
+        Returns:
+            The lineage.
+
+        Raises:
+            InputError: When the record lacks a section or a key.
+        """
+        try:
+            dataset = record["dataset"]
+            environment = record["environment"]
+            source = dataset["raw_source_hash"]
+            return cls(
+                run=str(record["run_id"]),
+                software=str(record["software_version"]),
+                configuration=str(record["config_hash"]),
+                dataset=str(dataset["dataset_id"]),
+                snapshot=str(dataset["snapshot_id"]),
+                data=str(dataset["data_hash"]),
+                source=None if source is None else str(source),
+                python=str(environment["python"]),
+                platform=str(environment["platform"]),
+                signed=bool(record["signature"]["present"]),
+            )
+        except KeyError as error:
+            logger.debug("refused: provenance record without %s", error)
+            raise errors.InputError(
+                f"provenance record lacks {error}"
+            ) from error
+
+    def encode(self) -> records.Layout:
+        """The JSON mapping of the lineage.
+
+        Returns:
+            Every field.
+        """
+        return dataclasses.asdict(self)
+
+    @classmethod
+    def decode(cls, layout: Mapping[str, Any]) -> Self:
+        """Reads a lineage written by `encode`.
+
+        Args:
+            layout: The stored mapping.
+
+        Returns:
+            The lineage.
+
+        Raises:
+            InputError: When a key is missing.
+        """
+        names = [field.name for field in dataclasses.fields(cls)]
+        missing = [name for name in names if name not in layout]
+        if missing:
+            logger.debug("refused: card provenance without %s", missing)
+            raise errors.InputError(f"card provenance lacks {missing}")
+        source = layout["source"]
+        return cls(
+            **{
+                name: str(layout[name])
+                for name in names
+                if name not in ("source", "signed")
+            },
+            source=None if source is None else str(source),
+            signed=bool(layout["signed"]),
+        )
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Card:
     """Reviewable context for one packaged model.
 
@@ -104,6 +215,8 @@ class Card:
         support: The support level.
         evidence: The sections, coverage matrix, rulings, opt-outs and
             reconciliation, filled from the holistic assessment.
+        provenance: The run's provenance record, stated beside the
+            provenance section's verdicts.
         status: The review status.
         generated: When the card was written (ISO 8601).
         current: The one schema version the kind reads and writes.
@@ -125,6 +238,7 @@ class Card:
     artifacts: tuple[str, ...]
     support: str
     evidence: findings.Findings
+    provenance: Lineage
     status: str = "machine_generated_unreviewed"
     generated: str = dataclasses.field(
         default_factory=lambda: datetime.datetime.now(datetime.UTC).isoformat()
@@ -190,6 +304,7 @@ class Card:
         bundle: scmle.artifacts.bundle.Bundle,
         fingerprint: str,
         assessed: assessment.Assessment | None,
+        provenance: Mapping[str, Any],
     ) -> Self:
         """Builds a card from the exact data, model and holistic assessment.
 
@@ -202,6 +317,7 @@ class Card:
             fingerprint: Digest identifying the packaged model.
             assessed: The run's holistic assessment; None when the run
                 recorded none, which the limitations state.
+            provenance: The run's provenance record (`provenance.json`).
 
         Returns:
             A card with fixed intended-use, out-of-scope and evidence-file
@@ -210,6 +326,10 @@ class Card:
             inputs without repeats. Its findings state every verdict of the
             assessment, reconciled with it (N2), and its limitations state
             the release status the gates give once the card is reconciled.
+            Its provenance is the record's `Lineage`.
+
+        Raises:
+            InputError: When the provenance record lacks a key.
         """
         stated = (
             findings.Findings.empty()
@@ -242,6 +362,7 @@ class Card:
             artifacts=ARTIFACTS,
             support="tabular_beta_library_inference",
             evidence=stated,
+            provenance=Lineage.trace(provenance),
         )
         logger.info(
             "model card v%d: %d statements, reconciliation %s",
@@ -292,6 +413,7 @@ class Card:
             "review": self.status,
             "generated": self.generated,
             **self.evidence.encode(),
+            "provenance": self.provenance.encode(),
         }
 
     @classmethod
@@ -336,6 +458,7 @@ class Card:
             artifacts=tuple(str(item) for item in values["artifacts"]),
             support=str(values["support"]),
             evidence=findings.Findings.decode(values),
+            provenance=Lineage.decode(values["provenance"]),
             status=str(values["review"]),
             generated=str(values["generated"]),
         )

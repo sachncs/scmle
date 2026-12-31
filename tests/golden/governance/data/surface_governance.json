@@ -846,7 +846,9 @@
     "fairness",
     "privacy",
     "explanations",
-    "data"
+    "data",
+    "resources",
+    "provenance"
    ],
    "UNKNOWN": "No holistic assessment was recorded, so the release status is unknown; treat the model as not approved for release."
   },
@@ -1346,18 +1348,42 @@
      "artifacts",
      "support",
      "evidence",
+     "provenance",
      "status",
      "generated"
     ],
     "methods": {
-     "assemble": "classmethod (cls, *, manifest: scmle.contracts.data.provenance.Manifest, profile: scmle.contracts.data.profiles.Portrait, bundle: scmle.artifacts.bundle.model.Bundle, fingerprint: str, assessed: scmle.evaluation.holistic.assessment.Assessment | None) -> Self",
+     "assemble": "classmethod (cls, *, manifest: scmle.contracts.data.provenance.Manifest, profile: scmle.contracts.data.profiles.Portrait, bundle: scmle.artifacts.bundle.model.Bundle, fingerprint: str, assessed: scmle.evaluation.holistic.assessment.Assessment | None, provenance: collections.abc.Mapping[str, typing.Any]) -> Self",
      "caveat": "staticmethod (stated: scmle.governance.findings.Findings) -> tuple[str, ...]",
      "decode": "classmethod (cls, layout: collections.abc.Mapping[str, typing.Any]) -> Self",
      "encode": "method (self) -> dict[str, typing.Any]",
      "read": "classmethod (cls, path: str | pathlib.Path) -> Self",
      "reconcile": "method (self, assessed: scmle.evaluation.holistic.assessment.Assessment) -> scmle.evaluation.holistic.assessment.Assessment"
     },
-    "signature": "(*, model: str, version: str, fingerprint: str, task: str, metric: str, dataset: str, snapshot: str, use: str, excluded: tuple[str, ...], limitations: tuple[str, ...], features: tuple[str, ...], artifacts: tuple[str, ...], support: str, evidence: scmle.governance.findings.Findings, status: str = 'machine_generated_unreviewed', generated: str = <factory>) -> None"
+    "signature": "(*, model: str, version: str, fingerprint: str, task: str, metric: str, dataset: str, snapshot: str, use: str, excluded: tuple[str, ...], limitations: tuple[str, ...], features: tuple[str, ...], artifacts: tuple[str, ...], support: str, evidence: scmle.governance.findings.Findings, provenance: scmle.governance.model_card.Lineage, status: str = 'machine_generated_unreviewed', generated: str = <factory>) -> None"
+   },
+   "Lineage": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "run",
+     "software",
+     "configuration",
+     "dataset",
+     "snapshot",
+     "data",
+     "source",
+     "python",
+     "platform",
+     "signed"
+    ],
+    "methods": {
+     "decode": "classmethod (cls, layout: collections.abc.Mapping[str, typing.Any]) -> Self",
+     "encode": "method (self) -> dict[str, typing.Any]",
+     "trace": "classmethod (cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
+    },
+    "signature": "(*, run: str, software: str, configuration: str, dataset: str, snapshot: str, data: str, source: str | None, python: str, platform: str, signed: bool) -> None"
    }
   },
   "constants": {
@@ -1400,7 +1426,8 @@
     "gates",
     "waivers",
     "optouts",
-    "reconciliation"
+    "reconciliation",
+    "provenance"
    ]
   },
   "functions": {}

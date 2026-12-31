@@ -126,7 +126,7 @@ Use `result.bundle.save(directory, signing_key=...)` to export one for deploymen
 | --- | --- |
 | `provenance.json` | Run id, software version, config hash, dataset snapshot. |
 | `release_attestation.json`, `evidence_graph.json` | Digests binding the bundle, provenance and evidence together. |
-| `model_card.json` | Intended use, limitations, the holistic sections (performance to data), the coverage matrix, gate rulings and opt-outs, and the card reconciliation. |
+| `model_card.json` | Intended use, limitations, the holistic sections (performance to data, then resources and provenance with the run's provenance record), the coverage matrix, gate rulings and opt-outs, and the card reconciliation. |
 | `release_evaluation.json` | Whether declared success criteria were met. With none declared it reports `policy_not_declared` and blocks; thresholds are never invented from observed metrics. |
 | `sbom.json`, `environment.lock` | Dependency inventory and the exact installed versions. |
 | `capability_registry.json` | Model families available, their extras and resource needs. |

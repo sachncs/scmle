@@ -56,7 +56,24 @@ def conduct(**changes):
     )
 
 
-def build(assessed=None):
+RECORD = {
+    "schema_version": 1,
+    "run_id": "run_1",
+    "software_version": "1.0.0",
+    "config_hash": "sha256:c",
+    "dataset": {
+        "snapshot_id": "snap_1",
+        "dataset_id": "ds_1",
+        "data_hash": "sha256:d",
+        "raw_source_hash": None,
+    },
+    "model": {"manifest_sha256": "sha256:x"},
+    "environment": {"python": "3.14.0", "platform": "linux"},
+    "signature": {"present": False},
+}
+
+
+def build(assessed=None, record=RECORD):
     manifest = types.SimpleNamespace(identifier="ds_1", snapshot="snap_1")
     plan = types.SimpleNamespace(features=("amount",), text=(), extras=())
     profile = types.SimpleNamespace(plan=plan)
@@ -70,6 +87,7 @@ def build(assessed=None):
         bundle=bundle,
         fingerprint="sha256:x",
         assessed=assessed,
+        provenance=record,
     )
 
 
@@ -94,6 +112,8 @@ def lineup(monkeypatch):
     define("coverage_marginal", ("J9",), verdict.Axis.CALIBRATION)
     define("corruption_severity", ("I6",), verdict.Axis.SHIFT)
     define("additivity", ("H1",), verdict.Axis.EXPLAINABILITY)
+    define("determinism", ("M1",), verdict.Axis.REPRODUCIBILITY)
+    define("latency", ("M3",), verdict.Axis.REPRODUCIBILITY)
 
 
 class TestFill:
@@ -111,21 +131,56 @@ class TestFill:
         assert names["robustness"] == ["corruption_severity"]
         assert names["explanations"] == ["additivity"]
         assert names["privacy"] == []
+        assert names["resources"] == ["latency"]
+        assert names["provenance"] == ["determinism"]
 
     def test_the_fairness_gap_is_stated_with_its_interval(self, lineup):
         card = build(conduct())
         (entry,) = card.evidence.sections["fairness"]
         stated = {item.field: item.value for item in entry.statements}
-        # Nested maps, non-finite numbers, text and booleans are not stated.
+        # The bar the probe used and the per-group gaps are stated;
+        # non-finite numbers, text and booleans are not.
         assert stated == {
             "statistic": 0.1,
             "low": 0.05,
             "high": 0.15,
+            "threshold": 0.1,
             "comparisons": 2.0,
             "pvalue": 0.01,
+            "rates.a": 0.2,
+            "rates.b": 0.4,
         }
         assert entry.status is verdict.Status.FAIL
         assert entry.bar == "parity"
+
+    def test_a_changed_per_group_gap_no_longer_reconciles(self, lineup):
+        assessed = conduct()
+        card = build(assessed)
+        changed = dict(assessed.verdicts)
+        found = changed["fairness_parity"]
+        changed["fairness_parity"] = dataclasses.replace(
+            found, detail={**found.detail, "rates": {"a": 0.25, "b": 0.4}}
+        )
+        moved = dataclasses.replace(assessed, verdicts=changed)
+        result = card.reconcile(moved).reconciliation
+        assert result.outcome.status is verdict.Status.FAIL
+        causes = {(item.field, item.cause) for item in result.mismatches}
+        assert ("rates.a", "value") in causes
+        assert ("rates.b", "stale") in causes
+
+    def test_a_changed_bar_no_longer_reconciles(self, lineup):
+        assessed = conduct()
+        card = build(assessed)
+        changed = dict(assessed.verdicts)
+        changed["fairness_parity"] = dataclasses.replace(
+            changed["fairness_parity"],
+            threshold=verdict.Ceiling(name="parity", value=0.05),
+        )
+        moved = dataclasses.replace(assessed, verdicts=changed)
+        result = card.reconcile(moved).reconciliation
+        assert ("threshold", "value") in {
+            (item.field, item.cause) for item in result.mismatches
+        }
 
     def test_every_number_reconciles_with_the_assessment(self, lineup):
         assessed = conduct()
@@ -186,6 +241,30 @@ class TestRecord:
         assert card.evidence.blocked is None
         assert card.limitations[-1] == findings.UNKNOWN
         assert all(not entries for entries in card.evidence.sections.values())
+
+    def test_the_provenance_record_is_restated(self):
+        card = build()
+        assert card.provenance == model_card.Lineage(
+            run="run_1",
+            software="1.0.0",
+            configuration="sha256:c",
+            dataset="ds_1",
+            snapshot="snap_1",
+            data="sha256:d",
+            source=None,
+            python="3.14.0",
+            platform="linux",
+            signed=False,
+        )
+
+    def test_a_provenance_record_without_a_key_is_refused(self):
+        record = {k: v for k, v in RECORD.items() if k != "config_hash"}
+        with pytest.raises(errors.InputError, match="config_hash"):
+            build(record=record)
+        stored = build().encode()
+        del stored["provenance"]["run"]
+        with pytest.raises(errors.InputError, match="run"):
+            model_card.Card.decode(stored)
 
     def test_the_card_round_trips_through_json(self, lineup):
         card = build(conduct())

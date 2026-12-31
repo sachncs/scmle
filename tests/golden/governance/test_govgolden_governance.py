@@ -818,6 +818,18 @@ class TestCard:
             artifacts=("model_card.json",),
             support="supported",
             evidence=stated,
+            provenance=model_card.Lineage(
+                run="run-1",
+                software="1.2.3",
+                configuration="sha256:" + "c" * 64,
+                dataset="ds-1",
+                snapshot="snap-1",
+                data="sha256:" + "d" * 64,
+                source=None,
+                python="3.14.0",
+                platform="linux",
+                signed=False,
+            ),
             generated=NOW,
         )
         golden.check(

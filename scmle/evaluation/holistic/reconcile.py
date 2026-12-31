@@ -36,9 +36,15 @@ from scmle.evaluation.holistic import verdict
 logger = logging.getLogger(__name__)
 
 # The verdict fields a statement may cite directly; any other field is a
-# key of the verdict's `detail`.
+# path into the verdict's `detail` (`SEPARATOR`) or its threshold (`BAR`).
 FIELDS = ("statistic", "low", "high")
-# The sections Card v3 must hold (plan/responsible_ml_plan.md section 3).
+BAR = "threshold"
+"""The field citing the value of the threshold the verdict was held to."""
+SEPARATOR = "."
+"""Joins the keys of a number nested in `detail` (`rates.<group>`)."""
+# The sections Card v3 must hold: plan/responsible_ml_plan.md section 3,
+# with the `resources` (M3) and `provenance` (M1 and the run's provenance
+# record) sections of plan/research/ml_testing.md section 3.1.
 SECTIONS = (
     "performance",
     "behaviour",
@@ -51,6 +57,8 @@ SECTIONS = (
     "privacy",
     "explanations",
     "data",
+    "resources",
+    "provenance",
     "coverage",
 )
 
@@ -80,19 +88,67 @@ class Source:
         """The number a field of the verdict holds.
 
         Args:
-            field: `statistic`, `low`, `high`, or a `detail` key.
+            field: `statistic`, `low`, `high`, `threshold` (the value of
+                the bar the verdict was held to), a `detail` key, or the
+                `SEPARATOR`-joined path of a number nested in `detail`
+                (a per-group gap such as `rates.<group>`).
 
         Returns:
             The number, or None when the field is absent or not a number.
         """
-        value = (
-            getattr(self.found, field)
-            if field in FIELDS
-            else self.found.detail.get(field)
-        )
+        if field in FIELDS:
+            value = getattr(self.found, field)
+        elif field == BAR:
+            value = (
+                None
+                if self.found.threshold is None
+                else self.found.threshold.value
+            )
+        else:
+            value = self.flatten(self.found.detail).get(field)
         if isinstance(value, bool) or not isinstance(value, int | float):
             return None
         return float(value)
+
+    def fields(self) -> tuple[str, ...]:
+        """Every field of the verdict that holds a number, in card order.
+
+        Returns:
+            The statistic, the interval ends and the threshold value, then
+            each numeric `detail` path in sorted order, nested numbers (a
+            per-group gap) included.
+        """
+        nested = sorted(self.flatten(self.found.detail))
+        return tuple(
+            field
+            for field in dict.fromkeys((*FIELDS, BAR, *nested))
+            if self.read(field) is not None
+        )
+
+    @classmethod
+    def flatten(
+        cls, detail: Mapping[str, Any], prefix: str = ""
+    ) -> dict[str, Any]:
+        """The leaves of a detail mapping, keyed by their joined path.
+
+        Args:
+            detail: A verdict's detail, or a mapping nested in it.
+            prefix: The path of `detail` itself ("" at the top).
+
+        Returns:
+            Each non-mapping value under its `SEPARATOR`-joined path; a
+            path seen twice keeps its first value.
+        """
+        leaves: dict[str, Any] = {}
+        for key, value in detail.items():
+            path = f"{prefix}{key}"
+            if isinstance(value, Mapping):
+                nested = cls.flatten(value, f"{path}{SEPARATOR}")
+                for name, leaf in nested.items():
+                    leaves.setdefault(name, leaf)
+            else:
+                leaves.setdefault(path, value)
+        return leaves
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
@@ -104,8 +160,8 @@ class Statement:
         key: The label it is stated under.
         value: The number stated.
         source: The probe name of the verdict it came from.
-        field: The verdict field it reads (`statistic`, `low`, `high` or a
-            `detail` key).
+        field: The verdict field it reads (`statistic`, `low`, `high`,
+            `threshold` or a `detail` path).
         digest: The source verdict's digest when the card was written.
     """
 

@@ -8,9 +8,11 @@ does not hold. It keeps the coverage matrix after the reconciliation
 (failures first), the release gates' rulings that read it, and the
 declared gate and probe opt-outs with their reasons.
 
-The fairness section states each fairness verdict's gap, its interval and
-the numbers of its detail; those gaps are computed by AIF360 (decision of
-2026-12-31), and a gap AIF360 does not cover names its gap in the probe.
+The fairness section states each fairness verdict's gap, its interval,
+the value of the bar the probe was held to (the configured one, as the
+verdict records it) and the numbers of its detail, per-group gaps
+included; those gaps are computed by AIF360 (decision of 2026-12-31), and
+a gap AIF360 does not cover names its gap in the probe.
 The explanations section states the sanity checks (H1 additivity, H7
 model randomization) with their status like every other verdict.
 """
@@ -38,13 +40,14 @@ MEASURED = tuple(name for name in reconcile.SECTIONS if name != COVERAGE)
 """The sections that state verdicts, in card order."""
 # The card section of each axis. Derivation: the axis sections of
 # plan/research/ml_testing.md section 2 against the card sections of
-# plan/responsible_ml_plan.md section 3. Reproducibility (M1, M3:
-# determinism, footprint, latency) describes how the model performs and
-# joins performance; reporting (N3, N4) describes the data and joins data;
+# plan/responsible_ml_plan.md section 3 and the `resources` and
+# `provenance` rows of ml_testing.md section 3.1. Reproducibility (M1
+# determinism, M2 seed spread) says whether the run can be repeated and
+# joins provenance; reporting (N3, N4) describes the data and joins data;
 # evasion, poisoning and extraction make up robustness.
 HOMES: Mapping[verdict.Axis, str] = {
     verdict.Axis.CORRECTNESS: "performance",
-    verdict.Axis.REPRODUCIBILITY: "performance",
+    verdict.Axis.REPRODUCIBILITY: "provenance",
     verdict.Axis.BEHAVIOUR: "behaviour",
     verdict.Axis.CALIBRATION: "calibration",
     verdict.Axis.EVASION: "robustness",
@@ -62,13 +65,16 @@ HOMES: Mapping[verdict.Axis, str] = {
 # conformal coverage and selective-prediction tests of ml_testing.md
 # section 2 (the uncertainty a prediction carries, not calibration), and
 # I6 is the corruption-severity sweep the corruption gate reads
-# (robustness, not shift).
+# (robustness, not shift). M3 (latency, footprint) and M4 (energy) are
+# serving cost, the `resources` section of section 3.1, not provenance.
 MOVED: Mapping[str, str] = {
     "J8": "uncertainty",
     "J9": "uncertainty",
     "J10": "uncertainty",
     "J11": "uncertainty",
     "I6": "robustness",
+    "M3": "resources",
+    "M4": "resources",
 }
 UNKNOWN = (
     "No holistic assessment was recorded, so the release status is "
@@ -112,9 +118,9 @@ class Entry:
     def state(cls, section: str, name: str, found: verdict.Verdict) -> Self:
         """States one verdict: its status and every finite number it holds.
 
-        The numbers are the statistic, the interval ends and each `detail`
-        key holding a number, in that order. A nested mapping in `detail`
-        is not stated, since `reconcile.Source.read` cannot cite it, and a
+        The numbers are those of `reconcile.Source.fields`: the statistic,
+        the interval ends, the value of the bar the probe used, and each
+        number of `detail`, nested ones (a per-group gap) by their path. A
         non-finite number is not stated, since it never equals itself.
 
         Args:
@@ -126,7 +132,6 @@ class Entry:
             The entry.
         """
         source = reconcile.Source(name=name, found=found)
-        fields = dict.fromkeys((*reconcile.FIELDS, *sorted(found.detail)))
         statements = tuple(
             reconcile.Statement.cite(
                 section=section,
@@ -134,7 +139,7 @@ class Entry:
                 source=source,
                 field=field,
             )
-            for field in fields
+            for field in source.fields()
             if cls.finite(source.read(field))
         )
         return cls(

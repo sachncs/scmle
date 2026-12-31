@@ -140,6 +140,47 @@ class TestReconciler(Kit):
         assert found.missing == ("privacy",)
         assert "section:privacy" in found.outcome.detail["defects"]
 
+    @pytest.mark.parametrize("section", ["resources", "provenance"])
+    def test_missing_resources_or_provenance_is_rejected(self, section):
+        recorded = self.verdicts()
+        present = [s for s in reconcile.SECTIONS if s != section]
+        found = reconcile.Reconciler().reconcile(
+            self.card(recorded), present, recorded
+        )
+        assert found.missing == (section,)
+        assert found.outcome.status is verdict.Status.FAIL
+
+    def test_bar_and_per_group_gaps_are_citable(self):
+        found = dataclasses.replace(
+            self.verdicts()["parity"],
+            threshold=verdict.Ceiling(name="parity", value=0.1),
+            detail={
+                "selection": 0.41,
+                "rates": {"a": 0.2, "b": {"x": 0.3}},
+                "worst": "a",
+                "flagged": True,
+            },
+        )
+        source = reconcile.Source(name="parity", found=found)
+        assert source.read("threshold") == pytest.approx(0.1)
+        assert source.read("rates.a") == pytest.approx(0.2)
+        assert source.read("rates.b.x") == pytest.approx(0.3)
+        assert source.read("rates") is None
+        assert source.read("worst") is None
+        assert source.fields() == (
+            "statistic",
+            "low",
+            "high",
+            "threshold",
+            "rates.a",
+            "rates.b.x",
+            "selection",
+        )
+        skipped = reconcile.Source(
+            name="skipped", found=self.verdicts()["skipped"]
+        )
+        assert skipped.fields() == ()
+
     def test_incomplete_mode_ignores_unstated_verdicts(self):
         recorded = self.verdicts()
         card = [s for s in self.card(recorded) if s.section != "fairness"]

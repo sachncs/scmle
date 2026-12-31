@@ -89,6 +89,18 @@ def test_the_record_holds_every_field_under_its_name() -> None:
         "waivers": {},
         "optouts": {},
         "reconciliation": None,
+        "provenance": {
+            "run": "run_1",
+            "software": "1.0.0",
+            "configuration": "sha256:c",
+            "dataset": "ds_1",
+            "snapshot": "snap_1",
+            "data": "sha256:d",
+            "source": None,
+            "python": "3.14.0",
+            "platform": "linux",
+            "signed": False,
+        },
     }
     assert set(record) == {"schema_version", *model_card.KEYS}
 

@@ -253,7 +253,9 @@ class Documentation(releasing.Releasing):
         Args:
             board: The run's board.
             bundle: The saved bundle.
-            evaluation: The evaluation record; gains the card, and its
+            evaluation: The evaluation record, holding the provenance
+                record (`notarise`, under `provenance`) the card's
+                provenance section restates; gains the card, and its
                 holistic assessment (`releasing.ASSESSMENT`) gains the card
                 reconciliation (N2), which the release gates read. Without
                 an assessment, the card states that the release status is
@@ -274,6 +276,7 @@ class Documentation(releasing.Releasing):
                 store.path(f"model/{scmle.artifacts.bundle.MANIFEST_FILE}")
             ),
             assessed=assessed,
+            provenance=evaluation["provenance"],
         )
         if assessed is not None:
             evaluation[releasing.ASSESSMENT] = card.reconcile(assessed).encode()

@@ -332,10 +332,10 @@ class Packaging(tracing.Tracing):
         selected = products.Product.require(
             board.get(selecting.Choice).selected, "selected"
         )
+        evaluation["provenance"] = self.notarise(board, store, bundle)
         self.portray(board, bundle, evaluation)
         evaluation["reliability_plan"] = self.persist(store)
         evaluation["sbom"] = self.inventory(store, bundle)
-        evaluation["provenance"] = self.notarise(board, store, bundle)
         attested = attestation.Attestation.assemble(
             evaluation["provenance"],
             evaluation["sbom"],
