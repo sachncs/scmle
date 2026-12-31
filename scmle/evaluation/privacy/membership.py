@@ -18,7 +18,6 @@ import abc
 import dataclasses
 import logging
 from typing import Any
-from typing import cast
 from typing import ClassVar
 
 import numpy
@@ -643,7 +642,7 @@ class Shadow(Attack):
         attack = inference.MembershipInferenceBlackBox(
             wrapper, attack_model_type="rf"
         )
-        cast("Any", attack.attack_model).set_params(random_state=inputs.seed)
+        attack.attack_model.set_params(random_state=inputs.seed)
         attack.fit(
             inside[train[0]],
             known[0][train[0]],

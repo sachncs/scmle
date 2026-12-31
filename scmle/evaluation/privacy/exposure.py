@@ -23,6 +23,7 @@ import pandas
 from scipy import stats
 from sklearn import base
 
+from scmle.contracts import errors
 from scmle.evaluation import diagnostics
 from scmle.evaluation.holistic import probe
 from scmle.evaluation.holistic import verdict
@@ -106,7 +107,7 @@ class Exposure(probe.Probe):
         inside, outside = scores[: self.canaries], scores[self.canaries :]
         bits = [self.bits(value, outside) for value in inside]
         pvalue = float(
-            stats.mannwhitneyu(inside, outside, alternative="greater").pvalue
+            stats.mannwhitneyu(inside, outside, alternative="greater").pvalue  # pyright: ignore[reportAttributeAccessIssue]  # scipy.stats result types are untyped tuples
         )
         detail = {
             "canaries": self.canaries,
@@ -144,7 +145,12 @@ class Exposure(probe.Probe):
             ):
                 drawn = rng.uniform(values.min(), values.max(), count)
                 if pandas.api.types.is_integer_dtype(values):
-                    drawn = numpy.round(drawn).astype(values.dtype)
+                    dtype = values.dtype
+                    if not isinstance(dtype, numpy.dtype):
+                        raise errors.KindError(
+                            f"column {column!r} has an extension integer dtype"
+                        )
+                    drawn = numpy.round(drawn).astype(dtype)
                 found[column] = drawn
             else:
                 found[column] = values.to_numpy()[

@@ -359,8 +359,10 @@ class Imputer:
         parts = [frame[list(self.numeric)].to_numpy(float)]
         if self.encoder is not None:
             parts.append(
-                self.encoder.transform(
-                    frame[list(self.categorical)].astype(str)
+                numpy.asarray(
+                    self.encoder.transform(
+                        frame[list(self.categorical)].astype(str)
+                    )
                 )
             )
         parts.append(self.signal.known(target))

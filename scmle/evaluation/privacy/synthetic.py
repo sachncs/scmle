@@ -176,7 +176,9 @@ class Extraction(release.Release):
             return 0.0, None
         design = numpy.column_stack([numpy.ones_like(counts), counts])
         weights = numpy.array([math.log(found.mean()), 0.0])
-        for step in range(self.rounds):  # noqa: B007 -- one Newton step each
+        steps = 0
+        while steps < self.rounds:
+            steps += 1
             rate = numpy.exp(design @ weights)
             information = design.T @ (design * rate[:, None])
             move = numpy.linalg.solve(information, design.T @ (found - rate))
@@ -300,11 +302,17 @@ class Outcome:
         """
         train = probe.Interval.exact(self.hits, self.trials, level)
         held = probe.Interval.exact(self.control, self.tries, level)
-        rates = (train.estimate, held.estimate)
-        if None in rates or None in (train.low, train.high, held.low):
+        if (
+            train.estimate is None
+            or held.estimate is None
+            or train.low is None
+            or train.high is None
+            or held.low is None
+            or held.high is None
+        ):
             return probe.Interval(estimate=None)
         return probe.Interval(
-            estimate=self.scale(rates[0], rates[1]),
+            estimate=self.scale(train.estimate, held.estimate),
             low=self.scale(train.low, held.high),
             high=self.scale(train.high, held.low),
         )

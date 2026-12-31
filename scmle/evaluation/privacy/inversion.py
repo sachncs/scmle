@@ -124,7 +124,7 @@ class Inversion(probe.Probe):
             size = min(len(near[0]), len(near[1]))
             near = [rows[rng.permutation(len(rows))[:size]] for rows in near]
             gaps.append(self.nearest(row, near[0]) - self.nearest(row, near[1]))
-        pvalue = float(stats.wilcoxon(gaps, alternative="less").pvalue)
+        pvalue = float(stats.wilcoxon(gaps, alternative="less").pvalue)  # pyright: ignore[reportAttributeAccessIssue]  # scipy.stats result types are untyped tuples
         detail = {
             "classes": len(gaps),
             "nearer": int((numpy.asarray(gaps) < 0).sum()),
@@ -202,7 +202,9 @@ class Inversion(probe.Probe):
         best = start.copy()
         value = float(bridge.decision.scores(best[None])[0, index])
         spread = self.spread
-        for step in range(self.steps):  # noqa: B007 -- one round per step
+        rounds = 0
+        while rounds < self.steps:
+            rounds += 1
             noise = rng.normal(0.0, spread, (self.batch, len(best))) * mask
             proposals = numpy.clip(best + noise, low, high)
             scores = bridge.decision.scores(proposals)[:, index]
