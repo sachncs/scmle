@@ -71,13 +71,13 @@ class Library:
             guard = cls(importlib.util.find_spec)
             # A meta path finder is any object with a `find_spec` callable.
             finder = types.SimpleNamespace(find_spec=guard.refuse)
-            sys.meta_path.insert(0, finder)
+            sys.meta_path.insert(0, finder)  # pyright: ignore[reportArgumentType]  # typeshed gives SimpleNamespace no attributes, so it cannot meet MetaPathFinderProtocol
             importlib.util.find_spec = guard.hide
             try:
                 module = importlib.import_module(name)
             finally:
                 importlib.util.find_spec = guard.original
-                sys.meta_path.remove(finder)
+                sys.meta_path.remove(finder)  # pyright: ignore[reportArgumentType]  # typeshed gives SimpleNamespace no attributes, so it cannot meet MetaPathFinderProtocol
         logger.debug("imported %s without %s", name, sorted(cls.blocked))
         return module
 
