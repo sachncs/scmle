@@ -22,7 +22,7 @@ Pre-registered in docs/preregistration/c9.md. Measured here:
   than a real run does, so any crash makes the clause `not measured`
   whatever the scan found. So does a validation run in which a diagnostic
   that sees rows was skipped for time, failed or wrote nothing, or in which
-  adversarial validation did not run to a result: the scan cannot find a
+  the domain classifier did not run to a result: the scan cannot find a
   leak in a report that was never written. A clean result is `not
   measured`, never `pass`: the pre-registration asks for values planted by
   someone other than the builder, and these are planted by this module.
@@ -141,9 +141,13 @@ COLOURS = ("red", "green", "blue")
 # pip-audit prints its final error line, fit.
 STDERR = 240
 # The diagnostic whose failure once quoted raw cells into the run folder
-# (plan/claims/c9.md, cause 1); a table counts as scanned only when it ran
-# to a result, not just to a written report.
-ADVERSARY = "adversarial_validation"
+# (plan/claims/c9.md, cause 1): adversarial validation, now the holistic
+# domain classifier (I1, `stress.drift.Domain`) that replaced it; a table
+# counts as scanned only when it ran to a result, not just to a written
+# report.
+ADVERSARY = "drift_domain"
+# The statuses of a holistic verdict layout that did not run to a result.
+UNFINISHED = frozenset({"skipped", "truncated"})
 Shell = Callable[[list[str]], str]
 
 
@@ -613,7 +617,7 @@ class Artifacts(Clause):
                 found[name] = "missing"
                 continue
             body = json.loads(written[-1].read_text(encoding="utf-8"))
-            if body.get("skipped") is True:
+            if body.get("skipped") is True or body.get("status") in UNFINISHED:
                 found[name] = f"skipped: {body.get('reason', '')}"
             elif "error" in body:
                 found[name] = f"error: {str(body['error']).split(':')[0]}"
@@ -628,15 +632,15 @@ class Artifacts(Clause):
 
         A diagnostic is covered once it finished: `ran`, or `unavailable`
         after deciding it does not apply. Adversarial validation must have
-        `ran`, since its failure is the one that leaked (`ADVERSARY`). A
+        `ran`, since its forerunner is the one that leaked (`ADVERSARY`). A
         record with no diagnostics proves none of them ran.
 
         Args:
             table: One stored table record.
 
         Returns:
-            `name (status)` for each uncovered diagnostic, sorted;
-            adversarial validation counts as `missing` when the record
+            `name (status)` for each uncovered diagnostic, sorted; the
+            domain classifier counts as `missing` when the record
             does not list it.
         """
         listed: dict[str, str] = table.get("diagnostics") or {}

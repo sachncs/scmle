@@ -34,7 +34,7 @@ class Catalogue:
         f"scmle.evaluation.{name}"
         for name in (
             "holistic",
-            "equity",
+            "fairness",
             "adversarial",
             "privacy",
             "behaviour",
