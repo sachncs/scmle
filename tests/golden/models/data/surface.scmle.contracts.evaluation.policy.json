@@ -30,6 +30,10 @@
     "kind": "method",
     "signature": "(self) -> Self"
    },
+   "confine": {
+    "kind": "method",
+    "signature": "(self, produced: collections.abc.Collection[str]) -> None"
+   },
    "current": {
     "kind": "constant",
     "value": 2

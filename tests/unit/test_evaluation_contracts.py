@@ -27,9 +27,9 @@ def release_policy(
                 evidence=("bootstrap-ci.json",),
             ),
             evaluation.Requirement(
-                name="robustness",
+                name="corruption_severity",
                 action=evaluation.Remedy.WARN,
-                evidence=("robustness.json",),
+                evidence=("corruption_severity.json",),
             ),
         ),
         evidence=("run-manifest.json", "test-metrics.json"),
@@ -294,7 +294,7 @@ def test_release_policy_requires_explicit_thresholds_evidence_and_blocker():
             metrics=(),
             diagnostics=(
                 evaluation.Requirement(
-                    name="robustness",
+                    name="corruption_severity",
                     action=evaluation.Remedy.BLOCK,
                     evidence=("x",),
                 ),
@@ -312,7 +312,7 @@ def test_release_policy_requires_explicit_thresholds_evidence_and_blocker():
             ),
             diagnostics=(
                 evaluation.Requirement(
-                    name="robustness",
+                    name="corruption_severity",
                     action=evaluation.Remedy.BLOCK,
                     evidence=("x",),
                 ),
@@ -330,7 +330,7 @@ def test_release_policy_requires_explicit_thresholds_evidence_and_blocker():
             ),
             diagnostics=(
                 evaluation.Requirement(
-                    name="robustness",
+                    name="corruption_severity",
                     action=evaluation.Remedy.WARN,
                     evidence=("x",),
                 ),
@@ -343,26 +343,46 @@ def test_release_gates_must_be_declared_and_task_supported():
     with pytest.raises(ValueError, match="undeclared"):
         binary_policy(release=release_policy(metric="accuracy"))
 
-    with pytest.raises(evaluation.UnsupportedError, match="diagnostic"):
-        binary_policy(
-            release=evaluation.Gates(
-                metrics=(
-                    evaluation.Hurdle(
-                        metric="roc_auc",
-                        direction=evaluation.Orientation.MAXIMIZE,
-                        threshold=0.7,
-                    ),
+
+def test_diagnostic_gates_are_confined_to_the_produced_diagnostics():
+    # The contract cannot know which diagnostics a run produces, so it
+    # accepts any name; the caller confines the gates to the set it derives
+    # (`releasing.Catalogue`), listing every name outside it.
+    policy = binary_policy(
+        release=evaluation.Gates(
+            metrics=(
+                evaluation.Hurdle(
+                    metric="roc_auc",
+                    direction=evaluation.Orientation.MAXIMIZE,
+                    threshold=0.7,
                 ),
-                diagnostics=(
-                    evaluation.Requirement(
-                        name="survival_curve",
-                        action=evaluation.Remedy.BLOCK,
-                        evidence=("x",),
-                    ),
+            ),
+            diagnostics=(
+                evaluation.Requirement(
+                    name="metric_uncertainty",
+                    action=evaluation.Remedy.BLOCK,
+                    evidence=("x",),
                 ),
-                evidence=("run.json",),
-            )
+                evaluation.Requirement(
+                    name="survival_curve",
+                    action=evaluation.Remedy.WARN,
+                    evidence=("x",),
+                ),
+                evaluation.Requirement(
+                    name="robustness",
+                    action=evaluation.Remedy.WARN,
+                    evidence=("x",),
+                ),
+            ),
+            evidence=("run.json",),
         )
+    )
+    policy.confine({"metric_uncertainty", "survival_curve", "robustness"})
+    with pytest.raises(
+        evaluation.UnsupportedError,
+        match=r"\['robustness', 'survival_curve'\] are not produced",
+    ):
+        policy.confine({"metric_uncertainty", "corruption_severity"})
 
 
 def test_registry_fails_closed_for_undeclared_tasks_and_sorts_records():

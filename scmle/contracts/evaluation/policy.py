@@ -1,5 +1,6 @@
 """The evaluation policy record and the registry that holds one per task."""
 
+from collections.abc import Collection
 from collections.abc import Iterable
 import json
 import logging
@@ -49,8 +50,8 @@ class Criteria(records.Spelled, records.Record):
 
         Raises:
             UnsupportedError: If a metric, uncertainty,
-                calibration, fairness, explanation or diagnostic choice is not
-                supported for the task.
+                calibration, fairness or explanation choice is not supported
+                for the task.
             InputError: If the primary metric is blank, not among the metrics
                 or not required, metrics are missing or repeated, a built-in
                 metric has the wrong direction, or a release gate is
@@ -212,12 +213,14 @@ class Criteria(records.Spelled, records.Record):
                 )
 
     def audit(self) -> None:
-        """Validates release gates against declared metrics and diagnostics.
+        """Validates release gates against the declarations.
+
+        A diagnostic gate's name is checked by `confine`, against the
+        diagnostics the run produces, which this layer cannot know.
 
         Raises:
             UnsupportedError: If a metric gate names an
-                undeclared metric that the task does not support, or a
-                diagnostic gate names a diagnostic the task does not support.
+                undeclared metric that the task does not support.
             InputError: If a metric gate names an undeclared supported metric
                 or has a direction that differs from the declaration, a
                 fairness gate names a metric absent from the fairness
@@ -234,18 +237,6 @@ class Criteria(records.Spelled, records.Record):
                 raise errors.InputError(
                     f"release fairness gate '{gate.metric}' is undeclared"
                 )
-        diagnostics = support.SUPPORTED_DIAGNOSTICS[self.task]
-        for gate in self.release.diagnostics:
-            if gate.name not in diagnostics:
-                logger.debug(
-                    "diagnostic '%s' is unsupported for task '%s'",
-                    gate.name,
-                    self.task.value,
-                )
-                raise support.UnsupportedError(
-                    f"diagnostic '{gate.name}' is unsupported for "
-                    f"task '{self.task.value}'"
-                )
         declared = self.fairness.method is not support.Technique.NONE
         if not declared and self.release.fairness:
             logger.debug("fairness release gates need a fairness declaration")
@@ -256,6 +247,37 @@ class Criteria(records.Spelled, records.Record):
             logger.debug("fairness declaration needs release fairness gates")
             raise errors.InputError(
                 "fairness declaration needs release fairness gates"
+            )
+
+    def confine(self, produced: Collection[str]) -> None:
+        """Refuses diagnostic gates on diagnostics the run does not produce.
+
+        The caller derives `produced` from what runs for the task (the
+        pipeline's report suite and the registered holistic probes), so a
+        gate that would only ever read a missing report is refused before
+        release instead of blocking it.
+
+        Args:
+            produced: Names of the diagnostics produced for this task.
+
+        Raises:
+            UnsupportedError: If a diagnostic gate names a diagnostic outside
+                `produced`; the message lists every such name.
+        """
+        missing = sorted(
+            gate.name
+            for gate in self.release.diagnostics
+            if gate.name not in produced
+        )
+        if missing:
+            logger.debug(
+                "diagnostics %s are not produced for task '%s'",
+                missing,
+                self.task.value,
+            )
+            raise support.UnsupportedError(
+                f"diagnostics {missing} are not produced for task "
+                f"'{self.task.value}'"
             )
 
     def canonize(self) -> str:

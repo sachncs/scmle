@@ -1,8 +1,13 @@
 """What each task supports: metrics, their directions and policy choices.
 
 The tables are the explicit boundary of the evaluation policy contract: a
-policy is not inferred from the presence of an estimator or a diagnostic
-class, so every supported combination is declared here.
+policy is not inferred from the presence of an estimator, so every
+supported metric, uncertainty, calibration, fairness and explanation
+combination is declared here. Diagnostic names are not: the diagnostics a
+run produces are the pipeline's report suite and the registered holistic
+probes, which this layer cannot import, so a release gate's diagnostic is
+checked against the set the pipeline derives from them
+(`policy.Criteria.confine`).
 """
 
 from collections.abc import Mapping
@@ -274,32 +279,6 @@ SUPPORTED_EXPLANATIONS: Mapping[tasks.Task, frozenset[Explicability]] = {
             Explicability.FULL,
         }
     ),
-}
-
-
-COMMON_DIAGNOSTICS = frozenset(
-    {
-        "metric_uncertainty",
-        "slice_performance",
-        "robustness",
-        "adversarial_validation",
-    }
-)
-SUPPORTED_DIAGNOSTICS: Mapping[tasks.Task, frozenset[str]] = {
-    **dict.fromkeys(tasks.Task, COMMON_DIAGNOSTICS),
-    tasks.Task.BINARY: COMMON_DIAGNOSTICS
-    | frozenset(
-        {
-            "classification_report",
-            "calibration",
-            "threshold_analysis",
-            "fairness",
-        }
-    ),
-    tasks.Task.MULTICLASS: COMMON_DIAGNOSTICS
-    | frozenset({"classification_report", "reliability"}),
-    tasks.Task.REGRESSION: COMMON_DIAGNOSTICS
-    | frozenset({"residuals", "fairness"}),
 }
 
 

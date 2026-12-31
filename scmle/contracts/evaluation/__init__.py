@@ -3,8 +3,10 @@
 The contract is intentionally independent from metric and diagnostic
 implementations. It describes what a run promises to measure and what
 evidence is required before a model may be released. A policy is not inferred
-from the presence of an estimator or a diagnostic class: every supported
-combination must be declared explicitly.
+from the presence of an estimator: every supported combination must be
+declared explicitly. The diagnostics a release gate may name are the ones
+the run produces, which the pipeline derives and passes to
+`Criteria.confine`.
 
 `support` holds what each task supports, `parts` the pieces of a policy and
 `policy` the versioned `Criteria` record and its registry. Load a stored

@@ -1,13 +1,4 @@
 {
- "COMMON_DIAGNOSTICS": {
-  "kind": "frozenset",
-  "value": [
-   "adversarial_validation",
-   "metric_uncertainty",
-   "robustness",
-   "slice_performance"
-  ]
- },
  "DEFAULT_METRICS": {
   "kind": "dict"
  },
@@ -145,9 +136,6 @@
   }
  },
  "SUPPORTED_CALIBRATION": {
-  "kind": "dict"
- },
- "SUPPORTED_DIAGNOSTICS": {
   "kind": "dict"
  },
  "SUPPORTED_EXPLANATIONS": {

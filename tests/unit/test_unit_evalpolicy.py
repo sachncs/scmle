@@ -602,25 +602,33 @@ def test_a_custom_metric_skips_the_support_table():
             },
             "metric 'rmse' is unsupported",
         ),
-        (
-            {
-                "release": gates(
-                    diagnostics=(
-                        parts.Requirement(
-                            name="residuals",
-                            action="block",
-                            evidence=("e",),
-                        ),
-                    )
-                )
-            },
-            "diagnostic 'residuals' is unsupported",
-        ),
     ],
 )
 def test_a_policy_refuses_choices_outside_the_task(changes, message):
     with pytest.raises(support.UnsupportedError, match=message):
         criteria(**changes)
+
+
+def test_a_diagnostic_gate_is_refused_only_outside_the_produced_set():
+    # The contract accepts any diagnostic name; the set the run produces
+    # (`releasing.Catalogue`) confines it, so the binary task's suite,
+    # which writes no residuals report, refuses a gate on one.
+    made = criteria(
+        release=gates(
+            diagnostics=(
+                parts.Requirement(
+                    name="residuals", action="block", evidence=("e",)
+                ),
+            )
+        )
+    )
+    with pytest.raises(
+        support.UnsupportedError,
+        match=r"diagnostics \['residuals'\] are not produced for task "
+        "'binary_classification'",
+    ):
+        made.confine({"metric_uncertainty", "calibration"})
+    made.confine({"residuals"})
 
 
 @pytest.mark.parametrize(
