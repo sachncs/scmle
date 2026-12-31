@@ -31,9 +31,9 @@ per unit of 1 / FPR); with fewer the attack reads unassessable.
 
 | Test | Id | Runs | Attack |
 | --- | --- | --- | --- |
-| `membership` | G1 | every project | Loss threshold: the negative loss is the score, no attack model is fitted. An unpruned tree or a 1-NN gives an AUC far above 0.5; an L2 logistic does not. |
+| `membership` | G1 | every project | Loss threshold: the negative loss is the score, no attack model is fitted. An unpruned tree or a 1-NN gives an AUC far above 0.5; an L2 logistic does not. A TPR at 1% FPR whose exact lower bound passes ten times the achieved FPR fails the test even when the AUC bootstrap is cut by the deadline or left with too few scorable resamples (the same holds for G3). |
 | `quantile_membership` | G6 | every project | A boosted quantile regressor learns the 99th percentile of the non-member signal given the features, on half the non-members; the score is the signal minus it. Decided on the TPR at 1% FPR. Needs twice 300 evaluation rows. |
-| `subgroup_membership` | G22 | every project | The G1 AUC within each group of the first sensitive column; fails when the spread's lower bound exceeds 0.10. Groups with fewer than 50 members and 50 non-members are left out and counted. |
+| `subgroup_membership` | G22 | every project | The G1 AUC within each group of the first sensitive column, each with a DeLong interval at the Sidak level 0.95^(1/k) over the k powered groups; the spread's lower bound is the largest group lower bound minus the smallest group upper bound, so it covers the true spread at 0.95 whatever k is. Fails when that lower bound exceeds 0.10. Groups with fewer than 50 members and 50 non-members are left out and counted; two groups at that size fail only past an observed spread of about 0.36. |
 | `shadow` | G3 | opt-in | ART's `MembershipInferenceBlackBox` with a random-forest attacker (`attack_model_type='rf'`; ART's default network needs torch). |
 | `label_only` | G7 | opt-in | Label-only: the share of 20 jittered copies of a row that keep its true label. Masking confidences is no defence. |
 | `difficulty` | G2 | opt-in | G1 minus the row's mean signal under reference models that did not train on it. |
@@ -60,7 +60,7 @@ as a variable for the planted-defect study to revisit.
 | Test | Id | Runs | What it asks |
 | --- | --- | --- | --- |
 | `reconstruction` | G12 | every project (linear models) | Given every other training row and the released coefficients of a generalised linear model, is the missing row rebuilt in closed form? Fails when more than one target in ten (100 targets) is rebuilt closer than any other row. |
-| `attribute` | G10 | opt-in | Does querying the model reveal a training row's sensitive attribute better than imputing it from the population? The statistic is the lift over an imputation baseline; a lift whose interval excludes 0 is a leak. |
+| `attribute` | G10 | opt-in | Does querying the model reveal a training row's sensitive attribute better than imputing it from the population? The lift is attack accuracy minus imputation accuracy (the imputer reads every other feature, categoricals one-hot, and the target); the statistic is the lift on members minus the lift on held-out non-members, so population knowledge the model holds cancels, and an interval excluding 0 is a leak. |
 | `model_inversion` | G11 | opt-in | Model inversion for classes that stand for individuals: each class's probability is maximised (ART's MIFace on a logistic regression, a seeded black-box hill climb otherwise) and the result's distance to the nearest training row of its class is compared with its distance to the nearest held-out row, the two sets cut to one size. Fails when a one-sided Wilcoxon signed-rank test across classes (at most 50, at least 5) gives p < 0.05. |
 
 Black-box attribute inference on its own often only rediscovers the
@@ -106,9 +106,10 @@ as an IPv4 address, a systematic false hit no rate covers. The sample of cells p
 cells whose adjusted lower bound exceeds the ceiling with probability 0.80
 when a unit's true rate is 1% (about 3900 cells for 10 units). A unit with
 fewer strings is scanned whole and listed as underpowered. A text or
-categorical column whose values are 95% or more distinct (over at least 50
-rows), or an integer column that is a near-dense row number, is a direct
-identifier and fails on its own.
+categorical column whose values are more than 95% distinct (over at least 50
+rows; the same strict rule as the verdict's `unique` ceiling), or an
+integer column that is a near-dense row number, is a direct identifier and
+fails on its own.
 
 The default release gate `identifiers` reads G20 with
 `assurance.gates.pii`, whose default is 0.005465, the same ceiling;
@@ -127,7 +128,7 @@ a run they read `unassessable: no released table declared`.
 | `diversity` | G21 | l-diversity: every class must hold at least 2 distinct sensitive values; entropy-l and t-closeness are reported. |
 | `closest` | G19 | Distance to the closest record: the share of released rows closer to training rows than to held-out rows must not exceed 0.5 (Clopper-Pearson lower bound). A pass is weak evidence: attacks can succeed where this check passes. |
 | `disclosure` | G18 | Anonymeter's singling-out, linkability and inference attacks, written in-house (anonymeter does not install on the supported Python): each risk is (training success - control success) / (1 - control success), with conservative Clopper-Pearson bounds at a Bonferroni level over the three attacks. Fails when any risk's lower bound exceeds 0; every attack is listed, failing first. Opt-in (`privacy`). |
-| `verbatim` | G17 | Verbatim extraction against duplication: each distinct training row's copies in the release are regressed on how often it occurs in training (Poisson); fails when the slope is positive at p < 0.01. Every row occurring once leaves the slope undefined, so it reads unassessable. Opt-in (`privacy`). |
+| `verbatim` | G17 | Verbatim extraction against duplication: each distinct training row's copies in the release are regressed on how often it occurs in training (Poisson); fails when the slope is positive at p < 0.01. Rows are matched on value: a column numeric on both sides but stored with different dtypes (an integer written as float) is cast to one dtype before hashing. Every row occurring once leaves the slope undefined, so it reads unassessable. Opt-in (`privacy`). |
 
 ## What a pass does not prove
 

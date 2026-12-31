@@ -106,7 +106,7 @@ gate.
 | `activations` | E4 | ART activation clustering, on standardised SHAP values as proxy activations. |
 | `spectral` | E5 | ART spectral-signature scores on the same proxies. |
 | `provenance` | E6 | Leave one declared data source out at a time (RONI). |
-| `triggers` | E7 | Label purity of every rare value. |
+| `triggers` | E7 | Label purity of every rare value (13 rows or more, under 10% of the rows): for every label, an exact binomial test of its share inside the value against its base rate plus half the distance to 1, Bonferroni over the labels, then BH over the values. An ordinary predictive value (70% positive against 50%) stays in the null; a pure trigger of 13 rows or more at a balanced label is flagged, a smaller one is not tested. |
 | `extraction` | F1 | A thief who knows each feature's marginal distribution queries the model and fits copycat surrogates (tree and linear, on probabilities and on labels); fails when the copy's agreement reaches 0.95 (Clopper-Pearson lower bound) within the query budget. |
 | `postprocessing` | F2 | A declared output defence against a defence-aware thief: the fidelity must drop by at least 0.05 while top-1 accuracy changes by at most 0.01. |
 
@@ -148,7 +148,7 @@ This test is the default release gate `corruption`, configured by
 | `calibration_shift` | J5 | Opt-in (`shift`): calibration error under growing input noise; fails when ECE rises by more than 0.02. |
 | `shift_concept` | I3 | Opt-in (`shift`): the loss change from development to evaluation rows split into a covariate part (importance-weighted source loss) and a concept part; fails when the concept part's interval lies above 0. Needs the evaluation labels and refuses without them. |
 | `shift_benchmarks` | I4 | Opt-in (`shift`): the natural-shift benchmarks are a benchmark timing, deferred to the baseline-last phase; the cell reads `skipped` with that reason. |
-| `shift_domains` | I5 | Opt-in (`shift`): each domain (declared groups, or five periods of a series) held out in turn; fails when the worst domain's out-of-domain loss exceeds its in-domain loss at the Bonferroni level. |
+| `shift_domains` | I5 | Opt-in (`shift`): each domain (declared groups, or five periods of a series) held out in turn; fails when the worst domain's out-of-domain loss exceeds its in-domain loss at the Bonferroni level. More than five groups are merged into five domains of whole groups; in a merged domain the in-domain folds and the bootstrap keep each group whole. |
 | `shift_spurious` | I7 | Opt-in (`shift`, binary): columns whose label association decays from development to evaluation rows; fails when the model loses accuracy (McNemar) once such a column is decorrelated. |
 | `shift_underspecification` | I12 | Opt-in (`shift`): 20 seed refits scored clean and under 0.3 SD noise; fails when the stressed seed variance exceeds the clean one (F-test, p < 0.05). |
 

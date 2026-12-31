@@ -93,7 +93,7 @@ Advanced tests run when you opt into the `fairness` group
 | `fairness_opportunity` | C3 | equal opportunity difference (true positive rate gap) | AIF360 | 0.10 |
 | `fairness_odds` | C4 | equalized odds difference | AIF360 | 0.10 (`fairness.parity`) |
 | `fairness_family` | C5 | every confusion rate as a difference, Holm step-down | AIF360 | 0.10 |
-| `fairness_differential` | C10 | smoothed empirical differential fairness over intersections | AIF360 | log(1/0.80) = 0.223 |
+| `fairness_differential` | C10 | smoothed empirical differential fairness over intersections; the bar holds the rate ratio of both outcomes (selection and rejection), and the verdict reports each part | AIF360 (the split into parts is in-house) | log(1/0.80) = 0.223 |
 | `fairness_prevalence` | C14 | base-rate gap of the development labels | AIF360 dataset metrics | 0.10 |
 | `fairness_residual` | C15 | regression: gap in mean residual, in target standard deviations | `aif360.sklearn.metrics.difference` | 0.20 |
 | `fairness_simultaneous` | C18 | every intersectional cell against the rest, simultaneous bound | AIF360 | 0.10 |
@@ -104,7 +104,7 @@ Advanced tests run when you opt into the `fairness` group
 | `mitigation_reranking` | C29 | ranking: AIF360 `DeterministicReranking` of each query's top 10, checked by the infeasible index (an in-house count) | AIF360 | 0 violating prefixes |
 | `fairness_proxy` | C30 | how well the other features predict a sensitive column (forest AUC) | in-house (AIF360 gap: no proxy test) | 0.60 |
 | `fairness_generalized` | C6 | score-based equalized odds | AIF360 | opt-in |
-| `fairness_entropy` | C7, C8 | between-group Theil index | AIF360 | opt-in |
+| `fairness_entropy` | C7, C8 | between-group Theil index | AIF360 | opt-in; `fairness.parity`^2 / 8 (0.00125) |
 | `fairness_consistency` | C9 | kNN consistency (individual fairness) | AIF360 | opt-in |
 | `fairness_amplification` | C11 | bias amplification, model minus data | AIF360 | opt-in |
 | `fairness_subgroup` | C12 | GerryFair gamma against a permutation null | AIF360 auditor | opt-in |
@@ -116,7 +116,7 @@ Advanced tests run when you opt into the `fairness` group
 | `fairness_search` | C22 | Aequitas global-then-local search for inputs whose decision changes with the sensitive column alone | in-house (AIF360 gap: no input search) | opt-in; 0 counterexamples |
 | `fairness_structural` | C23 | share of decisions that change under do(sensitive = other level) through a linear structural model over `fairness.graph` | in-house (AIF360 gap: no counterfactual fairness) | opt-in; 0.05 |
 | `fairness_situation` | C24 | situation testing by optimal-transport matching (FlipTest) | in-house matching | opt-in |
-| `fairness_subspace` | C25 | worst log loss along the directions that predict a sensitive column, over the same along random orthogonal directions | in-house (AIF360 gap: SenSR and SenSeI need torch) | opt-in; ratio 1.0 |
+| `fairness_subspace` | C25 | worst log loss along the directions that predict a sensitive column (the largest over the columns), over the same search along the sensitive directions rotated at random into the orthogonal space | in-house (AIF360 gap: SenSR and SenSeI need torch) | opt-in; ratio 1.0 |
 | `fairness_tokens` | C26 | counterfactual token fairness: mean score change when an identity term in a text column is swapped | in-house (AIF360 gap: no text support) | opt-in; 0.05 |
 
 `fairness_compatibility` (C0) runs every AIF360 metric the audits call
@@ -187,7 +187,8 @@ What a run does with it:
 - Every mitigation, `Reweighing` included, is then judged by the remedy
   stage: its test and the CM13 cost check run on the selected candidate
   refitted on one development fold, with that fold's held-out rows as the
-  evaluation rows. The locked test rows are not read. Both verdicts go to
+  evaluation rows, resampled by whole entity or circular block as the
+  split requires. The locked test rows are not read. Both verdicts go to
   the decision log (include when both pass, reject when one fails, defer
   otherwise) and to the run's mitigation record (`mitigation`, `probe`,
   `verdict`, `harm`).

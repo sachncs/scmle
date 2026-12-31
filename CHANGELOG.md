@@ -2631,6 +2631,45 @@ marked `Breaking:` and listed first in their group.
 
 ### Fixed
 
+- Holistic assessment (R4 review). A claim on an axis now rests only on
+  the cells it reads (required cells, or cells with a measured verdict),
+  each a measured pass; an opted-out or waived cell still exempts release
+  but no longer supports the claim. The privacy gate holds G1's TPR to
+  `ratio` x the achieved FPR beside its AUC (`bars.Leak`). A probe that
+  raises reads `skipped` with reason `error: <type>`, so a required probe
+  that crashes blocks release. A truncated verdict without both bounds is
+  unread, never judged on its point estimate.
+- Privacy and attack tests (R4 review). G1 fails on its TPR even when the
+  AUC bootstrap is cut. G22 uses simultaneous Sidak/DeLong bounds instead
+  of a bootstrap (no false alarm in 200 clean seeds; at the minimum 50+50
+  groups it fails only past a spread of about 0.36). G20 counts a column
+  as an identifier only strictly above its 0.95 share. G17 finds copies
+  stored with another numeric dtype. G10 passes a model that generalises
+  through a categorical. E7 tests each label's share in a rare value
+  against its base rate plus half the distance to 1 (exact binomial,
+  Bonferroni over labels, BH over values) on values of at least 13 rows:
+  an ordinary predictive value no longer fails, and a trigger of fewer
+  than 13 rows (the seed-0 planted backdoor, 11 rows) is no longer found.
+- Explanation tests (R4 review). H12's verdict no longer moves with the
+  sensitive column's units, H13 passes a model that ignores the sensitive
+  column (it failed on a tie at zero), A3/H17 is
+  `unassessable` when no shadow column moves a prediction (every product
+  pipeline drops unknown columns, so it now refuses there instead of
+  passing), H0 states multiclass magnitudes on the statistic's scale, and
+  the permutation explainer follows the run's seed.
+- Wiring (R4 review). The release reads the facts the card was ruled
+  with; REFORMS (N4) answers `metrics` when a metric interval was
+  measured without a floor; J10 builds its regions at 1 - `alpha` and
+  holds groups to the gate's floor; I5 folds and bootstraps a merged
+  domain by whole groups; L1/L2 hold an undiscovered slice to `excess`
+  on its simultaneous interval; K2 at exactly its rate is a breach of the
+  stored ceiling.
+- Fairness tests (R4 review). The remedy bench resamples as the split
+  does (groups, custody, temporal); C10 applies the four-fifths rule to
+  both outcomes and names the failing one; C17's gap is AIF360's
+  `equal_opportunity_difference`; C25 needs 2k numeric non-sensitive
+  columns for k sensitive attributes; the projection p-value counts the
+  observed draw.
 - A declared release gate variable now reaches the test the gate judges.
   The holistic tests held their own constants, so a project declaring
   `assurance.gates.floor` still saw A1 read "no floor declared", and a

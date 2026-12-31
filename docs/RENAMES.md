@@ -6627,3 +6627,13 @@ not rewritten; read the new ones.
 ### docs
 
 - new pages `docs/EVALUATION.md`, `docs/FAIRNESS.md`, `docs/ROBUSTNESS.md`, `docs/PRIVACY.md`, `docs/EXPLAINABILITY.md`, `docs/CONFIG.md` and `docs/MODEL_CARD.md`
+
+## Responsible ML module splits (R4)
+
+Three modules over the 800-line limit were split along a class boundary.
+The classes keep their names and behaviour; import them from the new
+module (no aliases are kept).
+
+- `scmle.evaluation.calibration.groups.Horizon` (J7) -> `scmle.evaluation.calibration.survival.Horizon`
+- `scmle.explainability.faithfulness.Value` (A3/H17) -> `scmle.explainability.shadows.Value`
+- `scmle.evaluation.privacy.membership.Membership` -> `scmle.evaluation.privacy.separation.Membership`
