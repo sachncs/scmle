@@ -1,6 +1,7 @@
 """The configured AIF360 mitigation is judged with CM13 and logged."""
 
 import json
+import math
 
 import numpy
 import pandas
@@ -8,6 +9,43 @@ import pytest
 import support
 
 from scmle.contracts import tasks
+from scmle.evaluation.fairness import dataset
+from scmle.evaluation.fairness import mitigation
+from scmle.evaluation.fairness import settings
+
+# Validation folds of the powered run. Derivation: the remedy stage judges
+# the mitigation on the last development fold's held-out rows, so two
+# folds hold out half the development rows, the most any fold split does.
+FOLDS = 2
+# Share of rows the remedy stage judges on: the development share (1 minus
+# the default locked test share, 0.20) over `FOLDS`.
+JUDGED = (1 - 0.20) / FOLDS
+# Groups in the fixture, drawn with even odds.
+GROUPS = 2
+# Largest per-row variance of a selection rate, p(1 - p) at p = 0.5, for
+# each of the two groups compared.
+VARIANCE = 2 * 0.25
+
+
+def powered():
+    """Rows the fixture needs for CM12 to pass with power 0.80.
+
+    RejectOptionClassification searches for an |SPD| within its band on
+    the development rows, so the mitigated gap may sit at the band. CM12
+    passes only when the gap's interval lies wholly under `parity`, so
+    each group needs the C19 size for a gap of `parity` minus the band at
+    power `POWER` (`dataset.Power`), at the largest rate variance; the
+    judged fold holds `JUDGED` of the rows, split over `GROUPS` groups.
+
+    Returns:
+        The number of rows to draw.
+    """
+    rule = dataset.Power(
+        alpha=0.05,
+        power=settings.POWER,
+        effect=settings.PARITY - mitigation.Rejection.band,
+    )
+    return math.ceil(GROUPS * rule.size(VARIANCE) / JUDGED)
 
 
 def biased(rows=3000, seed=0, shift=1.0):
@@ -33,7 +71,7 @@ def run(tmp_path, data, **kwargs):
         "y",
         budget=300,
         directory=tmp_path,
-        models=tasks.Candidates(families=["deep_learning"]),
+        models=tasks.Candidates(families=["linear"]),
         **kwargs,
     ).run()
 
@@ -44,7 +82,12 @@ SPEC = tasks.Fairness(sensitive=["group"], mitigation=MITIGATION)
 
 @pytest.fixture(scope="module")
 def mitigated(tmp_path_factory):
-    return run(tmp_path_factory.mktemp("fair"), biased(), fairness=SPEC)
+    return run(
+        tmp_path_factory.mktemp("fair"),
+        biased(powered()),
+        fairness=SPEC,
+        folds=FOLDS,
+    )
 
 
 def test_the_mitigation_and_its_cost_check_are_recorded(mitigated):
@@ -54,13 +97,20 @@ def test_the_mitigation_and_its_cost_check_are_recorded(mitigated):
     assert record["probe"] == "mitigation_rejection"
     assert record["verdict"]["ids"] == ["CM12"]
     assert record["harm"]["ids"] == ["CM13"]
-    assert {record["verdict"]["status"], record["harm"]["status"]} <= {
-        "pass",
-        "fail",
-        "unassessable",
-        "truncated",
-        "skipped",
-    }
+
+
+def test_the_powered_mitigation_closes_the_gap(mitigated):
+    found = mitigated.evaluation["mitigation"]["verdict"]
+
+    assert found["status"] == "pass", found["reason"]
+    assert found["statistic"] < found["detail"]["before"]
+
+
+def test_the_cost_check_reaches_a_verdict(mitigated):
+    price = mitigated.evaluation["mitigation"]["harm"]
+
+    assert price["status"] in {"pass", "fail"}, price["reason"]
+    assert price["statistic"] > 0
 
 
 def test_the_decision_is_logged_with_both_verdicts(mitigated):
