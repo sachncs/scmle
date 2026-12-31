@@ -28,6 +28,7 @@ from sklearn import model_selection
 from sklearn import pipeline
 from sklearn import preprocessing
 
+from scmle.contracts import models
 from scmle.contracts import tasks
 from scmle.evaluation import diagnostics
 from scmle.evaluation.holistic import probe
@@ -141,7 +142,7 @@ class Concept(probe.Probe):
             late = self.cutoff(inputs, done=done, planned=self.folds)
             if late is not None:
                 return late
-            model = base.clone(inputs.estimator).fit(
+            model = cast("models.Estimator", base.clone(inputs.estimator)).fit(
                 reference.iloc[train], labels.iloc[train]
             )
             source[held] = loss.rows(
@@ -224,14 +225,16 @@ class Concept(probe.Probe):
             preprocessing.StandardScaler(),
             linear_model.LogisticRegression(max_iter=1000),
         )
-        chance = model_selection.cross_val_predict(
-            classifier,
-            stacked,
-            domain,
-            cv=model_selection.StratifiedKFold(
-                self.folds, shuffle=True, random_state=inputs.seed
-            ),
-            method="predict_proba",
+        chance = numpy.asarray(
+            model_selection.cross_val_predict(
+                classifier,
+                stacked,
+                domain,
+                cv=model_selection.StratifiedKFold(
+                    self.folds, shuffle=True, random_state=inputs.seed
+                ),
+                method="predict_proba",
+            )
         )[: len(reference), 1]
         chance = numpy.clip(chance, self.clip, 1.0 - self.clip)
         weights = chance / (1.0 - chance) * len(reference) / len(features)

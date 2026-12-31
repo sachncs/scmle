@@ -23,6 +23,7 @@ Three tests of plan/research/ml_testing.md section 2.9:
 import dataclasses
 import logging
 from typing import Any
+from typing import cast
 from typing import ClassVar
 from typing import Self
 
@@ -33,6 +34,8 @@ from sklearn import base
 from sklearn import model_selection
 from sklearn import neighbors
 
+from scmle.contracts import errors
+from scmle.contracts import models
 from scmle.evaluation import conformal
 from scmle.evaluation import diagnostics
 from scmle.evaluation.calibration import sweep
@@ -270,7 +273,7 @@ class Prior(probe.Probe):
 
     def crossfit(
         self, inputs: diagnostics.Input
-    ) -> tuple[numpy.ndarray | None, verdict.Verdict | None]:
+    ) -> tuple[numpy.ndarray, None] | tuple[None, verdict.Verdict]:
         """Cross-fitted predictions of the development rows.
 
         Args:
@@ -280,21 +283,22 @@ class Prior(probe.Probe):
             The predicted class of each development row and None, or None
             and a truncated verdict when the deadline came between folds.
         """
+        reference = inputs.reference
+        if reference is None:
+            raise errors.ScmleError("cross-fitting needs development rows")
         labels = numpy.asarray(inputs.labels)
         predicted = numpy.empty(len(labels), dtype=labels.dtype)
         splitter = model_selection.StratifiedKFold(
             self.folds, shuffle=True, random_state=inputs.seed
         )
-        for done, (train, test) in enumerate(
-            splitter.split(inputs.reference, labels)
-        ):
+        for done, (train, test) in enumerate(splitter.split(reference, labels)):
             cut = self.cutoff(inputs, done=done, planned=self.folds)
             if cut is not None:
                 return None, cut
-            model = base.clone(inputs.estimator).fit(
-                inputs.reference.iloc[train], labels[train]
+            model = cast("models.Estimator", base.clone(inputs.estimator)).fit(
+                reference.iloc[train], labels[train]
             )
-            predicted[test] = model.predict(inputs.reference.iloc[test])
+            predicted[test] = model.predict(reference.iloc[test])
         return predicted, None
 
     @staticmethod
@@ -338,9 +342,10 @@ class Prior(probe.Probe):
         except (TypeError, RuntimeError) as error:
             # handled: returned as an unassessable verdict naming the error
             return self.refuse(f"the model cannot be refitted: {error}")
-        predicted, cut = self.crossfit(inputs)
-        if predicted is None:
-            return cut
+        fitted = self.crossfit(inputs)
+        if fitted[1] is not None:
+            return fitted[1]
+        predicted = fitted[0]
         classes = numpy.asarray(inputs.estimator.classes_)
         labels = numpy.asarray(inputs.labels)
         joint = (predicted[:, None] == classes)[:, :, None] & (
@@ -352,7 +357,7 @@ class Prior(probe.Probe):
         table = table[table.sum(axis=1) > 0]
         pvalue = 1.0
         if len(table) > 1:
-            pvalue = float(stats.chi2_contingency(table).pvalue)
+            pvalue = float(stats.chi2_contingency(table).pvalue)  # pyright: ignore[reportAttributeAccessIssue]  # scipy.stats result types are untyped tuples
         changes = [self.change(joint, hits, k) for k in range(len(classes))]
         column = int(numpy.argmax(numpy.abs(changes)))
         rng = numpy.random.default_rng([inputs.seed, 3])

@@ -9,8 +9,10 @@ it has not met, and the worst domain is named (Gulrajani and Lopez-Paz
 regions, devices) or, for a series, contiguous periods.
 """
 
+import itertools
 import logging
 from typing import Any
+from typing import cast
 from typing import ClassVar
 
 import numpy
@@ -18,6 +20,7 @@ import pandas
 from sklearn import base
 from sklearn import model_selection
 
+from scmle.contracts import models
 from scmle.contracts import tasks
 from scmle.evaluation import diagnostics
 from scmle.evaluation.holistic import probe
@@ -233,7 +236,7 @@ class Domains(probe.Probe):
         Returns:
             The fitted clone.
         """
-        return base.clone(inputs.estimator).fit(
+        return cast("models.Estimator", base.clone(inputs.estimator)).fit(
             frame.iloc[rows], target.iloc[rows]
         )
 
@@ -299,8 +302,8 @@ class Domains(probe.Probe):
         codes, rows = numpy.unique(members, return_inverse=True)
         if len(codes) < 2:  # noqa: PLR2004 -- a cluster bootstrap needs two groups
             return [
-                float(rng.choice(differences, len(differences)).mean())
-                for unused in range(probe.RESAMPLES)
+                float(rng.choice(pool, len(pool)).mean())
+                for pool in itertools.repeat(differences, probe.RESAMPLES)
             ]
         sums = numpy.bincount(rows, weights=differences)
         sizes = numpy.bincount(rows).astype(float)

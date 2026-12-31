@@ -31,6 +31,7 @@ from sklearn import ensemble
 from sklearn import metrics
 from sklearn import model_selection
 
+from scmle.contracts import errors
 from scmle.evaluation import diagnostics
 from scmle.evaluation import shift
 from scmle.evaluation.holistic import probe
@@ -47,7 +48,7 @@ class Family:
         pvalues: One p-value per hypothesis.
     """
 
-    pvalues: Sequence[float]
+    pvalues: Sequence[float] | numpy.ndarray
 
     def holm(self) -> numpy.ndarray:
         """Holm step-down adjusted p-values (familywise error).
@@ -152,8 +153,8 @@ class Features(probe.Probe):
         )
         return Test(
             feature=str(old.name),
-            statistic=float(found.statistic),
-            pvalue=float(found.pvalue),
+            statistic=float(found.statistic),  # pyright: ignore[reportAttributeAccessIssue]  # scipy.stats result types are untyped tuples
+            pvalue=float(found.pvalue),  # pyright: ignore[reportAttributeAccessIssue]  # scipy.stats result types are untyped tuples
         )
 
     def categorical(
@@ -180,8 +181,8 @@ class Features(probe.Probe):
         found = stats.chi2_contingency(table.to_numpy())
         return Test(
             feature=str(old.name),
-            statistic=float(found.statistic),
-            pvalue=float(found.pvalue),
+            statistic=float(found.statistic),  # pyright: ignore[reportAttributeAccessIssue]  # scipy.stats result types are untyped tuples
+            pvalue=float(found.pvalue),  # pyright: ignore[reportAttributeAccessIssue]  # scipy.stats result types are untyped tuples
         )
 
     def scan(
@@ -198,6 +199,8 @@ class Features(probe.Probe):
             deadline came first (else None).
         """
         reference = inputs.reference
+        if reference is None:
+            raise errors.ScmleError("a drift scan needs development rows")
         sourced = [c for c in inputs.plan.sourced if c in frame]
         numeric = [c for c in inputs.plan.numeric if c in sourced]
         categorical = [c for c in inputs.plan.categorical if c in sourced]
@@ -330,7 +333,7 @@ class Domain(probe.Probe):
         pvalue = float(
             stats.mannwhitneyu(
                 scores[labels == 1], scores[labels == 0], alternative="greater"
-            ).pvalue
+            ).pvalue  # pyright: ignore[reportAttributeAccessIssue]  # scipy.stats result types are untyped tuples
         )
         detail = {
             "auc": auc,
