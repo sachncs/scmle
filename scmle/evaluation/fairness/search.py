@@ -43,7 +43,7 @@ class Domain:
 
     rows: pandas.DataFrame
     sensitive: tuple[str, ...]
-    levels: tuple[tuple[object, ...], ...]
+    levels: tuple[tuple[audit.Level, ...], ...]
     movable: tuple[str, ...]
 
     @classmethod
@@ -252,7 +252,7 @@ class Search(audit.Audit):
         for name, levels in zip(domain.sensitive, domain.levels, strict=True):
             for level in levels:
                 moved = rows.copy()
-                moved[name] = level
+                moved[name] = level  # pyright: ignore[reportArgumentType, reportCallIssue]  # pandas-stubs Scalar omits numpy.bool_
                 decided = numpy.asarray(inputs.estimator.predict(moved))
                 changed |= decided != base
         return changed

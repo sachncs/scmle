@@ -121,11 +121,11 @@ class Directions:
             found.append(unit)
             gap = standard[inside].mean(axis=0) - standard[~inside].mean(axis=0)
             radius.append(abs(float(gap @ unit)))
-        sensitive = numpy.array(found)
-        basis = numpy.linalg.qr(sensitive.T)[0]
+        directions = numpy.array(found)
+        basis = numpy.linalg.qr(directions.T)[0]
         # The sensitive directions in their own orthonormal basis: carried
         # onto any other orthonormal basis, they keep their angles.
-        coordinates = basis.T @ sensitive.T
+        coordinates = basis.T @ directions.T
         draws = rng.normal(size=(RANDOMS, len(groups), len(columns)))
         random = []
         for draw in draws:
@@ -135,7 +135,7 @@ class Directions:
             columns=columns,
             centre=centre,
             scale=scale,
-            sensitive=sensitive,
+            sensitive=directions,
             random=numpy.array(random),
             radius=numpy.array(radius),
         )

@@ -75,15 +75,15 @@ class Lists:
             inputs.features, inputs.sensitive, privileged
         )
         first = coding.attributes[0]
-        privileged = coding.frame[first.name].to_numpy() == first.privileged
+        favoured = coding.frame[first.name].to_numpy() == first.privileged
         labels = pandas.factorize(inputs.features[column])[0]
         queries = tuple(
             numpy.flatnonzero(labels == label) for label in numpy.unique(labels)
         )
-        share = float(privileged.mean())
+        share = float(favoured.mean())
         return cls(
             scores=numpy.asarray(inputs.estimator.predict(inputs.features)),
-            privileged=privileged,
+            privileged=favoured,
             queries=queries,
             shares=(1.0 - share, share),
         )

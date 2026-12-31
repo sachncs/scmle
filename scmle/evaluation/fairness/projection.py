@@ -121,7 +121,7 @@ class Cells:
             end = cell[decided[cell] != source]
             if not len(start) or not len(end):
                 continue
-            tree = spatial.cKDTree(self.matrix[end])
+            tree = spatial.KDTree(self.matrix[end])
             distance = tree.query(self.matrix[start])[0]
             movers.append(start)
             costs.append(numpy.asarray(distance, dtype=float) ** 2)

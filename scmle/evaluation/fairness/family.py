@@ -7,7 +7,6 @@
   base-rate moves, by AIF360 instance weights, worst case over the grid.
 """
 
-from collections.abc import Mapping
 import functools
 import logging
 from typing import ClassVar
@@ -217,13 +216,13 @@ class Family(audit.Gap):
             inputs, recorder, planned=self.planned
         )
         sizes = self.tally(panel)
-        detail = {**self.report(panel)}
+        reported = self.report(panel)
         if (
             interval.truncated
             or recorder.first is None
             or len(recorder.draws) < probe.FEWEST
         ):
-            return self.settle(interval, threshold, sizes, detail)
+            return self.settle(interval, threshold, sizes, reported)
         first, draws = recorder.first, numpy.array(recorder.draws)
         count = len(first)
         pvalues = (1 + (draws <= self.parity).sum(axis=0)) / (1 + len(draws))
@@ -231,17 +230,20 @@ class Family(audit.Gap):
         lows = numpy.quantile(draws, self.alpha / count, axis=0)
         highs = numpy.quantile(draws, 1 - self.alpha / count, axis=0)
         names = self.label(count)
-        detail.update(
-            pvalue=float(adjusted.min()),
-            rates={name: float(first[i]) for i, name in enumerate(names)},
-            adjusted={name: float(adjusted[i]) for i, name in enumerate(names)},
-        )
         index = (
             int(numpy.argmin(adjusted))
             if adjusted.min() < self.alpha
             else int(numpy.argmax(highs))
         )
-        detail["deciding"] = names[index]
+        detail = {
+            **reported,
+            "pvalue": float(adjusted.min()),
+            "rates": {name: float(first[i]) for i, name in enumerate(names)},
+            "adjusted": {
+                name: float(adjusted[i]) for i, name in enumerate(names)
+            },
+            "deciding": names[index],
+        }
         bound = probe.Interval(
             estimate=float(first[index]),
             low=float(lows[index]),
@@ -321,7 +323,9 @@ class Shift(audit.Gap):
         """
         return verdict.Ceiling(name="parity", value=self.parity)
 
-    def report(self, panel: dataset.Panel) -> Mapping[str, object]:
+    def report(
+        self, panel: dataset.Panel
+    ) -> dict[str, float | int | bool | str]:
         """The grid.
 
         Args:

@@ -126,7 +126,7 @@ class Equations:
         return weight[0] + rows[list(found)].to_numpy(float) @ weight[1:]
 
     def intervene(
-        self, rows: pandas.DataFrame, node: str, value: object
+        self, rows: pandas.DataFrame, node: str, value: audit.Level
     ) -> pandas.DataFrame:
         """The rows had `node` been `value`: do(node = value).
 
@@ -142,7 +142,7 @@ class Equations:
             The counterfactual rows.
         """
         moved = rows.copy()
-        moved[node] = value
+        moved[node] = value  # pyright: ignore[reportArgumentType, reportCallIssue]  # pandas-stubs Scalar omits numpy.bool_
         touched = {node}
         for child in self.order:
             if child not in self.weights or not touched & set(

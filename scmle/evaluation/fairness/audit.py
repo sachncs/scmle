@@ -27,6 +27,7 @@ distribution makes the interval simultaneous over them (a max-type bound,
 import abc
 from collections.abc import Callable
 from collections.abc import Mapping
+import datetime
 import functools
 import logging
 import math
@@ -45,6 +46,21 @@ from scmle.evaluation.holistic import probe
 from scmle.evaluation.holistic import verdict
 
 logger = logging.getLogger(__name__)
+
+# A value a sensitive column takes, as pandas yields it from a column.
+Level = (
+    str
+    | bytes
+    | int
+    | float
+    | complex
+    | datetime.date
+    | datetime.timedelta
+    | numpy.number
+    | numpy.bool_
+    | numpy.datetime64
+    | numpy.timedelta64
+)
 
 
 class Recorder:

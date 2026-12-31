@@ -103,9 +103,7 @@ class Compatibility(audit.Audit):
         share = 1 - len(failed) / len(self.methods)
         detail = {
             "failed": ",".join(failed),
-            "pinned": {
-                name: reason for name, (module, reason) in self.pinned.items()
-            },
+            "pinned": {name: pin[1] for name, pin in self.pinned.items()},
             "recheck": ",".join(self.recheck()),
         }
         exact = probe.Interval(estimate=share, low=share, high=share)

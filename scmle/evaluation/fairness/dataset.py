@@ -131,6 +131,7 @@ class Coding:
         for name in sensitive:
             codes, levels = pandas.factorize(features[name], sort=True)
             values = codes.astype(float)
+            matches: numpy.ndarray | None = None
             if name in declared:
                 matches = numpy.flatnonzero(levels.isin(declared[name]))
                 if not len(matches):
@@ -140,17 +141,18 @@ class Coding:
                     raise errors.InputError(
                         f"declared privileged value of {name!r} does not occur"
                     )
-                chosen, rule = float(matches[0]), "declared"
-                values[numpy.isin(values, matches)] = chosen
+                values[numpy.isin(values, matches)] = float(matches[0])
             present = tuple(float(code) for code in numpy.unique(values))
             if len(present) < BINARY:
                 logger.debug("refused: sensitive column %s has one level", name)
                 raise errors.InputError(
                     f"sensitive column {name!r} holds one group"
                 )
-            if name not in declared:
+            if matches is None:
                 counts = [int((values == code).sum()) for code in present]
                 chosen, rule = present[int(numpy.argmax(counts))], "majority"
+            else:
+                chosen, rule = float(matches[0]), "declared"
             columns[name] = values
             attributes.append(
                 Attribute(

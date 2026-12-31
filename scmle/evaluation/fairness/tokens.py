@@ -6,7 +6,6 @@ classifier's score. AIF360 has no text support, so the swaps and the gap
 are scmle's (decision L3).
 """
 
-from collections.abc import Sequence
 import functools
 import logging
 import re
@@ -129,7 +128,7 @@ class Tokens(audit.Audit):
         return self.settle(interval, threshold, None, detail)
 
     @staticmethod
-    def mean(gaps: numpy.ndarray, positions: Sequence[int]) -> float | None:
+    def mean(gaps: numpy.ndarray, positions: numpy.ndarray) -> float | None:
         """The mean gap of the rows holding a term, among some rows.
 
         Args:
