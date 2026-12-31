@@ -32,6 +32,12 @@ GRID = 99
 class Thresholds:
     """Group-specific cuts chosen on development data.
 
+    AIF360 gap: AIF360's post-processors (equalized odds, calibrated
+    equalized odds, reject option) do not maximise net benefit at a
+    decision threshold within a charter's declared gap bound, so this
+    search is scmle's; the gaps it is held to are AIF360's counts
+    (`rates.Cohort.tabulate`).
+
     Attributes:
         cuts: Cut on the score for each group label.
         target: The common rate the cuts were matched to.

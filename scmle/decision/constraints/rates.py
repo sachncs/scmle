@@ -18,11 +18,13 @@ from typing import Self
 import numpy
 from numpy.typing import ArrayLike
 from numpy.typing import NDArray
+import pandas
 from scipy import stats
 
 from scmle.assurance.charter import decision
 from scmle.assurance.framing import costs
 from scmle.contracts import errors
+from scmle.evaluation.holistic import library
 
 logger = logging.getLogger(__name__)
 
@@ -40,6 +42,9 @@ class InfeasibleError(ValueError):
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Proportion:
     """A count of successes out of a number of trials.
+
+    AIF360 gap: AIF360 reports rates without intervals, so the Wilson and
+    Newcombe intervals around its counts are scmle's.
 
     Attributes:
         count: Number of successes.
@@ -113,12 +118,28 @@ class Rate(abc.ABC):
     ) -> tuple[NDArray[numpy.float64], NDArray[numpy.float64]]:
         """The numerator and denominator indicator of each row.
 
+        AIF360 gap: AIF360 counts a group as a whole, so the per-row
+        indicators the cluster bootstrap sums (`Cohort.aggregate`) are
+        scmle's, for the interval around AIF360's counts.
+
         Args:
             outcomes: Outcomes, 0 or 1.
             actions: Actions, 0 or 1, aligned with `outcomes`.
 
         Returns:
             Each row's contribution to the rate's numerator and denominator.
+        """
+
+    @abc.abstractmethod
+    def count(self, metric: Any) -> tuple[float, float]:
+        """The rate's numerator and denominator in one group, from AIF360.
+
+        Args:
+            metric: AIF360's `ClassificationMetric` with the group as the
+                privileged condition (`Cohort.metrics`).
+
+        Returns:
+            The numerator and the denominator.
         """
 
 
@@ -142,6 +163,19 @@ class Selection(Rate):
         del outcomes
         return actions, numpy.ones_like(actions)
 
+    def count(self, metric: Any) -> tuple[float, float]:
+        """Acted-on rows and rows in the group (AIF360).
+
+        Args:
+            metric: AIF360's metric with the group privileged.
+
+        Returns:
+            The numerator and the denominator.
+        """
+        return float(metric.num_pred_positives(privileged=True)), float(
+            metric.num_instances(privileged=True)
+        )
+
 
 class Sensitivity(Rate):
     """The true-positive rate."""
@@ -161,6 +195,19 @@ class Sensitivity(Rate):
             The acted-on positives and the positives.
         """
         return actions * outcomes, outcomes
+
+    def count(self, metric: Any) -> tuple[float, float]:
+        """Acted-on positives and positives in the group (AIF360).
+
+        Args:
+            metric: AIF360's metric with the group privileged.
+
+        Returns:
+            The numerator and the denominator.
+        """
+        return float(metric.num_true_positives(privileged=True)), float(
+            metric.num_positives(privileged=True)
+        )
 
 
 class Fallout(Rate):
@@ -182,6 +229,19 @@ class Fallout(Rate):
         """
         return actions * (1.0 - outcomes), 1.0 - outcomes
 
+    def count(self, metric: Any) -> tuple[float, float]:
+        """Acted-on negatives and negatives in the group (AIF360).
+
+        Args:
+            metric: AIF360's metric with the group privileged.
+
+        Returns:
+            The numerator and the denominator.
+        """
+        return float(metric.num_false_positives(privileged=True)), float(
+            metric.num_negatives(privileged=True)
+        )
+
 
 class Precision(Rate):
     """The positive predictive value."""
@@ -201,6 +261,19 @@ class Precision(Rate):
             The acted-on positives and the actions.
         """
         return actions * outcomes, actions
+
+    def count(self, metric: Any) -> tuple[float, float]:
+        """Acted-on positives and acted-on rows in the group (AIF360).
+
+        Args:
+            metric: AIF360's metric with the group privileged.
+
+        Returns:
+            The numerator and the denominator.
+        """
+        return float(metric.num_true_positives(privileged=True)), float(
+            metric.num_pred_positives(privileged=True)
+        )
 
 
 class Criterion:
@@ -355,6 +428,8 @@ class Cohort:
     ) -> dict[str, dict[Any, tuple[float, float]]]:
         """Counts `(numerator, denominator)` per group for each compared rate.
 
+        The counts are AIF360's (`metrics`, `Rate.count`).
+
         Args:
             criterion: One of `demographic_parity`, `equal_opportunity`,
                 `equalized_odds` and `predictive_parity`.
@@ -367,17 +442,53 @@ class Cohort:
             rows (`ppv`) and can be zero. Another `criterion` fails with a
             `KeyError`.
         """
-        tables: dict[str, dict[Any, tuple[float, float]]] = {}
-        for rate in Criterion.named(criterion).measures():
-            table: dict[Any, tuple[float, float]] = {}
-            for g in numpy.unique(self.groups):
-                m = self.groups == g
-                numerator, denominator = rate.parts(
-                    self.outcomes[m], self.actions[m]
-                )
-                table[g] = (float(numerator.sum()), float(denominator.sum()))
-            tables[rate.name] = table
-        return tables
+        found = self.metrics()
+        return {
+            rate.name: {g: rate.count(metric) for g, metric in found.items()}
+            for rate in Criterion.named(criterion).measures()
+        }
+
+    def metrics(self) -> dict[Any, Any]:
+        """AIF360's classification metric of each group.
+
+        The outcomes are the truth and the actions the predictions of two
+        `BinaryLabelDataset`s whose protected attribute is the group code;
+        each group is the privileged condition of its own metric.
+
+        Returns:
+            The `ClassificationMetric` of each group label, in sorted order.
+        """
+        names, codes = numpy.unique(self.groups, return_inverse=True)
+        frame = pandas.DataFrame(
+            {"group": codes.astype(float), "outcome": self.outcomes}
+        )
+        datasets = library.Library.load("aif360.datasets")
+        truth = datasets.BinaryLabelDataset(
+            df=frame,
+            label_names=["outcome"],
+            protected_attribute_names=["group"],
+            favorable_label=1.0,
+            unfavorable_label=0.0,
+        )
+        acted = truth.copy(deepcopy=True)
+        acted.labels = self.actions.reshape(-1, 1)
+        module = library.Library.load("aif360.metrics")
+        found = {}
+        for code, name in enumerate(names):
+            # AIF360 needs a disjoint, non-empty unprivileged side; the code
+            # -1 belongs to no row and keeps it non-empty for one group.
+            others = [
+                {"group": float(other)}
+                for other in range(-1, len(names))
+                if other != code
+            ]
+            found[name] = module.ClassificationMetric(
+                truth,
+                acted,
+                unprivileged_groups=others,
+                privileged_groups=[{"group": float(code)}],
+            )
+        return found
 
     def contrast(self, criterion: str) -> float:
         """Computes the largest gap between groups in the criterion's rates.
@@ -464,14 +575,17 @@ class Prevalence:
 
         Returns:
             For each group label (as text), the number of positive outcomes
-            and the number of rows.
+            and the number of rows, both AIF360's (`Cohort.metrics`).
         """
+        found = Cohort(
+            outcomes=self.outcomes, actions=self.outcomes, groups=self.groups
+        ).metrics()
         return {
             str(g): (
-                float(self.outcomes[self.groups == g].sum()),
-                float((self.groups == g).sum()),
+                float(metric.num_positives(privileged=True)),
+                float(metric.num_instances(privileged=True)),
             )
-            for g in numpy.unique(self.groups)
+            for g, metric in found.items()
         }
 
     def check(
