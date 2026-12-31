@@ -7,8 +7,11 @@ import scmle
 from scmle.artifacts import explanation_report
 import scmle.artifacts.bundle
 from scmle.contracts import explanations
+from scmle.contracts import records
 from scmle.contracts import reliability
+import scmle.evaluation.holistic.assessment
 import scmle.explainability.suite
+from scmle.governance import model_card
 from scmle.governance import sbom
 from scmle.pipeline import engine
 from scmle.pipeline.stages import examination
@@ -20,7 +23,7 @@ logger = logging.getLogger(__name__)
 
 
 class Documentation(releasing.Releasing):
-    """Explanation evidence, provenance, SBOM and fault-injection plan.
+    """Model card, explanation evidence, SBOM and fault-injection plan.
 
     Part of `Packaging`, which inherits these methods unchanged;
     abstract, never run on its own.
@@ -238,6 +241,44 @@ class Documentation(releasing.Releasing):
         ).build(store.run)
         store.write("sbom.json", record)
         return record
+
+    def portray(
+        self,
+        board: engine.Board,
+        bundle: scmle.artifacts.bundle.Bundle,
+        evaluation: records.Layout,
+    ) -> None:
+        """Writes the model card, filled from the holistic assessment.
+
+        Args:
+            board: The run's board.
+            bundle: The saved bundle.
+            evaluation: The evaluation record; gains the card, and its
+                holistic assessment (`releasing.ASSESSMENT`) gains the card
+                reconciliation (N2), which the release gates read. Without
+                an assessment, the card states that the release status is
+                unknown.
+        """
+        store = board.services.workspace
+        stored = evaluation.get(releasing.ASSESSMENT)
+        assessed = (
+            None
+            if stored is None
+            else scmle.evaluation.holistic.assessment.Assessment.decode(stored)
+        )
+        card = model_card.Card.assemble(
+            manifest=board.get(ingestion.Intake).manifest,
+            profile=board.get(profiling.Partition).profile,
+            bundle=bundle,
+            fingerprint=scmle.artifacts.bundle.Manifest.checksum(
+                store.path(f"model/{scmle.artifacts.bundle.MANIFEST_FILE}")
+            ),
+            assessed=assessed,
+        )
+        if assessed is not None:
+            evaluation[releasing.ASSESSMENT] = card.reconcile(assessed).encode()
+        evaluation["model_card"] = card.encode()
+        store.write("model_card.json", card.encode())
 
     def persist(self, store: Any) -> dict[str, Any]:
         """Persists the production fault-injection plan, marked as not run.

@@ -1,16 +1,19 @@
-"""The model card's limitations, evaluation copy and record, word for word."""
+"""The model card's limitations and record, word for word."""
 
 import dataclasses
 
 import pytest
 
 from scmle.contracts import errors
+from scmle.evaluation.holistic import verdict
+from scmle.governance import findings
 from scmle.governance import model_card
 from tests.unit.test_model_card import build
 
 
 def test_the_fixed_limitations_are_stated_word_for_word() -> None:
-    assert model_card.Card.caveat({"blocked": False}) == (
+    clear = dataclasses.replace(findings.Findings.empty(), blocked=False)
+    assert model_card.Card.caveat(clear) == (
         "This machine-generated card requires human review before release.",
         (
             "Evaluation results describe the declared snapshot and split; "
@@ -20,30 +23,51 @@ def test_the_fixed_limitations_are_stated_word_for_word() -> None:
     )
 
 
-def test_the_evaluation_copies_the_cross_validation_summary() -> None:
-    card = build(
-        {
-            "selected_cv_score": 0.8,
-            "selected_cv_std": 0.02,
-            "test_metrics": {"roc_auc": 0.9},
-            "cv_confidence": [0.75, 0.85],
-            "release_evaluation": {"blocked": False},
-        }
+def test_the_release_limitations_are_stated_word_for_word() -> None:
+    assert findings.Findings.empty().caveat() == (
+        (
+            "No holistic assessment was recorded, so the release status is "
+            "unknown; treat the model as not approved for release."
+        ),
     )
-    assert dict(card.evaluation) == {
-        "selected_cv_score": 0.8,
-        "selected_cv_std": 0.02,
-        "test_metrics": {"roc_auc": 0.9},
-        "cv_confidence": [0.75, 0.85],
-        "release_evaluation": {"blocked": False},
-    }
+    blocked = dataclasses.replace(
+        findings.Findings.empty(),
+        blocked=True,
+        rulings=(
+            findings.Judgement(
+                gate="fairness",
+                status=verdict.Status.FAIL,
+                measured=verdict.Status.FAIL,
+                blocking=True,
+            ),
+            findings.Judgement(
+                gate="card",
+                status=verdict.Status.UNASSESSABLE,
+                measured=verdict.Status.UNASSESSABLE,
+                blocking=True,
+            ),
+            findings.Judgement(
+                gate="privacy",
+                status=verdict.Status.PASS,
+                measured=verdict.Status.PASS,
+                blocking=False,
+            ),
+        ),
+    )
+    assert blocked.caveat() == (
+        (
+            "The default release gates block this release (card, fairness); it "
+            "is not approved until each blocking gate passes or is opted out "
+            "with a stated reason."
+        ),
+    )
 
 
 def test_the_record_holds_every_field_under_its_name() -> None:
-    card = build({"release_evaluation": {"blocked": False}})
+    card = build()
     record = card.encode()
     assert record == {
-        "schema_version": 2,
+        "schema_version": 3,
         "model": "m",
         "version": "v1",
         "digests": {"model": "sha256:x"},
@@ -55,17 +79,22 @@ def test_the_record_holds_every_field_under_its_name() -> None:
         "excluded": list(model_card.EXCLUSIONS),
         "limitations": list(card.limitations),
         "features": ["amount"],
-        "evaluation": dict(card.evaluation),
-        "resources": {},
         "artifacts": list(model_card.ARTIFACTS),
         "support": "tabular_beta_library_inference",
         "review": "machine_generated_unreviewed",
         "generated": card.generated,
+        "sections": {name: [] for name in findings.MEASURED},
+        "coverage": [],
+        "gates": {"blocked": None, "rulings": []},
+        "waivers": {},
+        "optouts": {},
+        "reconciliation": None,
     }
+    assert set(record) == {"schema_version", *model_card.KEYS}
 
 
 def test_a_blank_field_and_no_limitations_are_refused_word_for_word() -> None:
-    card = build({"test_metrics": {}})
+    card = build()
     with pytest.raises(errors.InputError, match=r"^model must not be empty$"):
         dataclasses.replace(card, model=" ")
     with pytest.raises(

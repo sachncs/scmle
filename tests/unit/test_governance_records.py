@@ -1,9 +1,8 @@
 """The governance and operations records write single-word keys (phase 5).
 
 Each write-only record of the governance, deploy, monitoring, operations,
-runners and workflow packages routes `encode` through its `KEYS` migration
-(or, for the versioned model card, its `migrations`): the new keys are
-written, and the downgrade gives back the version-1 layout, so a version-1
+runners and workflow packages routes `encode` through its `KEYS` migration:
+the new keys are written, and the downgrade gives back the version-1 layout, so a version-1
 sample still reads where a reader exists. The self-hashing records (job,
 workflow, alert id) and the signed promotion approval hash the version-1
 layout, so the pinned digests below are the ones stored before the rename.
@@ -13,7 +12,6 @@ from scmle.contracts import observability
 from scmle.deploy import observation
 from scmle.deploy import parity
 from scmle.governance import escalation
-from scmle.governance import model_card
 from scmle.governance import registry
 from scmle.monitoring import abtest
 from scmle.monitoring import alerts
@@ -58,27 +56,6 @@ def approval() -> registry.Sanction:
         reason="evidence reviewed",
         evidence=("ticket-17",),
         approved=NOW,
-    )
-
-
-def card() -> model_card.Card:
-    return model_card.Card(
-        model="m",
-        version="v1",
-        fingerprint="sha256:x",
-        task="binary_classification",
-        metric="roc_auc",
-        dataset="ds_1",
-        snapshot="snap_1",
-        use="inference",
-        excluded=("elsewhere",),
-        limitations=("review",),
-        features=("amount",),
-        evaluation={},
-        resources={},
-        artifacts=("evaluation.json",),
-        support="beta",
-        generated=NOW,
     )
 
 

@@ -3,14 +3,10 @@
   "artifacts": [
    "model_card.json"
   ],
+  "coverage": [],
   "dataset": "ds-1",
   "digests": {
    "model": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
-  },
-  "evaluation": {
-   "test": {
-    "roc_auc": 0.812345678901
-   }
   },
   "excluded": [
    "credit decisions"
@@ -19,6 +15,10 @@
    "age",
    "plan"
   ],
+  "gates": {
+   "blocked": false,
+   "rulings": []
+  },
   "generated": "2026-11-05T10:00:00+00:00",
   "limitations": [
    "This machine-generated card requires human review before release.",
@@ -27,16 +27,29 @@
   ],
   "metric": "roc_auc",
   "model": "churn",
-  "resources": {
-   "seconds": 1.5
-  },
+  "optouts": {},
+  "reconciliation": null,
   "review": "machine_generated_unreviewed",
-  "schema_version": 2,
+  "schema_version": 3,
+  "sections": {
+   "behaviour": [],
+   "calibration": [],
+   "data": [],
+   "explanations": [],
+   "fairness": [],
+   "performance": [],
+   "privacy": [],
+   "robustness": [],
+   "shift": [],
+   "slices": [],
+   "uncertainty": []
+  },
   "snapshot": "snap-1",
   "support": "supported",
   "task": "binary",
   "use": "scoring",
-  "version": "3"
+  "version": "3",
+  "waivers": {}
  },
  "empty": {
   "message": "model must not be empty",

@@ -14,7 +14,6 @@ from scmle.contracts import tasks
 import scmle.data.reference
 from scmle.governance import attestation
 from scmle.governance import ledger
-from scmle.governance import model_card
 from scmle.inference import novelty
 from scmle.pipeline import engine
 from scmle.pipeline import products
@@ -25,6 +24,7 @@ from scmle.pipeline.stages import labelling
 from scmle.pipeline.stages import pacing
 from scmle.pipeline.stages import planning
 from scmle.pipeline.stages import profiling
+from scmle.pipeline.stages import releasing
 from scmle.pipeline.stages import selecting
 from scmle.pipeline.stages import tracing
 import scmle.runtime.state
@@ -205,7 +205,10 @@ class Packaging(tracing.Tracing):
         Args:
             board: The run's board.
             bundle: The saved bundle.
-            evaluation: The evaluation record at its current layout.
+            evaluation: The evaluation record at its current layout; its
+                holistic assessment (`releasing.ASSESSMENT`) moves to the
+                result, since `diagnostics/assessment.json` already holds
+                it.
             watch: The stage's watch, closed here.
 
         Returns:
@@ -227,6 +230,7 @@ class Packaging(tracing.Tracing):
             evaluation=evaluation,
             bundle=bundle,
             diagnostics=board.get(examination.Readings).diagnostics,
+            assessment=evaluation.pop(releasing.ASSESSMENT, None),
         )
         with watch.lap("report"):
             ranking = result.leaderboard()
@@ -320,7 +324,7 @@ class Packaging(tracing.Tracing):
             bundle: The saved bundle.
             evaluation: The evaluation record; gains the card, reliability
                 plan, SBOM, provenance, attestation, explanation evidence and
-                round-trip check.
+                round-trip check (the card through `portray`).
         """
         store = board.services.workspace
         partition = board.get(profiling.Partition)
@@ -328,18 +332,7 @@ class Packaging(tracing.Tracing):
         selected = products.Product.require(
             board.get(selecting.Choice).selected, "selected"
         )
-        profile = partition.profile
-        card = model_card.Card.assemble(
-            board.get(ingestion.Intake).manifest,
-            profile,
-            bundle,
-            evaluation,
-            scmle.artifacts.bundle.Manifest.checksum(
-                store.path(f"model/{scmle.artifacts.bundle.MANIFEST_FILE}")
-            ),
-        )
-        evaluation["model_card"] = card.encode()
-        store.write("model_card.json", card.encode())
+        self.portray(board, bundle, evaluation)
         evaluation["reliability_plan"] = self.persist(store)
         evaluation["sbom"] = self.inventory(store, bundle)
         evaluation["provenance"] = self.notarise(board, store, bundle)

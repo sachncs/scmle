@@ -19,10 +19,12 @@ from benchmarks.qualification import streams
 from scmle.contracts import experiments
 from scmle.contracts import signing
 import scmle.contracts.reliability
+from scmle.evaluation.holistic import verdict
 from scmle.governance import attestation
 from scmle.governance import deployment_ledger
 from scmle.governance import envelope
 from scmle.governance import escalation
+from scmle.governance import findings
 from scmle.governance import keyring
 from scmle.governance import ledger
 from scmle.governance import model_card
@@ -580,13 +582,23 @@ class TestModelCard:
     """Limitations stated on a model card."""
 
     def test_caveat(self, golden):
+        empty = findings.Findings.empty()
+        ruling = findings.Judgement(
+            gate="fairness",
+            status=verdict.Status.FAIL,
+            measured=verdict.Status.FAIL,
+            blocking=True,
+        )
         golden.check(
             "governance_modelcard_caveat",
             {
-                "missing": model_card.Card.caveat(None),
-                "blocked": model_card.Card.caveat({"blocked": True}),
-                "clear": model_card.Card.caveat({"blocked": False}),
-                "odd": model_card.Card.caveat({"other": 1}),
+                "missing": model_card.Card.caveat(empty),
+                "blocked": model_card.Card.caveat(
+                    dataclasses.replace(empty, blocked=True, rulings=(ruling,))
+                ),
+                "clear": model_card.Card.caveat(
+                    dataclasses.replace(empty, blocked=False)
+                ),
             },
         )
 
@@ -790,6 +802,7 @@ class TestCard:
     """A model card built field by field and its stored layout."""
 
     def test_card(self, golden):
+        stated = dataclasses.replace(findings.Findings.empty(), blocked=False)
         card = model_card.Card(
             model="churn",
             version="3",
@@ -800,12 +813,11 @@ class TestCard:
             snapshot="snap-1",
             use="scoring",
             excluded=("credit decisions",),
-            limitations=model_card.Card.caveat({"blocked": False}),
+            limitations=model_card.Card.caveat(stated),
             features=("age", "plan"),
-            evaluation={"test": {"roc_auc": 0.81234567890123}},
-            resources={"seconds": 1.5},
             artifacts=("model_card.json",),
             support="supported",
+            evidence=stated,
             generated=NOW,
         )
         golden.check(

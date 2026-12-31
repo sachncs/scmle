@@ -3,7 +3,7 @@
   "This machine-generated card requires human review before release.",
   "Evaluation results describe the declared snapshot and split; they do not establish production-population performance.",
   "Associational explanations are not causal claims.",
-  "The release evaluation is blocked until explicit success criteria and reviewed evidence are present."
+  "The default release gates block this release (fairness); it is not approved until each blocking gate passes or is opted out with a stated reason."
  ],
  "clear": [
   "This machine-generated card requires human review before release.",
@@ -14,12 +14,6 @@
   "This machine-generated card requires human review before release.",
   "Evaluation results describe the declared snapshot and split; they do not establish production-population performance.",
   "Associational explanations are not causal claims.",
-  "No release evaluation was recorded, so the release status is unknown; treat the model as not approved for release."
- ],
- "odd": [
-  "This machine-generated card requires human review before release.",
-  "Evaluation results describe the declared snapshot and split; they do not establish production-population performance.",
-  "Associational explanations are not causal claims.",
-  "No release evaluation was recorded, so the release status is unknown; treat the model as not approved for release."
+  "No holistic assessment was recorded, so the release status is unknown; treat the model as not approved for release."
  ]
 }

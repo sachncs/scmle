@@ -741,6 +741,117 @@
   },
   "functions": {}
  },
+ "scmle.governance.findings": {
+  "all": null,
+  "classes": {
+   "Entry": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "name",
+     "ids",
+     "axis",
+     "status",
+     "reason",
+     "bar",
+     "citations",
+     "statements"
+    ],
+    "methods": {
+     "decode": "classmethod (cls, layout: collections.abc.Mapping[str, typing.Any]) -> Self",
+     "encode": "method (self) -> dict[str, typing.Any]",
+     "finite": "staticmethod (value: float | None) -> bool",
+     "state": "classmethod (cls, section: str, name: str, found: scmle.evaluation.holistic.verdict.Verdict) -> Self"
+    },
+    "signature": "(*, name: str, ids: tuple[str, ...], axis: scmle.evaluation.holistic.verdict.Axis, status: scmle.evaluation.holistic.verdict.Status, reason: str = '', bar: str = '', citations: tuple[str, ...] = (), statements: tuple[scmle.evaluation.holistic.reconcile.Statement, ...] = ()) -> None"
+   },
+   "Findings": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "sections",
+     "coverage",
+     "rulings",
+     "blocked",
+     "waivers",
+     "optouts",
+     "reconciliation"
+    ],
+    "methods": {
+     "audit": "method (self, assessed: scmle.evaluation.holistic.assessment.Assessment) -> scmle.evaluation.holistic.assessment.Assessment",
+     "caveat": "method (self) -> tuple[str, ...]",
+     "decode": "classmethod (cls, layout: collections.abc.Mapping[str, typing.Any]) -> Self",
+     "empty": "classmethod (cls) -> Self",
+     "encode": "method (self) -> dict[str, typing.Any]",
+     "fill": "classmethod (cls, assessed: scmle.evaluation.holistic.assessment.Assessment) -> Self",
+     "gather": "classmethod (cls, verdicts: collections.abc.Mapping[str, scmle.evaluation.holistic.verdict.Verdict]) -> dict[str, tuple[scmle.governance.findings.Entry, ...]]",
+     "home": "staticmethod (found: scmle.evaluation.holistic.verdict.Verdict) -> str",
+     "present": "method (self) -> tuple[str, ...]",
+     "statements": "method (self) -> tuple[scmle.evaluation.holistic.reconcile.Statement, ...]"
+    },
+    "signature": "(*, sections: collections.abc.Mapping[str, tuple[scmle.governance.findings.Entry, ...]], coverage: tuple[scmle.governance.findings.Row, ...] = (), rulings: tuple[scmle.governance.findings.Judgement, ...] = (), blocked: bool | None = None, waivers: collections.abc.Mapping[str, str] = <factory>, optouts: collections.abc.Mapping[str, str] = <factory>, reconciliation: scmle.evaluation.holistic.reconcile.Reconciliation | None = None) -> None"
+   },
+   "Judgement": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "gate",
+     "status",
+     "measured",
+     "blocking",
+     "reason"
+    ],
+    "methods": {
+     "decode": "classmethod (cls, layout: collections.abc.Mapping[str, typing.Any]) -> Self",
+     "encode": "method (self) -> dict[str, typing.Any]",
+     "judge": "classmethod (cls, ruling: scmle.evaluation.holistic.bars.Ruling) -> Self"
+    },
+    "signature": "(*, gate: str, status: scmle.evaluation.holistic.verdict.Status, measured: scmle.evaluation.holistic.verdict.Status, blocking: bool, reason: str = '') -> None"
+   },
+   "Row": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "code",
+     "axis",
+     "name",
+     "status",
+     "reason",
+     "required",
+     "optout"
+    ],
+    "methods": {
+     "cover": "classmethod (cls, cell: scmle.evaluation.holistic.matrix.Cell) -> Self",
+     "decode": "classmethod (cls, layout: collections.abc.Mapping[str, typing.Any]) -> Self",
+     "encode": "method (self) -> dict[str, typing.Any]"
+    },
+    "signature": "(*, code: str, axis: scmle.evaluation.holistic.verdict.Axis, name: str, status: scmle.evaluation.holistic.verdict.Status, reason: str = '', required: bool = False, optout: str = '') -> None"
+   }
+  },
+  "constants": {
+   "BLOCKED": "The default release gates block this release ({names}); it is not approved until each blocking gate passes or is opted out with a stated reason.",
+   "COVERAGE": "coverage",
+   "MEASURED": [
+    "performance",
+    "behaviour",
+    "calibration",
+    "uncertainty",
+    "robustness",
+    "shift",
+    "slices",
+    "fairness",
+    "privacy",
+    "explanations",
+    "data"
+   ],
+   "UNKNOWN": "No holistic assessment was recorded, so the release status is unknown; treat the model as not approved for release."
+  },
+  "functions": {}
+ },
  "scmle.governance.keyring": {
   "all": [
    "Credential",
@@ -1232,19 +1343,21 @@
      "excluded",
      "limitations",
      "features",
-     "evaluation",
-     "resources",
      "artifacts",
      "support",
+     "evidence",
      "status",
      "generated"
     ],
     "methods": {
-     "assemble": "classmethod (cls, manifest: scmle.contracts.data.provenance.Manifest, profile: scmle.contracts.data.profiles.Portrait, bundle: scmle.artifacts.bundle.model.Bundle, evaluation: collections.abc.Mapping[str, typing.Any], model_fingerprint: str) -> 'Card'",
-     "caveat": "staticmethod (release: object) -> tuple[str, ...]",
-     "encode": "method (self) -> dict[str, typing.Any]"
+     "assemble": "classmethod (cls, *, manifest: scmle.contracts.data.provenance.Manifest, profile: scmle.contracts.data.profiles.Portrait, bundle: scmle.artifacts.bundle.model.Bundle, fingerprint: str, assessed: scmle.evaluation.holistic.assessment.Assessment | None) -> Self",
+     "caveat": "staticmethod (stated: scmle.governance.findings.Findings) -> tuple[str, ...]",
+     "decode": "classmethod (cls, layout: collections.abc.Mapping[str, typing.Any]) -> Self",
+     "encode": "method (self) -> dict[str, typing.Any]",
+     "read": "classmethod (cls, path: str | pathlib.Path) -> Self",
+     "reconcile": "method (self, assessed: scmle.evaluation.holistic.assessment.Assessment) -> scmle.evaluation.holistic.assessment.Assessment"
     },
-    "signature": "(*, model: str, version: str, fingerprint: str, task: str, metric: str, dataset: str, snapshot: str, use: str, excluded: tuple[str, ...], limitations: tuple[str, ...], features: tuple[str, ...], evaluation: collections.abc.Mapping[str, typing.Any], resources: collections.abc.Mapping[str, typing.Any], artifacts: tuple[str, ...], support: str, status: str = 'machine_generated_unreviewed', generated: str = <factory>) -> None"
+    "signature": "(*, model: str, version: str, fingerprint: str, task: str, metric: str, dataset: str, snapshot: str, use: str, excluded: tuple[str, ...], limitations: tuple[str, ...], features: tuple[str, ...], artifacts: tuple[str, ...], support: str, evidence: scmle.governance.findings.Findings, status: str = 'machine_generated_unreviewed', generated: str = <factory>) -> None"
    }
   },
   "constants": {
@@ -1265,6 +1378,29 @@
     "It is not evidence of causal effect or fairness outside the declared evaluation slices.",
     "It must not be used with inputs that fail the packaged schema.",
     "It is not a production approval without independent review."
+   ],
+   "KEYS": [
+    "model",
+    "version",
+    "digests",
+    "task",
+    "metric",
+    "dataset",
+    "snapshot",
+    "use",
+    "excluded",
+    "limitations",
+    "features",
+    "artifacts",
+    "support",
+    "review",
+    "generated",
+    "sections",
+    "coverage",
+    "gates",
+    "waivers",
+    "optouts",
+    "reconciliation"
    ]
   },
   "functions": {}

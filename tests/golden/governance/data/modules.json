@@ -60,6 +60,7 @@
  "scmle/governance/deployment_ledger/rules.py",
  "scmle/governance/envelope.py",
  "scmle/governance/escalation.py",
+ "scmle/governance/findings.py",
  "scmle/governance/keyring.py",
  "scmle/governance/ledger.py",
  "scmle/governance/loop/__init__.py",
