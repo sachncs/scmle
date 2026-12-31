@@ -114,6 +114,35 @@ class TestMatrix(Kit):
         assert table.refused() == ()
         assert table.outcome().status is verdict.Status.PASS
 
+    def test_shared_id_is_required_only_of_the_covering_probe(
+        self, monkeypatch
+    ):
+        monkeypatch.setattr(probe.Probe, "registry", {})
+        self.register(
+            "baselineclass",
+            "A2",
+            verdict.Axis.CORRECTNESS,
+            covered=diagnostics.CLASSIFICATION,
+        )
+        self.register(
+            "baselineregress",
+            "A2",
+            verdict.Axis.CORRECTNESS,
+            covered=diagnostics.REGRESSION_ONLY,
+        )
+        recorded = {
+            "baselineclass": self.make(
+                verdict.Status.PASS, "A2", verdict.Axis.CORRECTNESS
+            )
+        }
+        table = matrix.Matrix.build(recorded, task=tasks.Task.BINARY)
+        cells = {cell.name: cell for cell in table.find("A2")}
+        assert cells["baselineclass"].required
+        assert not cells["baselineregress"].required
+        assert cells["baselineregress"].status is verdict.Status.UNASSESSABLE
+        assert table.refused() == ()
+        assert table.outcome().status is verdict.Status.PASS
+
     def test_uncovered_task_is_unassessable_and_not_required(self, monkeypatch):
         self.suite(monkeypatch)
         (cell,) = matrix.Matrix.build({}, task=tasks.Task.BINARY).find("C27")

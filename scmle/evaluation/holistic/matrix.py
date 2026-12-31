@@ -209,6 +209,89 @@ class Cell:
         """
         return self.required and not self.optout and self.status not in MET
 
+    @classmethod
+    def place(
+        cls,
+        *,
+        code: str,
+        axis: verdict.Axis,
+        name: str,
+        found: verdict.Verdict | None,
+        covered: bool,
+        task: tasks.Task,
+    ) -> Self:
+        """Builds one cell from a recorded verdict, or from its absence.
+
+        Args:
+            code: The catalogue id.
+            axis: The axis.
+            name: The probe name ("" when no probe is registered).
+            found: The recorded verdict, or None.
+            covered: Whether the probe's method covers the task.
+            task: The task.
+
+        Returns:
+            The cell, before requirement and opt-outs are applied.
+        """
+        if found is not None:
+            return cls(
+                code=code,
+                axis=axis,
+                name=name,
+                status=found.status,
+                reason=found.reason,
+                found=found,
+            )
+        if not covered:
+            return cls(
+                code=code,
+                axis=axis,
+                name=name,
+                status=verdict.Status.UNASSESSABLE,
+                reason=f"no method is defined for the {task.value} task",
+            )
+        return cls(
+            code=code,
+            axis=axis,
+            name=name,
+            status=verdict.Status.SKIPPED,
+            reason=MISSING,
+        )
+
+    def settle(
+        self,
+        needs: Mapping[str, verdict.Axis],
+        optout: str,
+        *,
+        covered: bool,
+    ) -> "Cell":
+        """Marks a cell required and records a declared opt-out.
+
+        A measured outcome is kept under an opt-out (a failure stays
+        visible); a cell with no verdict reads `optout`. An id several
+        probes share (A2, L1, L2) is required of the probes whose method
+        covers the task only: a probe for another task reads
+        `unassessable` and does not refuse the claim.
+
+        Args:
+            needs: The required ids.
+            optout: The declared reason ("" when none).
+            covered: Whether the cell's probe covers the task.
+
+        Returns:
+            The settled cell.
+        """
+        status, reason = self.status, self.reason
+        if optout and self.found is None:
+            status, reason = verdict.Status.OPTOUT, f"declared: {optout}"
+        return dataclasses.replace(
+            self,
+            status=status,
+            reason=reason,
+            required=covered and self.code in needs,
+            optout=optout,
+        )
+
     def encode(self) -> records.Layout:
         """The JSON mapping of the cell.
 
@@ -300,38 +383,45 @@ class Matrix(Tally):
         found = probe.Probe.registry if registry is None else registry
         need = requirement or Requirement.default(task, found)
         declared = dict(optouts or {})
-        cells: list[Cell] = []
+        placed: list[tuple[Cell, bool]] = []
         named: set[str] = set()
         for code, members in found.items():
             for member in members:
                 named.add(member.name)
-                cells.append(
-                    cls.place(
-                        code=code,
-                        axis=member.axis,
-                        name=member.name,
-                        found=verdicts.get(member.name),
-                        covered=task in member.tasks,
-                        task=task,
-                    )
+                covered = task in member.tasks
+                cell = Cell.place(
+                    code=code,
+                    axis=member.axis,
+                    name=member.name,
+                    found=verdicts.get(member.name),
+                    covered=covered,
+                    task=task,
                 )
-        cells.extend(cls.unregistered(verdicts, named, task))
-        present = {cell.code for cell in cells}
-        cells.extend(
-            cls.place(
-                code=code,
-                axis=axis,
-                name="",
-                found=None,
-                covered=True,
-                task=task,
+                placed.append((cell, covered))
+        placed.extend(
+            (cell, True) for cell in cls.unregistered(verdicts, named, task)
+        )
+        present = {pair[0].code for pair in placed}
+        placed.extend(
+            (
+                Cell.place(
+                    code=code,
+                    axis=axis,
+                    name="",
+                    found=None,
+                    covered=True,
+                    task=task,
+                ),
+                True,
             )
             for code, axis in need.needs.items()
             if code not in present
         )
         cells = [
-            cls.settle(cell, need.needs, declared.get(cell.code, ""))
-            for cell in cells
+            cell.settle(
+                need.needs, declared.get(cell.code, ""), covered=covered
+            )
+            for cell, covered in placed
         ]
         built = cls(
             task=task, cells=tuple(sorted(cells, key=lambda c: c.order))
@@ -362,7 +452,7 @@ class Matrix(Tally):
             One cell per catalogue id of each verdict not in `named`.
         """
         return [
-            cls.place(
+            Cell.place(
                 code=code,
                 axis=recorded.axis,
                 name=name,
@@ -375,81 +465,38 @@ class Matrix(Tally):
             for code in recorded.ids
         ]
 
-    @staticmethod
-    def place(
-        *,
-        code: str,
-        axis: verdict.Axis,
-        name: str,
-        found: verdict.Verdict | None,
-        covered: bool,
-        task: tasks.Task,
-    ) -> Cell:
-        """Builds one cell from a recorded verdict, or from its absence.
+    def record(
+        self, name: str, found: verdict.Verdict, *, required: bool = False
+    ) -> Self:
+        """The matrix with one more verdict laid in, one cell per id.
+
+        For a verdict no registered probe records: the card
+        reconciliation (N2), or a default catalogue id no probe is
+        registered for. Cells of the same non-empty name are replaced.
 
         Args:
-            code: The catalogue id.
-            axis: The axis.
-            name: The probe name ("" when no probe is registered).
-            found: The recorded verdict, or None.
-            covered: Whether the probe's method covers the task.
-            task: The task.
+            name: The verdict's name ("" for an id without a probe).
+            found: The verdict.
+            required: Whether the task requires its cells.
 
         Returns:
-            The cell, before requirement and opt-outs are applied.
+            The new matrix, cells in reporting order.
         """
-        if found is not None:
-            return Cell(
+        kept = [cell for cell in self.cells if not name or cell.name != name]
+        added = [
+            Cell(
                 code=code,
-                axis=axis,
+                axis=found.axis,
                 name=name,
                 status=found.status,
                 reason=found.reason,
+                required=required,
                 found=found,
             )
-        if not covered:
-            return Cell(
-                code=code,
-                axis=axis,
-                name=name,
-                status=verdict.Status.UNASSESSABLE,
-                reason=f"no method is defined for the {task.value} task",
-            )
-        return Cell(
-            code=code,
-            axis=axis,
-            name=name,
-            status=verdict.Status.SKIPPED,
-            reason=MISSING,
-        )
-
-    @staticmethod
-    def settle(
-        cell: Cell, needs: Mapping[str, verdict.Axis], optout: str
-    ) -> Cell:
-        """Marks a cell required and records a declared opt-out.
-
-        A measured outcome is kept under an opt-out (a failure stays
-        visible); a cell with no verdict reads `optout`.
-
-        Args:
-            cell: The placed cell.
-            needs: The required ids.
-            optout: The declared reason ("" when none).
-
-        Returns:
-            The settled cell.
-        """
-        status, reason = cell.status, cell.reason
-        if optout and cell.found is None:
-            status, reason = verdict.Status.OPTOUT, f"declared: {optout}"
-        return dataclasses.replace(
-            cell,
-            status=status,
-            reason=reason,
-            required=cell.code in needs,
-            optout=optout,
-        )
+            for code in found.ids
+        ]
+        cells = sorted([*kept, *added], key=lambda cell: cell.order)
+        return dataclasses.replace(self, cells=tuple(cells))
 
     def counts(self) -> dict[str, int]:
         """The number of cells per status, in reporting order.
